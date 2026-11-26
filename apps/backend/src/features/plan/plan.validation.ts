@@ -1,14 +1,41 @@
 import { z } from 'zod';
 import { objectIdSchema } from '../../utils/validation.js';
 import { PERFILES_BASE } from '../admin-profile/admin-profile.constants.js';
-import { PERIODICIDADES_PLAN } from './plan.constants.js';
+import { Decimal } from 'decimal.js';
 
 // Cada perfil permitido debe pertenecer al catálogo BASE global. Las etiquetas propias del tenant
 // no se validan aquí (viven en admin_profiles, tenant-scoped).
 export const ADMINISTRADORES_SUPERAN_USUARIOS =
   'Los administradores no pueden superar a los usuarios del plan.';
 
-const perfilesPermitidosSchema =z.array(z.enum(PERFILES_BASE));
+const perfilesPermitidosSchema = z.array(z.enum(PERFILES_BASE));
+
+// ADR 0005 §4: el dinero viaja como string decimal, nunca como número JSON. Mayor que 0.
+const FORMATO_MONTO = /^\d+(\.\d{1,2})?$/;
+const montoCop = z
+  .string()
+  .regex(FORMATO_MONTO, 'Monto inválido: usa un decimal como "119000" o "119000.50".')
+  // En Zod 4 los checks no se cortan entre sí: sin la guarda, `new Decimal('abc')` lanzaría (500).
+  .refine((v) => FORMATO_MONTO.test(v) && new Decimal(v).gt(0), 'El precio debe ser mayor que 0.');
+
+const preciosCreateSchema = z
+  .object({
+    mensual: montoCop.optional(),
+    trimestral: montoCop.optional(),
+    semestral: montoCop.optional(),
+    anual: montoCop.optional(),
+  })
+  .strict();
+
+// En update, `null` borra el precio de ese periodo.
+const preciosUpdateSchema = z
+  .object({
+    mensual: montoCop.nullable().optional(),
+    trimestral: montoCop.nullable().optional(),
+    semestral: montoCop.nullable().optional(),
+    anual: montoCop.nullable().optional(),
+  })
+  .strict();
 
 const limitesSchema = z.object({
   usuarios: z.coerce.number().int().min(0),
@@ -34,13 +61,10 @@ export const createPlanSchema = z.object({
   body: z.object({
     nombre: z.string().min(2).max(60),
     descripcion: z.string().max(500).optional(),
-    // Obligatorio: mensaje de error explícito si falta o no es uno de los valores válidos.
-    periodicidad: z.enum(PERIODICIDADES_PLAN, {
-      message: 'La periodicidad es obligatoria (mensual, trimestral, semestral o anual).',
-    }),
     limites: limitesSchema,
     perfilesPermitidos: perfilesPermitidosSchema.optional(),
     precio: z.coerce.number().min(0),
+    precios: preciosCreateSchema.optional(),
     costoEstimado: z.coerce.number().min(0).optional(),
     activo: z.boolean().optional(),
   })
@@ -60,10 +84,10 @@ export const updatePlanSchema = z.object({
   body: z.object({
     nombre: z.string().min(2).max(60).optional(),
     descripcion: z.string().max(500).optional(),
-    periodicidad: z.enum(PERIODICIDADES_PLAN).optional(),
     limites: limitesSchema.partial().optional(),
     perfilesPermitidos: perfilesPermitidosSchema.optional(),
     precio: z.coerce.number().min(0).optional(),
+    precios: preciosUpdateSchema.optional(),
     costoEstimado: z.coerce.number().min(0).optional(),
     activo: z.boolean().optional(),
   }),

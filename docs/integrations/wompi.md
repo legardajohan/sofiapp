@@ -113,6 +113,19 @@ Un estado desconocido **no** debe mover el pago: se registra el evento con resul
 | `aplicarTransaccionProveedor` (`payment.aplicacion.ts`): único lugar que convierte una transacción en una transición (D4, mapa de estados, `ANULADO` sobre `APROBADO` → `requiere_revision`). Lo usa `workers/payment-event.processor.ts`; lo reutilizarán BILL-02 y PAY-03 | HT-PAY-02 |
 | Conciliación y expiración | HT-PAY-03 |
 
+## Panel de la integración (HU-BILL-01)
+
+`GET /api/admin/billing/integracion` (solo superadmin) devuelve el proveedor, el entorno, las cuatro
+llaves (`presente`, `formatoValido` según `PREFIJOS_WOMPI`, `mascara`), la URL de eventos y la de
+retorno. De las llaves pública y privada se muestran el prefijo y los últimos 4 caracteres; de los
+secretos, **solo** el prefijo. Nunca se devuelve una llave completa ni se muestra una con el prefijo
+equivocado. `POST /api/admin/billing/integracion/prueba` sondea la conectividad
+(`GET /merchants/info`) y responde `{ ok, latenciaMs, mensaje }` con un mensaje fijo por caso, nunca el
+cuerpo de Wompi.
+
+La URL de eventos sale de `API_PUBLIC_URL` + `/api/webhooks/wompi`; se registra a mano en el panel de
+Wompi. Los periodos de cobro son cuatro (mensual, trimestral, semestral, anual; ADR 0023).
+
 ## 8. Variables de entorno (HT-PAY-01)
 
 | Variable | Defecto | Nota |

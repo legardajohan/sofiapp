@@ -34,6 +34,7 @@ import platformSettingsRoutes from './features/platform-settings/platform-settin
 import exchangeRateRoutes from './features/exchange-rate/exchange-rate.routes.js';
 import costCatalogRoutes from './features/cost-catalog/cost-catalog.routes.js';
 import adminMetricsRoutes from './features/admin-metrics/admin-metrics.routes.js';
+import billingAdminRoutes from './features/billing/billing-admin.routes.js';
 import reportsRoutes from './features/reports/reports.routes.js';
 import activityRoutes from './features/activity/activity.routes.js';
 import channelRoutes from './features/channel/channel.routes.js';
@@ -105,6 +106,7 @@ app.use('/api/admin/platform-settings', platformSettingsRoutes);
 app.use('/api/admin/exchange-rate', exchangeRateRoutes);
 app.use('/api/admin/cost-items', costCatalogRoutes);
 app.use('/api/admin/metrics', adminMetricsRoutes);
+app.use('/api/admin/billing', billingAdminRoutes);
 
 // Rutas tenant-aware (fase 2+)
 app.use('/api/channels/whatsapp', channelRoutes);

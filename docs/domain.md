@@ -32,6 +32,7 @@
 | **Campo del contacto (fijo)** | Dato con columna propia en la ficha: `nombre`, `correo`, `documento`, `rolContacto`. Un nodo `captura` puede escribir en ellos; el teléfono no (el webhook lo reescribe). |
 | **Destino de captura** | Dónde deja su dato un nodo `captura`: solo en una variable del flujo, en un campo fijo del contacto o en un campo personalizado. |
 | **Advertencia de flujo** | Problema de conexión o de contenido de un flujo guardado a medias (nodo suelto, rama sin destino, nodo incompleto). No impide guardar, pero impide **activar**. |
+| **Periodo de cobro** | Duración de un pago: `mensual` (1 mes), `trimestral` (3), `semestral` (6) o `anual` (12) (ADR 0023). Cada plan declara un precio COP opcional por periodo (`Plan.precios`); es **pagable** si está activo y tiene al menos uno. |
 | **Suscripción** | Estado del plan de un tenant (`Subscription`, HT-PAY-04): `sin_plan`, `activa` o `vencida`, con su periodo, su vigencia y su origen (`pago` o `manual`). Una por tenant. Un tenant sin documento está `sin_plan`. Que venza **no** suspende al tenant: eso lo decide el superadmin (ADR 0021). |
 | **Intento de pago** | Un cobro en Wompi de un plan y un periodo (`Payment`). Nace `PENDIENTE` con el precio congelado y termina en `APROBADO`, `RECHAZADO`, `ANULADO`, `ERROR` o `EXPIRADO`. Solo hay uno `PENDIENTE` por tenant. |
 | **Referencia de pago** | Identificador opaco y aleatorio del intento (`SOFI-` + 24 caracteres base32). Es única global, no contiene el tenant, y es con lo que el webhook encuentra el pago (ADR 0022). |

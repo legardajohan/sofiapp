@@ -1,6 +1,6 @@
 import type { Types } from 'mongoose';
+import { PERIODOS_COBRO } from '@sofiapp/shared';
 import { Plan } from './plan.model.js';
-import { PERIODICIDAD_PLAN_DEFAULT } from './plan.constants.js';
 import { AppError } from '../../utils/AppError.js';
 import { getSettings } from '../platform-settings/platform-settings.service.js';
 import { construirFotografiaFinanciera } from '../../services/pricing/plan-costing.service.js';
@@ -12,17 +12,27 @@ import type {
   IPlanResponse,
   IPlanDocument,
   IPlanLimites,
+  PreciosPlanResponse,
 } from './plan.types.js';
 
 // `Plan` es catálogo GLOBAL: NO usa el repositorio *Scoped (no tiene `tenantId`).
 // Excepción de superadmin, análoga al CRUD de `Tenant`.
 
+function mapPrecios(doc: IPlanDocument): PreciosPlanResponse {
+  const out = {} as PreciosPlanResponse;
+  for (const p of PERIODOS_COBRO) {
+    const v = doc.precios?.[p];
+    out[p] = v === undefined || v === null ? null : v.toString();
+  }
+  return out;
+}
+
 export function mapPlanToResponse(doc: IPlanDocument): IPlanResponse {
+  const precios = mapPrecios(doc);
   return {
     _id: doc._id.toString(),
     nombre: doc.nombre,
     descripcion: doc.descripcion,
-    periodicidad: doc.periodicidad ?? PERIODICIDAD_PLAN_DEFAULT,
     limites: {
       usuarios: doc.limites.usuarios,
       administradores: doc.limites.administradores,
@@ -32,6 +42,8 @@ export function mapPlanToResponse(doc: IPlanDocument): IPlanResponse {
     },
     perfilesPermitidos: doc.perfilesPermitidos ?? [],
     precio: doc.precio,
+    precios,
+    pagable: doc.activo && PERIODOS_COBRO.some((p) => precios[p] !== null),
     costoEstimado: doc.costoEstimado,
     activo: doc.activo,
     numeroVersion: doc.numeroVersion ?? 1,
@@ -133,7 +145,6 @@ export async function updatePlan(id: string, dto: UpdatePlanDTO): Promise<IPlanR
   const update: Record<string, unknown> = {};
   if (dto.nombre !== undefined) update['nombre'] = dto.nombre;
   if (dto.descripcion !== undefined) update['descripcion'] = dto.descripcion;
-  if (dto.periodicidad !== undefined) update['periodicidad'] = dto.periodicidad;
   if (dto.perfilesPermitidos !== undefined) update['perfilesPermitidos'] = dto.perfilesPermitidos;
   if (dto.precio !== undefined) update['precio'] = dto.precio;
   if (dto.costoEstimado !== undefined) update['costoEstimado'] = dto.costoEstimado;
@@ -144,9 +155,19 @@ export async function updatePlan(id: string, dto: UpdatePlanDTO): Promise<IPlanR
     }
   }
 
+  // Precios COP por periodo: un string fija ese periodo y `null` lo borra.
+  const unset: Record<string, ''> = {};
+  if (dto.precios) {
+    for (const [periodo, valor] of Object.entries(dto.precios)) {
+      if (valor === undefined) continue;
+      if (valor === null) unset[`precios.${periodo}`] = '';
+      else update[`precios.${periodo}`] = valor;
+    }
+  }
+
   const plan = await Plan.findByIdAndUpdate(
     id,
-    { $set: update },
+    { $set: update, ...(Object.keys(unset).length > 0 ? { $unset: unset } : {}) },
     { new: true, runValidators: true },
   ).lean<IPlanDocument>();
 

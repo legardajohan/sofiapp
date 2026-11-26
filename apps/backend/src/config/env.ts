@@ -256,6 +256,9 @@ const EnvSchema = z.object({
   WOMPI_INTEGRITY_SECRET: z.string().min(1).optional(),
   WOMPI_REDIRECT_URL: z.string().url().optional(),
   WOMPI_HTTP_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
+  // URL publica de ESTE backend (HU-BILL-01): con ella el panel de pagos muestra la URL de eventos
+  // que se registra a mano en Wompi. Opcional: sin ella el panel la marca como no configurada.
+  API_PUBLIC_URL: z.string().url().optional(),
 
   // ─── Seguridad HTTP (HT-PAY-05) ──────────────────────────────────────────────────
   // Saltos de proxy de confianza para `req.ip`: 1 con Nginx, 2 con Cloudflare proxied delante de

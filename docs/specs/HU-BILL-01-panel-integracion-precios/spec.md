@@ -5,7 +5,7 @@
 > si la integración con Wompi está bien configurada y fija, por plan, el precio que se cobra en cada
 > periodo, incluido el **mensual** (que se reincorpora como cuarto periodo).
 
-**Estado:** creado
+**Estado:** implementado
 
 ## Historia
 

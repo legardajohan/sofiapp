@@ -10,6 +10,7 @@ import {
   CreditCard,
   FileStack,
   Inbox,
+  Landmark,
   LineChart,
   MessageCircleQuestion,
   MessageSquareText,
@@ -68,6 +69,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { label: 'Empresas', to: '/admin/tenants', icon: Building2, roles: ['superadmin'] },
       { label: 'Planes', to: '/admin/plans', icon: CreditCard, roles: ['superadmin'] },
+      { label: 'Integración de pagos', to: '/admin/billing', icon: Landmark, roles: ['superadmin'] },
       {
         label: 'Métricas globales',
         to: '/admin/metrics',

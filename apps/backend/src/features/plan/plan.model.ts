@@ -1,6 +1,5 @@
 import { Schema, model } from 'mongoose';
 import { PERFILES_BASE } from '../admin-profile/admin-profile.constants.js';
-import { PERIODICIDADES_PLAN, PERIODICIDAD_PLAN_DEFAULT } from './plan.constants.js';
 import type { IPlanDocument } from './plan.types.js';
 
 // NOTA multi-tenancy: `Plan` es un catálogo GLOBAL (sin `tenantId`), igual que `Tenant`.
@@ -48,19 +47,26 @@ export const FotografiaFinancieraSchema = new Schema(
   { _id: false },
 );
 
+// Precios COP por periodo (ADR 0005: Decimal128). Todos opcionales: solo se cobran los periodos
+// que tienen precio.
+const PreciosPlanSchema = new Schema(
+  {
+    mensual: { type: Schema.Types.Decimal128 },
+    trimestral: { type: Schema.Types.Decimal128 },
+    semestral: { type: Schema.Types.Decimal128 },
+    anual: { type: Schema.Types.Decimal128 },
+  },
+  { _id: false },
+);
+
 const PlanSchema = new Schema<IPlanDocument>(
   {
     nombre: { type: String, required: true, unique: true, trim: true },
     descripcion: { type: String, trim: true, maxlength: 500 },
-    periodicidad: {
-      type: String,
-      enum: PERIODICIDADES_PLAN,
-      required: true,
-      default: PERIODICIDAD_PLAN_DEFAULT,
-    },
     limites: { type: LimitesSchema, required: true },
     perfilesPermitidos: { type: [String], enum: [...PERFILES_BASE], default: [] },
     precio: { type: Number, required: true, min: 0 },
+    precios: { type: PreciosPlanSchema, default: () => ({}) },
     costoEstimado: { type: Number, min: 0 },
     activo: { type: Boolean, default: true },
     numeroVersion: { type: Number, required: true, default: 1, min: 1 },

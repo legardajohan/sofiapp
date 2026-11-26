@@ -2,12 +2,13 @@
  * Vocabulario de la pasarela de pagos (HT-PAY-04, ADR 0021). Vive en `shared` porque el frontend
  * de HU-BILL-02 pinta los mismos periodos y estados que valida el backend.
  *
- * No hay periodo `mensual` (D5): el admin solo puede pagar trimestral, semestral o anual.
+ * Cuatro periodos (D5 de ADR 0021, enmendada por ADR 0023): mensual, trimestral, semestral y anual.
  */
-export const PERIODOS_COBRO = ['trimestral', 'semestral', 'anual'] as const;
+export const PERIODOS_COBRO = ['mensual', 'trimestral', 'semestral', 'anual'] as const;
 export type PeriodoCobro = (typeof PERIODOS_COBRO)[number];
 
 export const MESES_POR_PERIODO_COBRO: Readonly<Record<PeriodoCobro, number>> = {
+  mensual: 1,
   trimestral: 3,
   semestral: 6,
   anual: 12,

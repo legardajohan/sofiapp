@@ -63,7 +63,10 @@
     leads: Number,                // total acumulado de clientes/leads del tenant
     campanasMes: Number           // campañas lanzadas por periodo
   },
-  precio: Number,
+  precio: Number,                 // USD, REFERENCIA del costeo (no es lo que se cobra)
+  precios: {                      // COP con IVA incluido, Decimal128, todos opcionales (ADR 0023)
+    mensual: Decimal128?, trimestral: Decimal128?, semestral: Decimal128?, anual: Decimal128?
+  },                              // `pagable` (activo + algún precio) es derivado, no se persiste
   costoEstimado: Number?,         // para rentabilidad: margen = precio - costoEstimado
   activo: Boolean,                // default true
   createdAt, updatedAt

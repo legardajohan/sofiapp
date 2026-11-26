@@ -18,6 +18,8 @@ function makePlan(overrides: Partial<IPlan> = {}): IPlan {
       ...overrides.limites,
     },
     precio: overrides.precio ?? 100000,
+    precios: { mensual: null, trimestral: null, semestral: null, anual: null },
+    pagable: false,
     costoEstimado: overrides.costoEstimado,
     activo: overrides.activo ?? true,
     createdAt: '2026-01-01T00:00:00.000Z',
@@ -109,5 +111,32 @@ describe('PlanTable — formateo seguro (planes antiguos y v2)', () => {
     expect(celdas[5]).toHaveTextContent('0'); // campañas/mes = 0 válido
     expect(celdas[6]).not.toHaveTextContent('Sin calcular'); // precio 0 es válido
     expect(celdas[6]).toHaveTextContent('0');
+  });
+
+  it('HU-BILL-01: muestra los precios por periodo con ahorro frente al mensual y marca "No pagable"', () => {
+    render(
+      <PlanTable
+        plans={[
+          makePlan({
+            _id: 'a',
+            nombre: 'ConPrecios',
+            precios: { mensual: '100000', trimestral: '270000', semestral: null, anual: null },
+            pagable: true,
+          }),
+          makePlan({ _id: 'b', nombre: 'SinPrecios' }),
+        ]}
+        onEdit={noop}
+        onDelete={noop}
+      />,
+    );
+    const con = celdasDeFila('ConPrecios');
+    expect(con[9]).toHaveTextContent('Mensual');
+    expect(con[9]).toHaveTextContent('100.000');
+    expect(con[9]).toHaveTextContent('−10 %'); // 270000 vs 3 × 100000
+    expect(con[10]).not.toHaveTextContent('No pagable');
+
+    const sin = celdasDeFila('SinPrecios');
+    expect(sin[9]).toHaveTextContent('—');
+    expect(sin[10]).toHaveTextContent('No pagable');
   });
 });

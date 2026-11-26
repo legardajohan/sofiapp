@@ -205,6 +205,7 @@ openssl rand -hex 24   # → META_VERIFY_TOKEN (cualquier cadena secreta)
 | Auth | `JWT_SECRET`, `CSRF_SECRET`, `JWT_EXPIRES_IN=8h`, `COOKIE_DOMAIN=.<dominio>`, `COOKIE_SAMESITE=lax` | sí |
 | Superadmin | `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` | **sí en production**: el arranque siembra el superadmin y sin ellas falla |
 | Datos | `MONGODB_URI`, `REDIS_URL` | sí |
+| Pagos (Wompi) | `API_PUBLIC_URL` (dirección pública del backend, sin barra final; el panel de pagos la usa para mostrar la URL de eventos `…/api/webhooks/wompi` que se registra en Wompi). Opcional, pero sin ella el panel la marca como no configurada | no |
 | Meta | `META_APP_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_GRAPH_VERSION`, `TENANT_TOKEN_ENC_KEY` | sí (`META_APP_ID` es opcional técnicamente, pero sin ella el Embedded Signup responde 503) |
 | Gemini | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_EMBED_MODEL`, `LLM_TIMEOUT_MS` | `GEMINI_API_KEY` sí; el resto trae defaults |
 | Media | `MEDIA_DRIVER=spaces`, `MEDIA_URL_SECRET`, `SPACES_ENDPOINT`, `SPACES_REGION`, `SPACES_BUCKET`, `SPACES_KEY`, `SPACES_SECRET` | sí con `spaces`. **No usar `local` en producción**: la media quedaría solo en el disco del VPS |
