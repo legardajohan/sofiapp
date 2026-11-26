@@ -6,6 +6,7 @@ import type {
   OrigenSuscripcion,
   PeriodoCobro,
 } from '@sofiapp/shared';
+import type { EventoProveedor } from '../../integrations/payments/payment-provider.interface.js';
 
 /**
  * Dominio de la pasarela de pagos (HT-PAY-04, ADR 0021/0022). Este feature **no tiene controller ni
@@ -150,7 +151,9 @@ export interface RegistrarEventoDTO {
   entorno: 'test' | 'prod' | null;
 }
 
-export type RegistrarEventoResult = { nuevo: true; eventoId: string } | { nuevo: false };
+export type RegistrarEventoResult =
+  | { nuevo: true; eventoId: string }
+  | { nuevo: false; eventoId: string | null; procesado: boolean; resultado: ResultadoEvento | null };
 
 export interface ResultadoProcesoEvento {
   tenantId: string | null;
@@ -189,4 +192,21 @@ export interface ISubscriptionResponse {
   origen: OrigenSuscripcion | null;
   ultimoPagoId: string | null;
   renovacionAutomatica: boolean;
+}
+
+/** HT-PAY-02: lo único que viaja en el job: el evento ya autenticado (sin signature, sin body). */
+export interface WompiEventJobData {
+  claveIdempotencia: string;
+  evento: EventoProveedor;
+}
+
+export type ResultadoAplicacion = Extract<
+  ResultadoEvento,
+  'aplicado' | 'sin_cambio' | 'rechazado_transicion' | 'monto_no_coincide' | 'requiere_revision' | 'error'
+>;
+
+export interface AplicarTransaccionResult {
+  resultado: ResultadoAplicacion;
+  /** Estado final del payment tras aplicar. */
+  estadoPago: EstadoPago;
 }
