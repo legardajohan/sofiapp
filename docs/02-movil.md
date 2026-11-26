@@ -1,0 +1,96 @@
+# 02 — App móvil: reglas de App Store y Google Play
+
+> Fase 4 (`docs/product.md` §7): React Native + Expo (`apps/mobile`, `docs/architecture.md`), para
+> los `admin` que atienden la bandeja. Este documento fija las restricciones de las tiendas **antes**
+> de diseñar la app, para que no se tenga que rehacer el producto. Manda el `CLAUDE.md` raíz.
+> Las políticas de Apple y Google cambian a menudo: **re-verificar este documento al abrir la
+> Fase 4** y antes de cada envío a revisión. Fecha de la última revisión: 2026-11-26.
+
+## 1. Objetivo y límites
+
+La app es **pública y gratuita** en App Store y Google Play. Los usuarios del tenant inician sesión y
+usan el CRM desde el celular. **La suscripción a SofiApp se paga solo en la web** (Wompi,
+`docs/01-pasarela.md`). La app no vende nada.
+
+**Fuera:** compras dentro de la app (IAP / Google Play Billing), distribución privada (Custom App de
+Apple, Managed Google Play), APK fuera de la tienda y PWA como sustituto.
+
+## 2. Decisiones de base
+
+| # | Decisión |
+|---|---|
+| M1 | **La facturación vive solo en la web.** Planes, precios, pago, tarjeta suscrita, cobro automático y facturas DIAN existen únicamente en el SPA (`apps/frontend`). La app móvil no los implementa ni los enlaza. |
+| M2 | **Cero llamados a pagar dentro de la app (anti-steering).** En la app no aparecen precios, nombres de plan con precio, botones de "pagar", "mejorar plan" o "renovar", enlaces a la página de billing ni textos que remitan a pagar en la web ("renueva en sofiapp.com"). Aplica también a los correos o push que abran la app. |
+| M3 | **Cuenta vencida o suspendida** → mensaje neutro: *"Tu acceso no está disponible. Contacta al administrador de tu empresa."* Sin enlace, sin precio, sin URL de pago. |
+| M4 | **Base de la exención.** SofiApp es una herramienta de trabajo vendida a negocios fuera de la app. Apple: 3.1.3(c) *Enterprise Services* y 3.1.3(f) *Free stand-alone apps* (complemento gratuito de una herramienta web paga, sin compras ni llamados a comprar). Google Play: app de solo consumo de un servicio adquirido fuera, sin flujo de compra ni steering. Ver §3. |
+| M5 | **Sin registro de empresas en la app.** Los tenants los crea el superadmin (HU-SAAS-01) o el alta web. La app solo tiene **login**: no permite crear una empresa ni una cuenta que lleve a un plan pago. |
+| M6 | **Cuentas de desarrollador como organización**, a nombre de la empresa (NIT), con número **D-U-N-S** (gratuito). Apple Developer Program: USD 99/año. Google Play Console: USD 25 una vez. Como organización, Google no exige la prueba cerrada de 12 testers × 14 días. |
+| M7 | **El backend ya lo soporta.** La API es la misma del SPA. Las rutas de billing siguen sin `requireActiveTenant` (D7 de `01-pasarela.md`), pero **el cliente móvil no las consume**. |
+
+## 3. ¿Puede comprar una persona natural o el dueño de un negocio?
+
+**Sí.** La exención no depende de que el comprador sea una persona jurídica. Depende de dos cosas:
+
+1. **La app no vende nada ni invita a comprar** (M1–M3). Este es el requisito determinante
+   (Apple 3.1.3(f), y el criterio equivalente de Google).
+2. **El producto es una herramienta de negocio**, no contenido de consumo personal. Un comerciante
+   persona natural, o el dueño de un negocio con RUT, que contrata un CRM para atender a sus clientes
+   es un **cliente de negocio**.
+
+Lo que **sí** obligaría a usar el cobro de las tiendas es vender o promocionar el plan **dentro** de
+la app, o venderlo como producto de consumo individual ("plan personal"). Por eso:
+
+- Los textos comerciales, la web de ventas y los términos hablan de *empresas y negocios*, también
+  cuando quien paga es una persona natural con RUT.
+- El perfil fiscal acepta NIT y CC (HU-BILL-02). Eso no cambia nada en la app.
+
+## 4. Requisitos de revisión (checklist por tienda)
+
+### Ambas tiendas
+- [ ] **Cuenta demo para el revisor** (usuario y contraseña de un tenant de prueba con datos ficticios), activa durante toda la revisión.
+- [ ] **Notas para el revisor:** "CRM B2B. Las empresas contratan SofiApp por fuera de la app; la app no ofrece compras. Acceso con credenciales que entrega el administrador de la empresa."
+- [ ] **Política de privacidad pública** (URL estable), coherente con la de Habeas Data de BILL-02.
+- [ ] **Borrado de cuenta**: se solicita desde la app y desde una URL web pública. Hay que definir qué pasa con el usuario y si los datos del tenant se conservan (el usuario principal no se borra así: AUTH-05).
+- [ ] **Divulgación del uso de IA**: los mensajes de los contactos se procesan con un proveedor de IA externo (`ILlmProvider`, Gemini). Se declara en la política y en la app.
+- [ ] **Permisos con justificación** solo cuando se usen: notificaciones, micrófono (notas de voz), cámara y galería (adjuntos). Nada de permisos "por si acaso".
+- [ ] **Soporte**: una URL y un correo de contacto visibles en la ficha.
+
+### Apple App Store
+- [ ] **App Privacy** (etiquetas de privacidad) y **privacy manifest** (`PrivacyInfo.xcprivacy`; Expo lo genera, hay que revisar los SDK de terceros).
+- [ ] **5.1.2 — datos personales a una IA de terceros**: aviso explícito y consentimiento antes de enviar datos al proveedor de IA.
+- [ ] **4.2 — funcionalidad mínima**: app nativa real (React Native), no una web envuelta.
+- [ ] **4.8 — Sign in with Apple**: solo es obligatorio si se agrega login con Google, Facebook u otro tercero. Con email y contraseña propios no aplica.
+- [ ] **Actualizaciones OTA (`expo-updates`)**: permitidas solo para JS y assets que no cambien el propósito de la app ni agreguen funciones que eviten la revisión (incluido billing).
+
+### Google Play
+- [ ] Formulario **Data Safety** coherente con la política de privacidad.
+- [ ] **Target API level** vigente que exige Play en el momento de publicar.
+- [ ] **Contenido generado por IA**: un mecanismo para reportar contenido ofensivo generado por la IA.
+- [ ] **Declaraciones de permisos sensibles** si se usan (por ejemplo, el servicio en primer plano para llamadas o audio).
+
+## 5. Impacto en el desarrollo (reglas para el código móvil)
+
+1. **Nada de billing en `apps/mobile`**: ni pantallas, ni hooks, ni llamadas a `/api/billing/*`. Se
+   comprueba con lint o grep en CI (prohibido `billing`, `wompi`, `precio`, `plan` con monto en `apps/mobile/src`).
+2. **Los componentes compartidos** (`packages/shared`) no traen textos de precios o pagos al bundle móvil.
+3. **Errores de acceso** (tenant suspendido, suscripción vencida) se mapean al mensaje neutro de M3. El
+   backend no debe incluir URLs de pago en los mensajes de error que consume el móvil.
+4. **Las notificaciones push** que abren la app no hablan de pagos ni de renovación. Los avisos de
+   cobro, si algún día existen, van por correo o por la web.
+5. **Los deep links** de la app no apuntan a rutas de billing del SPA.
+
+## 6. Distribución
+
+- **Pública** en App Store y Google Play, a nombre de la empresa como desarrollador (M6).
+- **Pruebas internas:** TestFlight (iOS) y la pista de prueba interna de Play (Android), solo para QA.
+  Las builds de TestFlight caducan a los 90 días.
+- **Descartado:** APK desde la web (no sirve en iOS y genera advertencias y pérdida de
+  actualizaciones en Android). También el programa Enterprise de Apple, que es solo para empleados
+  propios y no para clientes.
+
+## 7. Preguntas abiertas (resolver al abrir la Fase 4)
+
+1. ¿Qué pasa con los datos al borrar una cuenta desde la app (usuario asesor frente a usuario principal)?
+2. ¿La app móvil incluye funciones de administración del tenant (usuarios, ajustes) o solo la bandeja y los leads?
+3. ¿Qué nombre comercial y qué categoría lleva la app en las tiendas (sugerido: *Negocios / Productividad*)?
+4. ¿Cuándo se tramita el D-U-N-S? Conviene iniciarlo con anticipación porque puede tardar días o semanas.
