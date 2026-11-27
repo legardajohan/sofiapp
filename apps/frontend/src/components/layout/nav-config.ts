@@ -54,6 +54,8 @@ export interface NavItem {
    * API deciden.
    */
   rolesEmpresa?: readonly RolEmpresa[];
+  /** Solo el usuario principal de la empresa (AUTH-05). Es solo ocultar; el API decide. */
+  soloPrincipal?: boolean;
   disabled?: boolean;
   children?: NavSubItem[];
 }
@@ -221,21 +223,24 @@ export const navGroups: NavGroup[] = [
         roles: ['admin'],
         rolesEmpresa: ROLES_GESTION_USUARIOS,
       },
+      // HU-BILL-02: la facturación es del titular de la cuenta, no de cualquier administrador.
+      { label: 'Facturación', to: '/settings/facturacion', icon: CreditCard, roles: ['admin'], soloPrincipal: true },
       { label: 'Catálogo', to: '/catalogo', icon: Package, roles: ['admin'], disabled: true },
     ],
   },
 ];
 
-function visiblePara(item: NavItem, rol: UserRol, rolEmpresa?: RolEmpresa): boolean {
+function visiblePara(item: NavItem, rol: UserRol, rolEmpresa?: RolEmpresa, esPrincipal = false): boolean {
   if (!item.roles.includes(rol)) return false;
+  if (item.soloPrincipal && !esPrincipal) return false;
   return !item.rolesEmpresa || (!!rolEmpresa && item.rolesEmpresa.includes(rolEmpresa));
 }
 
-export function navGroupsForRole(rol: UserRol, rolEmpresa?: RolEmpresa): NavGroup[] {
+export function navGroupsForRole(rol: UserRol, rolEmpresa?: RolEmpresa, esPrincipal = false): NavGroup[] {
   return navGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => visiblePara(item, rol, rolEmpresa)),
+      items: group.items.filter((item) => visiblePara(item, rol, rolEmpresa, esPrincipal)),
     }))
     .filter((group) => group.items.length > 0);
 }

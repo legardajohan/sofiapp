@@ -35,6 +35,7 @@
 | **Periodo de cobro** | Duración de un pago: `mensual` (1 mes), `trimestral` (3), `semestral` (6) o `anual` (12) (ADR 0023). Cada plan declara un precio COP opcional por periodo (`Plan.precios`); es **pagable** si está activo y tiene al menos uno. |
 | **Suscripción** | Estado del plan de un tenant (`Subscription`, HT-PAY-04): `sin_plan`, `activa` o `vencida`, con su periodo, su vigencia y su origen (`pago` o `manual`). Una por tenant. Un tenant sin documento está `sin_plan`. Que venza **no** suspende al tenant: eso lo decide el superadmin (ADR 0021). |
 | **Intento de pago** | Un cobro en Wompi de un plan y un periodo (`Payment`). Nace `PENDIENTE` con el precio congelado y termina en `APROBADO`, `RECHAZADO`, `ANULADO`, `ERROR` o `EXPIRADO`. Solo hay uno `PENDIENTE` por tenant. |
+| **Perfil fiscal** | Datos de facturación de la empresa (`tenant.perfilFiscal`): documento (NIT con DV validado, CC, CE o pasaporte), razón social, correo, teléfono, dirección y responsabilidad fiscal del RUT. Lo gestiona solo el usuario principal; cada intento de pago guarda una copia congelada (`payment.datosFiscales`) para la factura DIAN. |
 | **Referencia de pago** | Identificador opaco y aleatorio del intento (`SOFI-` + 24 caracteres base32). Es única global, no contiene el tenant, y es con lo que el webhook encuentra el pago (ADR 0022). |
 | **Vigencia** | Intervalo `vigenciaDesde`–`vigenciaHasta` que cubre el periodo pagado (3, 6 o 12 meses). Pagar antes de vencer la suma desde `vigenciaHasta`, no desde hoy (HU-BILL-03). |
 

@@ -5,7 +5,7 @@
 > principal del tenant elige plan y periodo, registra sus datos fiscales, acepta los términos y paga
 > en el Widget de Wompi. El retorno solo **consulta** el estado real.
 
-**Estado:** creado
+**Estado:** implementado
 
 ## Historia
 

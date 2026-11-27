@@ -1,4 +1,5 @@
 import type { Document, Types } from 'mongoose';
+import type { ResponsabilidadFiscal, TipoDocumentoFiscal } from '@sofiapp/shared';
 import { z } from 'zod';
 import type { IFotografiaFinanciera } from '../plan/plan.types.js';
 import {
@@ -15,6 +16,23 @@ export interface ICampoCaptura {
   label: string;
   tipo: 'string' | 'number' | 'enum';
   opciones?: string[];
+}
+
+/** Datos para la factura DIAN (HU-BILL-02). Se edita con `PUT /api/billing/perfil-fiscal`. */
+export interface IPerfilFiscal {
+  tipoDocumento: TipoDocumentoFiscal;
+  /** Solo dígitos para NIT/CC; alfanumérico para CE/PP. */
+  numeroDocumento: string;
+  /** Un dígito; solo con NIT. */
+  dv: string | null;
+  razonSocial: string;
+  correoFacturacion: string;
+  telefono: string;
+  direccion: string;
+  departamento: string;
+  municipio: string;
+  responsabilidadesFiscales: ResponsabilidadFiscal[];
+  actualizadoEn: Date;
 }
 
 export interface ITenant {
@@ -64,6 +82,8 @@ export interface ITenant {
    * zonas distintas tienen que ver la misma audiencia.
    */
   zonaHoraria?: string;
+  /** Perfil fiscal para facturar los pagos (HU-BILL-02). Ausente hasta que el principal lo guarda. */
+  perfilFiscal?: IPerfilFiscal;
 }
 
 /** Zona por defecto: la del primer cliente y la de la mayoría de empresas del producto. */

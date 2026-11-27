@@ -47,6 +47,17 @@
   // (rango personalizado de la audiencia «mensajes recientes»). La edita su admin con
   // PATCH /api/tenants/me/ajustes. Ausente en tenants anteriores = default.
   zonaHoraria: String,            // default "America/Bogota"
+  // HU-BILL-02: datos para la factura DIAN, editados por el usuario principal con
+  // PUT /api/billing/perfil-fiscal. Opcional hasta que se guarda; con NIT sincroniza `nit`.
+  perfilFiscal: {
+    tipoDocumento: "NIT" | "CC" | "CE" | "PP",
+    numeroDocumento: String,      // solo dígitos para NIT/CC; alfanumérico para CE/PP
+    dv: String | null,            // 1 dígito, solo NIT (módulo 11 DIAN)
+    razonSocial: String, correoFacturacion: String, telefono: String,
+    direccion: String, departamento: String, municipio: String,   // texto libre (sin DIVIPOLA)
+    responsabilidadesFiscales: ("O-13" | "O-15" | "O-23" | "O-47" | "R-99-PN")[],   // ≥ 1
+    actualizadoEn: Date
+  }?,
   createdAt, updatedAt
 }
 // Índices: { slug: 1 } unique
@@ -130,6 +141,12 @@
     tokenAceptacionWompi, tokenDatosPersonalesWompi, versionTerminosSofi,
     versionPoliticaDatos, aceptadoEn: Date, ip: String
   },
+  // HU-BILL-02: copia del perfil fiscal al crear el intento (para la factura DIAN, HU-BILL-07).
+  // Un cambio posterior del perfil no altera lo que se factura. Ausente en pagos anteriores.
+  datosFiscales: {
+    tipoDocumento, numeroDocumento, dv, razonSocial, correoFacturacion, telefono,
+    direccion, departamento, municipio, responsabilidadesFiscales: [String]
+  }?,
   expiraEn: Date,
   intentadoPor: ObjectId,         // ref User (usuario principal, AUTH-05)
   finalizadoEn: Date | null,

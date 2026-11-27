@@ -39,3 +39,11 @@ export type EstadoSuscripcion = (typeof ESTADOS_SUSCRIPCION)[number];
 
 export const ORIGENES_SUSCRIPCION = ['pago', 'manual'] as const;
 export type OrigenSuscripcion = (typeof ORIGENES_SUSCRIPCION)[number];
+
+/** Perfil fiscal del tenant para la factura DIAN (HU-BILL-02). */
+export const TIPOS_DOCUMENTO_FISCAL = ['NIT', 'CC', 'CE', 'PP'] as const;
+export type TipoDocumentoFiscal = (typeof TIPOS_DOCUMENTO_FISCAL)[number];
+
+/** Códigos de responsabilidad fiscal del RUT (lista cerrada). `R-99-PN`: no aplica / otros. */
+export const RESPONSABILIDADES_FISCALES = ['O-13', 'O-15', 'O-23', 'O-47', 'R-99-PN'] as const;
+export type ResponsabilidadFiscal = (typeof RESPONSABILIDADES_FISCALES)[number];

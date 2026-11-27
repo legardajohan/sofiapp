@@ -6,13 +6,19 @@ import type {
   OrigenSuscripcion,
   PeriodoCobro,
 } from '@sofiapp/shared';
-import type { EventoProveedor } from '../../integrations/payments/payment-provider.interface.js';
+import type { IPerfilFiscal } from '../tenant/tenant.types.js';
+import type {
+  EventoProveedor,
+  TokensAceptacion,
+} from '../../integrations/payments/payment-provider.interface.js';
 
 /**
- * Dominio de la pasarela de pagos (HT-PAY-04, ADR 0021/0022). Este feature **no tiene controller ni
- * routes** a propósito: los endpoints `/api/billing/*` llegan con HU-BILL-02 y el webhook con
- * HT-PAY-02. Aquí solo hay modelos y funciones de dominio.
+ * Dominio de la pasarela de pagos (HT-PAY-04, ADR 0021/0022). Los endpoints del tenant
+ * (`/api/billing/*`) son de HU-BILL-02; el webhook, de HT-PAY-02.
  */
+
+/** Perfil fiscal congelado en el pago (sin `actualizadoEn`). */
+export type IDatosFiscales = Omit<IPerfilFiscal, 'actualizadoEn'>;
 
 export interface IAceptaciones {
   /** `presigned_acceptance.acceptance_token` de Wompi. */
@@ -67,6 +73,8 @@ export interface IPayment {
   metodo: string | null;
   detalleProveedor: string | null;
   aceptaciones: IAceptaciones;
+  /** Snapshot fiscal para la factura DIAN (HU-BILL-02). Ausente solo en pagos anteriores. */
+  datosFiscales?: IDatosFiscales;
   expiraEn: Date;
   /** userId del usuario principal (AUTH-05). */
   intentadoPor: Types.ObjectId;
@@ -125,6 +133,8 @@ export interface CrearPagoPendienteDTO {
   /** Del plan (HU-BILL-01); nunca del cliente. String COP con IVA incluido. */
   precioTotalCop: string;
   aceptaciones: IAceptaciones;
+  /** Copia del perfil fiscal vigente al crear el intento (HU-BILL-02). */
+  datosFiscales?: IDatosFiscales;
   expiraEn: Date;
   intentadoPor: string;
 }
@@ -209,4 +219,89 @@ export interface AplicarTransaccionResult {
   resultado: ResultadoAplicacion;
   /** Estado final del payment tras aplicar. */
   estadoPago: EstadoPago;
+}
+
+// ─── HU-BILL-02: /api/billing/* ─────────────────────────────────────────────────────
+
+export interface IAceptacionesDTO {
+  tokenAceptacionWompi: string;
+  tokenDatosPersonalesWompi: string;
+  versionTerminosSofi: string;
+  versionPoliticaDatos: string;
+}
+
+export interface CrearIntentoDTO {
+  planId: string;
+  periodo: PeriodoCobro;
+  aceptaciones: IAceptacionesDTO;
+}
+
+export type GuardarPerfilFiscalDTO = IDatosFiscales;
+
+export interface IPerfilFiscalResponse extends IDatosFiscales {
+  actualizadoEn: string | null;
+}
+
+export interface IPerfilFiscalEstado {
+  perfil: IPerfilFiscalResponse;
+  completo: boolean;
+}
+
+export interface IPrecioCatalogo {
+  totalCop: string;
+  baseCop: string;
+  ivaCop: string;
+  equivalenteMensualCop: string;
+}
+
+/** Plan visible para el tenant: lista blanca, sin datos de costeo (HU-SAAS-02). */
+export interface IPlanCatalogo {
+  id: string;
+  nombre: string;
+  descripcion: string | null;
+  limites: { usuarios: number; mensajesMes: number; leads: number; campanasMes: number };
+  precios: Partial<Record<PeriodoCobro, IPrecioCatalogo>>;
+}
+
+export interface IIntentoEstado {
+  reference: string;
+  estado: EstadoPago;
+  periodo: PeriodoCobro;
+  plan: { id: string; nombre: string };
+  totalCop: string;
+  finalizadoEn: string | null;
+}
+
+export interface IDocumentoLegal {
+  tipo: 'terminos' | 'privacidad' | 'tratamiento';
+  titulo: string;
+  url: string;
+  version: string;
+}
+
+export interface ITerminos {
+  wompi: TokensAceptacion;
+  sofiapp: IDocumentoLegal[];
+}
+
+export interface ISuscripcionTenantResponse extends ISubscriptionResponse {
+  planNombre: string | null;
+}
+
+export interface IPagoHistorial {
+  reference: string;
+  estado: EstadoPago;
+  periodo: PeriodoCobro;
+  plan: { id: string; nombre: string };
+  totalCop: string;
+  metodo: string | null;
+  createdAt: string;
+  finalizadoEn: string | null;
+}
+
+export interface IPagosPaginados {
+  data: IPagoHistorial[];
+  page: number;
+  limit: number;
+  total: number;
 }

@@ -65,6 +65,12 @@ el `leadId` que ya existe, y así la UI ofrece "Ver lead existente"). Se difunde
 
 ## 6. Endpoints núcleo (resumen no exhaustivo)
 
+> **«principal» (HU-BILL-02).** `/api/billing/*` exige `rol: 'admin'` **y** ser el usuario principal de
+> la empresa (AUTH-05); cualquier otro → `403`. `esPrincipal` no viaja en el JWT: `requirePrincipal` lo
+> lee de BD en cada petición. En estas rutas `authorize` va **antes** de `requireTenant` (un superadmin
+> no tiene tenant y debe recibir `403`, no `500`) y **no** llevan `requireActiveTenant`: un tenant
+> suspendido, en prueba o con la suscripción vencida es quien tiene que poder pagar.
+
 > **Roles de empresa (AUTH-04, ADR 0017).** "admin" en la columna Rol es cualquier usuario de empresa
 > (`rol: 'admin'`); "Administrador" / "Coordinador" es su `rolEmpresa`. Además de lo que dice cada
 > fila, **solo el Administrador** usa: canal de WhatsApp, KB y FAQs, asistente (`/api/ai/assistant`),
@@ -210,6 +216,13 @@ el `leadId` que ya existe, y así la UI ofrece "Ver lead existente"). Se difunde
 | DELETE | `/api/kb/faqs/:id` | admin | Mismo `409` al eliminar una FAQ **activa** que rompería el mínimo. Eliminar una ya inactiva nunca se bloquea: no mueve el conteo. |
 | POST | `/api/kb/faqs/test` | admin | Probador de calibración (`{ pregunta }`, mismo tope de 700 que la FAQ). Devuelve el mejor candidato **aunque no matchee**, con `umbral`, `margenMinimo`, `overlapMinimo` y el desglose de las tres señales del cortocircuito (HU-KB-02-V2). Solo lectura. |
 | GET/POST | `/api/webhooks/whatsapp` | público | Verificación + recepción de eventos de Meta. |
+| GET | `/api/billing/planes` | principal | Planes **pagables** del catálogo con los periodos que tienen precio: `{ id, nombre, descripcion, limites, precios: { <periodo>: { totalCop, baseCop, ivaCop, equivalenteMensualCop } } }` (strings). **Sin** `costoEstimado`, `fotografiaFinanciera`, `precio` USD ni margen (HU-BILL-02). |
+| GET | `/api/billing/suscripcion` | principal | Suscripción del tenant (`sin_plan` si no hay documento) + `planNombre`. |
+| GET · PUT | `/api/billing/perfil-fiscal` | principal | Perfil fiscal para la factura DIAN → `{ perfil, completo }`. `GET` precarga `{ tipoDocumento: 'NIT', numeroDocumento: tenant.nit }` sin persistir. `PUT` (body `.strict()`): `400` NIT sin DV o con DV incorrecto (módulo 11 DIAN), correo inválido o responsabilidad fuera de `O-13/O-15/O-23/O-47/R-99-PN`; con NIT sincroniza `tenant.nit`. |
+| GET | `/api/billing/terminos` | principal | Tokens de aceptación de Wompi (con sus URLs) y los 3 documentos de SofiApp `{ tipo, titulo, url, version }`. |
+| POST | `/api/billing/intentos` | principal | Body **estricto** `{ planId, periodo, aceptaciones: { tokenAceptacionWompi, tokenDatosPersonalesWompi, versionTerminosSofi, versionPoliticaDatos } }`: cualquier monto o clave extra → `400`. `409` si el plan no es pagable o no tiene precio en ese periodo, el perfil fiscal está incompleto, las versiones/tokens no son los vigentes o hay un pago `PENDIENTE` en curso. `429` por límite de intentos (por tenant del token). `201` con `DatosCheckout` firmados (`redirectUrl` con `?ref=`). Un pendiente igual (plan, periodo, monto y perfil) con más de 5 min de vida se **reutiliza**; si no, se expira o se aplica antes de crear el nuevo. |
+| GET | `/api/billing/intentos/:reference` | principal | `{ reference, estado, periodo, plan, totalCop, finalizadoEn }` del pago del tenant del token (otro tenant → `404`). Si está `PENDIENTE` consulta a Wompi, como máximo cada 5 s por pago, y aplica con `aplicarTransaccionProveedor`; si Wompi falla devuelve lo guardado. |
+| GET | `/api/billing/pagos` | principal | Historial paginado del tenant (`?page&limit`, `createdAt` descendente). |
 | POST | `/api/webhooks/wompi` | público (checksum `X-Event-Checksum`) | Eventos `transaction.updated` de Wompi (HT-PAY-02). `200` evento válido y encolado · `401 { message }` checksum/cuerpo inválido (sin detalle) · `429` límite por IP · `500` si la cola falla (Wompi reintenta). Ver `integrations/wompi.md` §4. |
 | POST | `/api/conversations/:id/messages/media` | admin | **multipart/form-data** (`archivo` + `texto` opcional, máx. 1024). Sube el archivo, lo manda por WhatsApp y devuelve `201` con el `IMessageResponse`. `415` mime no admitido, `413` tamaño excedido, `422` fuera de la ventana de 24 h (HU-OMNI-06). |
 | POST | `/api/conversations/:id/messages/audio` | admin | **multipart/form-data** (`audio` + `duracionSegundos` opcional, solo pista). Nota de voz grabada en el navegador: el servidor la transcodifica a `ogg/opus` mono, mide su duración, la envía con `voice: true` y devuelve `201` con el `IMessageResponse` (`media.esNotaDeVoz: true`, `media.duracionSegundos`). `400` sin grabación, `404` conversación de otro tenant o inexistente, `413` supera el tamaño del tenant, `415` no es audio, `422` duración mayor que la del tenant, audio ilegible o fuera de la ventana de 24 h (HU-OMNI-07). |

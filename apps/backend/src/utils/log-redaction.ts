@@ -36,6 +36,9 @@ export const CLAVES_REDACTADAS: ReadonlySet<string> = new Set([
   'phone',
   'phonenumber',
   'documento',
+  'numerodocumento',
+  'correofacturacion',
+  'direccion',
   'legalid',
 ]);
 

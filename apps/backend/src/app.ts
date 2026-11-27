@@ -35,6 +35,7 @@ import exchangeRateRoutes from './features/exchange-rate/exchange-rate.routes.js
 import costCatalogRoutes from './features/cost-catalog/cost-catalog.routes.js';
 import adminMetricsRoutes from './features/admin-metrics/admin-metrics.routes.js';
 import billingAdminRoutes from './features/billing/billing-admin.routes.js';
+import billingRoutes from './features/billing/billing.routes.js';
 import reportsRoutes from './features/reports/reports.routes.js';
 import activityRoutes from './features/activity/activity.routes.js';
 import channelRoutes from './features/channel/channel.routes.js';
@@ -129,6 +130,7 @@ app.use('/api/media', mediaRoutes);
 app.use('/api/tags', tagRoutes);
 // Ajustes de la propia empresa (HU-MARK-07): `/me`, el tenant sale del token.
 app.use('/api/tenants/me', tenantAjustesRoutes);
+app.use('/api/billing', billingRoutes);
 app.use('/api/leads', leadRoutes);
 app.use('/api/estados', estadoRoutes);
 app.use('/api/pipeline', pipelineRoutes);

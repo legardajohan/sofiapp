@@ -6,6 +6,7 @@ import { RequireRole } from './components/RequireRole.js';
 import { RequireReportes } from './components/RequireReportes.js';
 import { RequireGestionUsuarios } from './components/RequireGestionUsuarios.js';
 import { RequireConfiguracion } from './components/RequireConfiguracion.js';
+import { RequirePrincipal } from './components/RequirePrincipal.js';
 import { RequireAuth } from './components/RequireAuth.js';
 import { AuthBootstrap } from './components/AuthBootstrap.js';
 import { PublicOnly } from './components/PublicOnly.js';
@@ -103,6 +104,14 @@ const FlowsPage = lazy(() =>
 
 const FlowEditorPage = lazy(() =>
   import('./features/flows/index.js').then((m) => ({ default: m.FlowEditorPage })),
+);
+
+// HU-BILL-02: la pasarela (widget, formularios fiscales) no entra al bundle inicial.
+const BillingPage = lazy(() =>
+  import('./features/billing/index.js').then((m) => ({ default: m.BillingPage })),
+);
+const BillingReturnPage = lazy(() =>
+  import('./features/billing/index.js').then((m) => ({ default: m.BillingReturnPage })),
 );
 
 const AdminRoutes = lazy(() =>
@@ -238,6 +247,30 @@ export const router = createBrowserRouter([
                     <HandoffSettingsPage />
                   </Suspense>
                 </RequireConfiguracion>
+              </RequireRole>
+            ),
+          },
+          {
+            path: '/settings/facturacion',
+            element: (
+              <RequireRole roles={['admin']}>
+                <RequirePrincipal>
+                  <Suspense fallback={<Loading />}>
+                    <BillingPage />
+                  </Suspense>
+                </RequirePrincipal>
+              </RequireRole>
+            ),
+          },
+          {
+            path: '/settings/facturacion/retorno',
+            element: (
+              <RequireRole roles={['admin']}>
+                <RequirePrincipal>
+                  <Suspense fallback={<Loading />}>
+                    <BillingReturnPage />
+                  </Suspense>
+                </RequirePrincipal>
               </RequireRole>
             ),
           },

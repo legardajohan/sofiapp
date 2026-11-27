@@ -1,6 +1,11 @@
+import type { IPerfilFiscal } from '../tenant/tenant.types.js';
 import type {
+  IIntentoEstado,
+  IPagoHistorial,
   IPayment,
   IPaymentResponse,
+  IPerfilFiscalResponse,
+  IPlanCatalogo,
   ISubscription,
   ISubscriptionResponse,
 } from './billing.types.js';
@@ -56,3 +61,76 @@ export function aSubscriptionResponse(s: ISubscription): ISubscriptionResponse {
     renovacionAutomatica: s.renovacionAutomatica,
   };
 }
+
+// ─── HU-BILL-02 ──────────────────────────────────────────────────────────────────────
+
+/** Lista blanca: el catálogo del tenant NUNCA lleva costeo, margen ni el precio USD de referencia. */
+export function aPlanCatalogo(
+  plan: IPlanCatalogable,
+  precios: IPlanCatalogo['precios'],
+): IPlanCatalogo {
+  return {
+    id: plan._id.toString(),
+    nombre: plan.nombre,
+    descripcion: plan.descripcion ?? null,
+    limites: {
+      usuarios: plan.limites.usuarios,
+      mensajesMes: plan.limites.mensajesMes,
+      leads: plan.limites.leads,
+      campanasMes: plan.limites.campanasMes,
+    },
+    precios,
+  };
+}
+
+export interface IPlanCatalogable {
+  _id: { toString(): string };
+  nombre: string;
+  descripcion?: string | undefined;
+  limites: { usuarios: number; mensajesMes: number; leads: number; campanasMes: number };
+}
+
+export function aIntentoEstado(pago: IPaymentResponse, planNombre: string): IIntentoEstado {
+  return {
+    reference: pago.reference,
+    estado: pago.estado,
+    periodo: pago.periodo,
+    plan: { id: pago.planId, nombre: planNombre },
+    totalCop: pago.precio.totalCop,
+    finalizadoEn: pago.finalizadoEn,
+  };
+}
+
+export function aPagoHistorial(pago: IPaymentResponse, planNombre: string): IPagoHistorial {
+  return {
+    reference: pago.reference,
+    estado: pago.estado,
+    periodo: pago.periodo,
+    plan: { id: pago.planId, nombre: planNombre },
+    totalCop: pago.precio.totalCop,
+    metodo: pago.metodo,
+    createdAt: pago.createdAt,
+    finalizadoEn: pago.finalizadoEn,
+  };
+}
+
+export function aPerfilFiscalResponse(p: IPerfilFiscal | IPerfilFiscalPrecargado): IPerfilFiscalResponse {
+  return {
+    tipoDocumento: p.tipoDocumento,
+    numeroDocumento: p.numeroDocumento,
+    dv: p.dv,
+    razonSocial: p.razonSocial,
+    correoFacturacion: p.correoFacturacion,
+    telefono: p.telefono,
+    direccion: p.direccion,
+    departamento: p.departamento,
+    municipio: p.municipio,
+    responsabilidadesFiscales: [...p.responsabilidadesFiscales],
+    actualizadoEn: p.actualizadoEn ? p.actualizadoEn.toISOString() : null,
+  };
+}
+
+/** Perfil que se devuelve cuando el tenant aún no guardó uno: no se persiste. */
+export type IPerfilFiscalPrecargado = Omit<IPerfilFiscal, 'actualizadoEn'> & {
+  actualizadoEn: null;
+};

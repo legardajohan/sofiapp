@@ -36,6 +36,8 @@ export {
   ESTADOS_PAGO_TERMINALES,
   ESTADOS_SUSCRIPCION,
   ORIGENES_SUSCRIPCION,
+  TIPOS_DOCUMENTO_FISCAL,
+  RESPONSABILIDADES_FISCALES,
 } from './billing.js';
 export type {
   PeriodoCobro,
@@ -43,4 +45,6 @@ export type {
   EstadoPagoTerminal,
   EstadoSuscripcion,
   OrigenSuscripcion,
+  TipoDocumentoFiscal,
+  ResponsabilidadFiscal,
 } from './billing.js';

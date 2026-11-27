@@ -260,6 +260,16 @@ const EnvSchema = z.object({
   // que se registra a mano en Wompi. Opcional: sin ella el panel la marca como no configurada.
   API_PUBLIC_URL: z.string().url().optional(),
 
+  // ─── Facturación del tenant (HU-BILL-02) ─────────────────────────────────────────
+  // Documentos legales de SofiApp: URL y versión vigente. Cambiar la versión obliga a reaceptar.
+  LEGAL_TERMINOS_URL: z.string().url().default('https://landing-page-sofiapp-final.vercel.app/#terminos'),
+  LEGAL_PRIVACIDAD_URL: z.string().url().default('https://landing-page-sofiapp-final.vercel.app/#terminos'),
+  LEGAL_TRATAMIENTO_URL: z.string().url().default('https://landing-page-sofiapp-final.vercel.app/#terminos'),
+  LEGAL_VERSION_TERMINOS: z.string().min(1).default('2026-11'),
+  LEGAL_VERSION_POLITICA: z.string().min(1).default('2026-11'),
+  // Vigencia del intento de pago (minutos) que se firma hacia Wompi.
+  BILLING_CHECKOUT_TTL_MIN: z.coerce.number().int().min(5).max(120).default(30),
+
   // ─── Seguridad HTTP (HT-PAY-05) ──────────────────────────────────────────────────
   // Saltos de proxy de confianza para `req.ip`: 1 con Nginx, 2 con Cloudflare proxied delante de
   // Nginx. Confiar en X-Forwarded-For sin acotar permitiría falsificar la IP y esquivar el límite.

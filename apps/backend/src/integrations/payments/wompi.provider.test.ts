@@ -81,6 +81,16 @@ describe('crearIntento', () => {
     expect(volcado).not.toContain(CFG.eventsSecret);
   });
 
+  it('redirectUrl del intento (con ?ref=) tiene prioridad sobre el configurado y no altera la firma', async () => {
+    const { p } = proveedor([]);
+    const expiraEn = en(3_600_000);
+    const url = `https://app.test/retorno?ref=${REF}`;
+    const base = await p.crearIntento({ reference: REF, amountInCents: 1000, expiraEn });
+    const r = await p.crearIntento({ reference: REF, amountInCents: 1000, expiraEn, redirectUrl: url });
+    expect(r.redirectUrl).toBe(url);
+    expect(r.signatureIntegrity).toBe(base.signatureIntegrity);
+  });
+
   it.each([
     ['referencia inválida', { reference: 'x' }],
     ['monto 0', { amountInCents: 0 }],

@@ -19,6 +19,20 @@ const TX: TransaccionProveedor = {
 };
 
 describe('stub payment provider', () => {
+  it('crearIntento respeta redirectUrl y, sin él, usa el valor por defecto', async () => {
+    const p = createStubPaymentProvider();
+    const expiraEn = new Date(Date.now() + 3_600_000);
+    const con = await p.crearIntento({
+      reference: REF,
+      amountInCents: 1000,
+      expiraEn,
+      redirectUrl: 'http://localhost/retorno?ref=X',
+    });
+    const sin = await p.crearIntento({ reference: REF, amountInCents: 1000, expiraEn });
+    expect(con.redirectUrl).toBe('http://localhost/retorno?ref=X');
+    expect(sin.redirectUrl).toBe('http://localhost/stub-redirect');
+  });
+
   it('crearIntento firma con STUB_INTEGRITY_SECRET', async () => {
     const p = createStubPaymentProvider();
     const expiraEn = new Date(Date.now() + 3_600_000);

@@ -65,6 +65,7 @@ export async function crearPagoPendiente(
         },
         estado: 'PENDIENTE',
         aceptaciones: dto.aceptaciones,
+        ...(dto.datosFiscales ? { datosFiscales: dto.datosFiscales } : {}),
         expiraEn: dto.expiraEn,
         intentadoPor: new Types.ObjectId(dto.intentadoPor),
       });
