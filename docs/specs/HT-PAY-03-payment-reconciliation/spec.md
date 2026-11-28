@@ -6,7 +6,7 @@
 > evento, expira los checkouts abandonados y marca `vencida` la suscripción cuya vigencia pasó.
 > Hereda D1–D10 de `docs/plans/01-pasarela.md` y D1–D9 del plan de la cadena (vinculantes D1, D6 y D7).
 
-**Estado:** creado
+**Estado:** implementado
 
 > **Idioma (regla 8 del `CLAUDE.md`).** Todo lo que esta spec define va en inglés: funciones, tipos,
 > archivos, cola (`payments-reconcile`), job, variables de entorno, comentarios y tests. Los campos y

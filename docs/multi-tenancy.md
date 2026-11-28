@@ -150,6 +150,17 @@ propio código:
    llega antes de saber de quién es) y solo la toca `billing/payment-event.service.ts`, sin borrado
    ni edición. La autenticidad la da el checksum del evento (HT-PAY-02), no la referencia. Tests:
    `billing.isolation.test.ts` + `payment.resolver.test.ts`.
+9. **Barrido de conciliación de pagos (HT-PAY-03)** — `features/billing/reconciliation.service.ts`
+   consulta `Payment.find({ estado: 'PENDIENTE', $or: [{ createdAt ≤ corte }, { expiraEn ≤ now }] })`
+   y `Subscription.find({ estado: 'activa', vigenciaHasta: { $lt: now } })` sin `tenantId`: job
+   `reconcile` de la cola `payments-reconcile` (cada `PAYMENTS_RECONCILE_EVERY_MINUTES`), cross-tenant
+   por naturaleza (no hay token: el disparador es el paso del tiempo). Las dos lecturas **solo
+   proyectan `{ _id, tenantId }`**; cada pago se relee con `findByIdScoped` y se mueve por
+   `aplicarTransaccionProveedor` / `transicionarPago` con el `tenantId` de su fila, y cada
+   suscripción se marca `vencida` con `findOneAndUpdateScoped`. Las sostienen
+   `Payment: { estado: 1, expiraEn: 1 }` (HT-PAY-04) y `Subscription: { estado: 1, vigenciaHasta: 1 }`,
+   documentados junto al índice. La consulta a Wompi va por referencia, que no contiene el tenant
+   (ADR 0022). Test: `reconciliation.isolation.test.ts`.
 
 ### Datos de prueba fuera de las cifras de negocio (HU-IA-08)
 

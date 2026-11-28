@@ -118,11 +118,15 @@
   createdAt, updatedAt
 }
 // Índices: { tenantId: 1 } unique
+//          { estado: 1, vigenciaHasta: 1 }  — barrido de HT-PAY-03 (marca `vencida`); cross-tenant,
+//          NO empieza por tenantId: el barrido solo proyecta { _id, tenantId } (multi-tenancy.md §5)
 ```
 > Lectura perezosa: un tenant sin documento está `sin_plan` y preguntarlo no escribe nada. La
 > activación (HU-BILL-03) escribe el documento: un pago `APROBADO` (misma transacción que la
 > transición del pago, idempotente por `ultimoPagoId`) o la activación manual del superadmin
-> (`origen: "manual"`, no toca `ultimoPagoId`). Marcar `vencida` llega con HT-PAY-03.
+> (`origen: "manual"`, no toca `ultimoPagoId`). El barrido de HT-PAY-03 (job `reconcile`, cola
+> `payments-reconcile`) pasa `activa` → `vencida` cuando `vigenciaHasta < now`, con escritura condicional,
+> sin cambiar nada más de la suscripción ni el `estado` del tenant.
 
 ## payments  (intentos de pago — HT-PAY-04, ADR 0021)
 ```js

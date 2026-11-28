@@ -34,6 +34,9 @@ posible, inmutabilidad, inyección de dependencias para testear.
                          │     barrido periódico vía Job Scheduler)       │
                          │   • media-ingest    (descarga la media entrante │
                          │     desde Graph, HU-OMNI-06)                   │
+                         │   • payments       (eventos del webhook Wompi) │
+                         │   • payments-reconcile (conciliación y vencida,│
+                         │     HT-PAY-03; job repetible, concurrency 1)   │
                          └───────────────┬───────────────────────────────┘
             Redis (ioredis) ◀────────────┤  SOLO colas (sin caché semántica en MVP)
             MongoDB Atlas  ◀─────────────┤  datos (tenant-scoped)
