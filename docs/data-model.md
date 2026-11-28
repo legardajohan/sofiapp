@@ -169,6 +169,41 @@
 > Los estados terminales son inmutables: la transición es una escritura condicional sobre
 > `estado: 'PENDIENTE'`. `amountInCents` y `precio.*` salen del mismo string COP con `decimal.js`.
 
+## invoices  (factura electrónica DIAN de cada pago aprobado — HU-BILL-07)
+```js
+{
+  _id: ObjectId,
+  tenantId: ObjectId,             // required + index
+  paymentId: ObjectId,            // ref Payment; UNIQUE global (una factura por pago aprobado)
+  status: "pending_issue" | "issued",
+  provider: "manual",             // IInvoiceProvider (fase de crecimiento: proveedor con API)
+  buyer: {                        // snapshot de payment.fiscalData; null en pagos previos a HU-BILL-02
+    documentType, documentNumber, checkDigit, legalName, billingEmail, phone,
+    address, state, city, taxResponsibilities: [String]
+  } | null,
+  issuer: { legalName, nit, checkDigit, address, city, email },   // snapshot de INVOICE_ISSUER_*
+  concept: String,                // español, máx. 300: "Suscripción SofiApp — Plan <nombre> — <Periodo>"
+  planId: ObjectId, planVersion: Number,
+  period: "mensual" | "trimestral" | "semestral" | "anual",       // legado, copia de payment.periodo
+  paymentReference: String, paidAt: Date,
+  currency: "COP",
+  vatRatePct: String,             // "19" (INVOICE_VAT_RATE_PCT, IVA incluido en el precio)
+  baseAmount: Decimal128, vatAmount: Decimal128, totalAmount: Decimal128,   // base + IVA = total al centavo
+  number: String | null,          // prefijo + consecutivo DIAN, en mayúsculas
+  cufe: String | null,            // 96 hex en minúsculas
+  pdfKey: String | null, xmlKey: String | null,   // DO Spaces privado; nunca salen del backend
+  issuedAt: Date | null, issuedBy: ObjectId | null,   // issuedBy = userId del superadmin
+  createdAt, updatedAt
+}
+// Índices: { paymentId: 1 } unique · { tenantId: 1, paymentId: 1 }
+//          { number: 1 } y { cufe: 1 } unique parciales ($type: string; un solo emisor)
+//          { status: 1, createdAt: 1 }  (cola del superadmin; cross-tenant, no empieza por tenantId)
+```
+> Nace `pending_issue` dentro de la transacción de activación por pago (upsert con `$setOnInsert`,
+> idempotente por `paymentId`). La activación manual no factura. Pasa a `issued` con una escritura
+> condicional sobre `status: 'pending_issue'` y ya no se modifica. Clave de los archivos:
+> `<tenantId>/invoices/<invoiceId>/<uuid>.<pdf|xml>`.
+
 ## payment_events  (log GLOBAL append-only de eventos de Wompi — HT-PAY-04, ADR 0022)
 ```js
 {

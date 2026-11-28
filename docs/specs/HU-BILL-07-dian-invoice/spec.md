@@ -7,7 +7,7 @@
 > XML, y el usuario principal del tenant la descarga. Hereda D1–D10 de `docs/plans/01-pasarela.md` (D9:
 > `IInvoiceProvider`) y D1–D9 del plan de la cadena (vinculantes D8 y D9). Solo la **fase manual**.
 
-**Estado:** creado
+**Estado:** implementado
 
 > **Idioma (regla 8 del `CLAUDE.md`).** Todo lo que esta spec define va en inglés: colección
 > `invoices` y sus campos (`paymentId`, `status`, `buyer`, `baseAmount`, `vatAmount`, `totalAmount`,

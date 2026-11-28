@@ -170,12 +170,12 @@ tests de aislamiento en verde.
 - **Fase inicial (pocos tenants), `IInvoiceProvider` = `manual` sobre el servicio gratuito de la
   DIAN.** Cuesta $0, la DIAN no limita el volumen y entrega el certificado de firma sin costo con
   vigencia de 2 años.
-  - Cada pago `APROBADO` crea una `factura` en `por_emitir` (índice único `paymentId`), con los datos
-    listos para copiar: adquiriente, concepto, base, IVA 19% y total.
+  - Cada pago `APROBADO` que activa la suscripción crea una factura (colección `invoices`) en
+    `pending_issue` (índice único `paymentId`), con los datos listos para copiar: adquiriente, concepto, base, IVA 19% y total.
   - El superadmin la emite en el portal de la DIAN. Después sube el PDF y el XML (a DO Spaces,
-    privados), registra el número y el CUFE, y la factura pasa a `emitida`. El admin del tenant la
+    privados), registra el número y el CUFE, y la factura pasa a `issued`. El admin del tenant la
     descarga con una URL firmada.
-  - El panel lista las facturas `por_emitir` con su antigüedad (SLA operativo).
+  - El panel lista las facturas `pending_issue` con su antigüedad (SLA operativo).
   - **No** se automatiza el portal con scraping ni RPA: es frágil y obliga a guardar las credenciales
     de la DIAN.
 - **Fase de crecimiento:** cambiar a un proveedor con API sin tocar el dominio. Las candidatas:
