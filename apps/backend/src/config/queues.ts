@@ -51,7 +51,8 @@ export const TEMPLATE_SYNC_SWEEP_JOB = 'sync-sweep';
 export const TEMPLATE_SYNC_TENANT_JOB = 'sync-tenant';
 export const TEMPLATE_SYNC_SCHEDULER_ID = 'template-sync-sweep';
 
-// HT-PAY-02 — eventos del webhook de Wompi. Cola propia: HT-PAY-03 le agregará la conciliación.
+// HT-PAY-02 — eventos del webhook de Wompi. Cola propia; la conciliación periódica (HT-PAY-03)
+// tiene la suya, `payments-reconcile` (D6).
 export const PAYMENTS_QUEUE_NAME = 'payments';
 export const PAYMENT_EVENT_JOB = 'wompi-event';
 export const PAYMENT_EVENT_JOB_OPTS = {
@@ -60,6 +61,12 @@ export const PAYMENT_EVENT_JOB_OPTS = {
   removeOnComplete: 1000,
   removeOnFail: 5000,
 } as const;
+
+// HT-PAY-03 — periodic reconciliation (D6). Own queue with concurrency 1: two sweeps never overlap
+// and a slow Wompi call never takes a slot from webhook events (`payments`).
+export const PAYMENTS_RECONCILE_QUEUE_NAME = 'payments-reconcile';
+export const PAYMENTS_RECONCILE_JOB = 'reconcile';
+export const PAYMENTS_RECONCILE_SCHEDULER_ID = 'payments-reconcile';
 
 const connection = { url: env.REDIS_URL };
 
@@ -71,3 +78,4 @@ export const campaignQueue = new Queue(CAMPAIGN_QUEUE_NAME, { connection });
 export const mediaIngestQueue = new Queue(MEDIA_INGEST_QUEUE_NAME, { connection });
 export const templateQueue = new Queue(TEMPLATE_QUEUE_NAME, { connection });
 export const paymentsQueue = new Queue(PAYMENTS_QUEUE_NAME, { connection });
+export const paymentsReconcileQueue = new Queue(PAYMENTS_RECONCILE_QUEUE_NAME, { connection });

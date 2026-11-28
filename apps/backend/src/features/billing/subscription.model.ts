@@ -23,4 +23,8 @@ const SubscriptionSchema = new Schema<ISubscriptionDocument>(
 // Una suscripción por tenant (el índice único cubre también el lookup por tenantId).
 SubscriptionSchema.index({ tenantId: 1 }, { unique: true });
 
+// HT-PAY-03 sweep (active subscriptions whose validity passed): cross-tenant by nature, so it does
+// NOT start with `tenantId`. The sweep only projects { _id, tenantId } (multi-tenancy.md §5).
+SubscriptionSchema.index({ estado: 1, vigenciaHasta: 1 });
+
 export const Subscription = model<ISubscriptionDocument>('Subscription', SubscriptionSchema);
