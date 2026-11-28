@@ -33,7 +33,7 @@
       red de seguridad. (CA 13)
 - [x] `docs/integrations/wompi.md`: sección de variables, contrato de la interfaz, política de
       reintentos, los dos vectores del plan y la nota de la prueba de contrato. (CA 14)
-- [x] `docs/01-pasarela.md`: sustituir `GET /merchants/{pub}` por `GET /merchants/info` en HT-PAY-01
+- [x] `docs/plans/01-pasarela.md`: sustituir `GET /merchants/{pub}` por `GET /merchants/info` en HT-PAY-01
       y HU-BILL-01. (CA 14)
 - [x] `docs/specs/HT-PAY-04-modelos-pagos/plan.md`: corregir la mención de `GET /merchants/{public_key}`
       en sus notas (no es código, pero queda como referencia que se copia). (CA 14)

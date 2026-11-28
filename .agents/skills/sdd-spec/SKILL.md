@@ -13,7 +13,7 @@ Solo planeas. No escribes código ni tests.
 - **Entrada:** `$ARGUMENTS` = `<ID>-<slug>` (ej. `AUTH-01-login`) + descripción.
 - **Salida:** `spec.md`, `plan.md` y `tasks.md` en `docs/specs/<ID>-<slug>/`.
 - **Forma de referencia:** copia el estilo de `docs/specs/INF-02-tenant-middleware/`.
-- **Contexto:** `docs/{product,domain,data-model,architecture}.md` + `docs/adr/`. No redefinas reglas, refiérete a ellas. Manda el `AGENTS.md` raíz (multi-tenancy, `tenantId` del token) y el patrón de 6 archivos de `apps/backend/AGENTS.md`.
+- **Contexto:** `docs/{product,domain,data-model,architecture}.md` + `docs/adr/`. No redefinas reglas, refiérete a ellas. Manda el `CLAUDE.md` raíz (multi-tenancy, `tenantId` del token) y el patrón de 6 archivos de `apps/backend/CLAUDE.md`.
 
 ## Pasos
 1. ¿Falta contexto? Pregunta antes de escribir.

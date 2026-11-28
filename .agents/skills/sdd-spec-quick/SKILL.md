@@ -4,7 +4,6 @@ description: Planeación SENCILLA de un feature mecánico/CRUD de SofiApp — un
 argument-hint: <ID>-<slug> — <descripción del requerimiento>
 disable-model-invocation: true
 allowed-tools: Read, Write(docs/specs/**)
-model: Opus 4.8
 ---
 
 # SDD · Planeación sencilla (un spec con tasks embebidas)
@@ -13,7 +12,7 @@ Camino ligero para CRUDs mecánicos: sin tríada, todo en un `spec.md`. Solo pla
 
 - **Entrada:** `$ARGUMENTS` = `<ID>-<slug>` + descripción.
 - **Salida:** solo `docs/specs/<ID>-<slug>/spec.md`.
-- **Contexto:** `apps/backend/AGENTS.md` (patrón de 6 archivos), `docs/{multi-tenancy,data-model,api-contract}.md`.
+- **Contexto:** `apps/backend/CLAUDE.md` (patrón de 6 archivos), `docs/{multi-tenancy,data-model,api-contract}.md`.
 
 ## Pasos
 1. **¿Es mecánico de verdad?** Si hay diseño, integraciones (Meta/LLM/colas), runtime o impacto multi-tenant no trivial → **detente y recomienda `/sdd-spec`**.

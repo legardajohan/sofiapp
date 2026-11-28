@@ -5,7 +5,7 @@ description: Aplica Clean Code y SOLID adaptados al monolito modular funcional d
 
 # Clean Code & SOLID (estilo funcional)
 
-SofiApp = **Screaming Architecture** (organización por feature) + **funcional** (sin clases en controllers/services). SOLID aplica a módulos y funciones. Reglas por app en sus `AGENTS.md`.
+SofiApp = **Screaming Architecture** (organización por feature) + **funcional** (sin clases en controllers/services). SOLID aplica a módulos y funciones. Reglas por app en sus `CLAUDE.md`.
 
 ## SOLID adaptado
 - **S** — Una cosa por capa: Controller = solo HTTP; Service = solo negocio; Model = solo persistencia; Componente = solo presentación (el fetching va en store/hook con TanStack Query).

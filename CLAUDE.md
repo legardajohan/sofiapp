@@ -64,6 +64,7 @@ multi-tenant concentrado en un único repositorio base.
 | `apps/frontend/CLAUDE.md` | Reglas del frontend (apiClient único, Zustand, guards de rol). |
 | `docs/adr/` | Decisiones de arquitectura registradas (ADR). |
 | `docs/specs/<ID>/` | Spec-Driven: `spec.md` → `plan.md` → `tasks.md` por feature. |
+| `docs/plans/` | Planes generales de iniciativas (ruta de specs por dependencia) e informes del orquestador. |
 
 ## Flujo de trabajo Spec-Driven Development (SDD)
 
@@ -87,6 +88,19 @@ Cada `spec.md` lleva una línea `**Estado:** creado|implementado|liberado`, que 
 actualiza al cerrar su fase (`/sdd-spec(-quick)` → `creado`, `/sdd-implement` → `implementado`,
 `/sdd-release` → `liberado`). Sirve para ver de un vistazo en qué punto va cada feature sin abrir
 `tasks.md` ni revisar git.
+
+### Iniciativas de varias specs (plan general)
+
+Cuando un objetivo necesita varias specs encadenadas, primero se consolida un **plan general** en
+`docs/plans/NN-<slug>.md`: objetivo, lo que queda fuera, decisiones, ruta de specs por dependencia,
+alcance por spec y preguntas abiertas (formato en `docs/plans/README.md`). Cada spec de la ruta se
+sigue abriendo con `/sdd-spec` o `/sdd-spec-quick` y se implementa en su rama `feat/<ID>`, que parte
+de la rama de la spec anterior (**ramas apiladas**). Se fusionan a `develop` en orden y con merge
+commit, sin squash.
+
+Johan puede ejecutar la cadena con su orquestador personal de Claude Code (nivel de usuario, fuera
+del repo), que deja sus informes en `docs/plans/reports/`. Las skills `sdd-*` no cambian: siguen
+siendo manuales para todo el equipo.
 
 ## Comandos de calidad
 

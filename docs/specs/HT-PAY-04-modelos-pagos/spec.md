@@ -2,7 +2,7 @@
 
 > **Spec-Driven Development.** Este es el QUÉ y el porqué. El CÓMO va en `plan.md`; la ejecución
 > en `tasks.md`. Es la base de datos y de dominio de toda la pasarela Wompi
-> (`docs/01-pasarela.md`, orden 0 y 1): sin estos modelos no hay intento de pago, webhook,
+> (`docs/plans/01-pasarela.md`, orden 0 y 1): sin estos modelos no hay intento de pago, webhook,
 > activación ni conciliación. Incluye los dos ADR que la hoja de ruta pone antes (0021 y 0022).
 
 **Estado:** implementado
@@ -19,7 +19,7 @@ sobre un dominio ya probado.
 ## Alcance
 
 Incluye:
-- **ADR-0021 — Modelo de cobro y proveedor de pagos.** Registra D1–D10 de `docs/01-pasarela.md` §2
+- **ADR-0021 — Modelo de cobro y proveedor de pagos.** Registra D1–D10 de `docs/plans/01-pasarela.md` §2
   y las decisiones de modelo de esta spec (snapshot de precio, centavos enteros, estados terminales
   inmutables, `VOIDED` tras `APROBADO`). Crea `docs/integrations/wompi.md` (entornos, llaves, firma
   de integridad, checksum de eventos, estados y URLs).

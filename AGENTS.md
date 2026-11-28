@@ -1,7 +1,10 @@
 # AGENTS.md — SofiApp
 
-> Archivo de contexto raíz para Codex. Léelo **completo** al iniciar cualquier sesión
-> en este repositorio. Es el índice maestro y la fuente de las reglas no negociables.
+> Archivo de contexto raíz para Codex. Léelo **completo** al iniciar cualquier sesión en este
+> repositorio. Es copia de `CLAUDE.md`, que es la fuente de verdad: si difieren, manda `CLAUDE.md`.
+> **Codex se usa solo en modo manual:** cada fase SDD la lanza la persona desarrolladora con las
+> skills de `.agents/skills/` (copia de `.claude/skills/`). El orquestador de agentes es exclusivo
+> de Claude Code. Las reglas por app están en `apps/backend/CLAUDE.md` y `apps/frontend/CLAUDE.md`.
 
 ## Qué es SofiApp
 
@@ -24,13 +27,39 @@ Aunque hoy opere con un cliente, **todo es multi-tenant desde el día 1** para n
    (`findScoped`, `createScoped`, …). NUNCA `Model.find/create/findById` directos.
    Ver `docs/multi-tenancy.md`. Una fuga de datos entre tenants es el peor fallo posible.
 2. **`tenantId` siempre nace del token** (`req.user!.tenantId`), nunca del body/params/query.
-   Excepciones documentadas y únicas: `login` y el **webhook de Meta** (resuelve tenant por
-   `phone_number_id`). Ver `docs/integrations/meta-whatsapp.md`.
+   Excepciones documentadas y únicas: `login`, el **webhook de Meta** (resuelve tenant por
+   `phone_number_id`, ver `docs/integrations/meta-whatsapp.md`) y el **webhook de Wompi** (resuelve
+   tenant por la `reference` del pago, ADR 0022, ver `docs/integrations/wompi.md`).
 3. **Controllers delgados:** sin `try/catch`, sin lógica de negocio, sin acceso a Mongoose.
    La lógica vive en el `service`; los errores esperables se lanzan con `AppError(msg, code)`.
 4. **Validación en el borde con Zod** (`{ body, params, query }`) antes del controller.
 5. **TypeScript `strict`, prohibido `any`.** Tipos de retorno explícitos en funciones exportadas.
 6. Webhooks de Meta responden **HTTP 200 inmediato** y delegan el trabajo pesado a BullMQ.
+7. **Trabajo de frontend con skills de diseño.** Cada vez que se creen o modifiquen componentes, o se
+   toque cualquier cosa de `apps/frontend`, hay que **invocar antes de escribir el componente** las
+   skills `emil-design-eng` (Emil Kowalski), `impeccable:impeccable` y el plugin oficial
+   `frontend-design:frontend-design` de Claude, y aplicar sus criterios. No es opcional ni "solo
+   para pantallas nuevas": aplica también a retoques de componentes existentes. Además, **usar
+   componentes de [shadcn/ui](https://ui.shadcn.com/) siempre que exista uno aplicable** (vendorizado
+   en `src/components/ui/`, o instalado con la CLI si falta) en vez de reinventar el control a mano
+   — mantiene consistencia visual. Todo componente nuevo o tocado debe quedar prolijo en **light y
+   dark** con los tokens semánticos del proyecto.
+
+8. **Idioma: el chat en español, todo lo demás en inglés.** (Norma desde 2026-11-28.)
+   - **Chat con el usuario** (Claude Code o Codex): siempre en **español**, de "tú".
+   - **Código en INGLÉS**, sin mezclar idiomas dentro de un mismo archivo nuevo: nombres de
+     variables, funciones, tipos, interfaces, clases, archivos y carpetas; **colecciones y campos de
+     base de datos**; rutas y claves JSON de la API; variables de entorno; valores de enums nuevos;
+     **comentarios**; nombres de tests (`describe`/`it`); mensajes de commit.
+   - **En ESPAÑOL**, porque es lo que lee la persona usuaria final: textos de UI (etiquetas, toasts,
+     placeholders), el `message` de los `AppError` y respuestas de la API que se muestran tal cual, y la
+     documentación (`docs/**`, specs, ADR). Los nombres propios y siglas (Wompi, DIAN, NIT, RUT,
+     Habeas Data) se dejan como son.
+   - **Legado:** el código anterior a esta norma (campos como `estadoComercial`, `periodo`, `estado`,
+     `aceptaciones`) está en español y se migra **feature por feature con su propia spec**, porque
+     renombrar datos exige migración de Mongo y cambios de contrato. No se renombra de paso al tocar
+     otra cosa. Código nuevo que debe leer un campo legado lo usa solo en el borde y le pone nombre en
+     inglés a todo lo que define él mismo.
 
 ## Arquitectura en una frase
 
@@ -50,10 +79,11 @@ multi-tenant concentrado en un único repositorio base.
 | `docs/api-contract.md` | Convenciones REST, errores, paginación, auth. |
 | `docs/integrations/meta-whatsapp.md` | Webhook, Embedded Signup, plantillas HSM, rate limits. |
 | `docs/integrations/llm-provider.md` | Interfaz `ILlmProvider`, Gemini, slot filling, scoring. |
-| `apps/backend/AGENTS.md` | Reglas y patrón de feature del backend (6 archivos + montaje en `app.ts`). |
-| `apps/frontend/AGENTS.md` | Reglas del frontend (apiClient único, Zustand, guards de rol). |
+| `apps/backend/CLAUDE.md` | Reglas y patrón de feature del backend (6 archivos + montaje en `app.ts`). |
+| `apps/frontend/CLAUDE.md` | Reglas del frontend (apiClient único, Zustand, guards de rol). |
 | `docs/adr/` | Decisiones de arquitectura registradas (ADR). |
 | `docs/specs/<ID>/` | Spec-Driven: `spec.md` → `plan.md` → `tasks.md` por feature. |
+| `docs/plans/` | Planes generales de iniciativas (ruta de specs por dependencia) e informes del orquestador. |
 
 ## Flujo de trabajo Spec-Driven Development (SDD)
 
@@ -78,10 +108,23 @@ actualiza al cerrar su fase (`/sdd-spec(-quick)` → `creado`, `/sdd-implement` 
 `/sdd-release` → `liberado`). Sirve para ver de un vistazo en qué punto va cada feature sin abrir
 `tasks.md` ni revisar git.
 
+### Iniciativas de varias specs (plan general)
+
+Cuando un objetivo necesita varias specs encadenadas, primero se consolida un **plan general** en
+`docs/plans/NN-<slug>.md`: objetivo, lo que queda fuera, decisiones, ruta de specs por dependencia,
+alcance por spec y preguntas abiertas (formato en `docs/plans/README.md`). Cada spec de la ruta se
+sigue abriendo con `/sdd-spec` o `/sdd-spec-quick` y se implementa en su rama `feat/<ID>`, que parte
+de la rama de la spec anterior (**ramas apiladas**). Se fusionan a `develop` en orden y con merge
+commit, sin squash.
+
+Johan puede ejecutar la cadena con su orquestador personal de Claude Code (nivel de usuario, fuera
+del repo), que deja sus informes en `docs/plans/reports/`. Las skills `sdd-*` no cambian: siguen
+siendo manuales para todo el equipo.
+
 ## Comandos de calidad
 
-- Backend: `pnpm --filter backend typecheck` (`tsc --noEmit`) · `pnpm --filter backend test`
-- Frontend: `pnpm --filter frontend build && pnpm --filter frontend lint`
+- Backend: `pnpm --filter @sofiapp/api typecheck` (`tsc --noEmit`) · `pnpm --filter @sofiapp/api test`
+- Frontend: `pnpm --filter @sofiapp/web build && pnpm --filter @sofiapp/web lint`
 
 ## Capturas de pantalla (Playwright / verificación visual)
 

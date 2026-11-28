@@ -4,7 +4,6 @@ description: Planeación SENCILLA de un feature mecánico/CRUD de SofiApp — un
 argument-hint: <ID>-<slug> — <descripción del requerimiento>
 disable-model-invocation: true
 allowed-tools: Read, Write(docs/specs/**)
-model: Opus 4.8
 ---
 
 # SDD · Planeación sencilla (un spec con tasks embebidas)

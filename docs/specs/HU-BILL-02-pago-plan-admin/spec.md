@@ -1,7 +1,7 @@
 # HU-BILL-02 — Selección y pago del plan por el admin (spec)
 
 > **Spec-Driven Development.** Este es el QUÉ y el porqué. El CÓMO va en `plan.md`; la ejecución
-> en `tasks.md`. Es el sexto paso de la pasarela (`docs/01-pasarela.md`, orden 6): el usuario
+> en `tasks.md`. Es el sexto paso de la pasarela (`docs/plans/01-pasarela.md`, orden 6): el usuario
 > principal del tenant elige plan y periodo, registra sus datos fiscales, acepta los términos y paga
 > en el Widget de Wompi. El retorno solo **consulta** el estado real.
 

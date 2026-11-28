@@ -1,7 +1,7 @@
 # ADR 0021 — Modelo de cobro y proveedor de pagos (Wompi)
 
 **Estado:** aceptada · **Fecha:** 2026-11-19 · **Contexto:** HT-PAY-04 (pasarela de pagos,
-`docs/01-pasarela.md`)
+`docs/plans/01-pasarela.md`)
 
 ## Contexto
 
