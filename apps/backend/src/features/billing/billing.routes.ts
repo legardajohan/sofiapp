@@ -7,57 +7,57 @@ import { crearLimitadorIntentosPago } from '../../middlewares/rate-limit.middlew
 import { validate } from '../../middlewares/validate.middleware.js';
 import { asyncHandler } from '../../middlewares/async-handler.middleware.js';
 import {
-  crearIntentoSchema,
-  listarPagosSchema,
-  perfilFiscalSchema,
+  createAttemptSchema,
+  emptySchema,
+  fiscalProfileSchema,
+  listPaymentsSchema,
   referenceParamSchema,
-  vacioSchema,
 } from './billing.validation.js';
 import {
-  consultarIntentoController,
-  crearIntentoController,
-  guardarPerfilFiscalController,
-  listarPagosController,
-  listarPlanesController,
-  obtenerPerfilFiscalController,
-  obtenerSuscripcionController,
-  obtenerTerminosController,
+  createAttemptController,
+  getAttemptStatusController,
+  getFiscalProfileController,
+  getSubscriptionController,
+  getTermsController,
+  listPaymentsController,
+  listPlansController,
+  saveFiscalProfileController,
 } from './billing.controller.js';
 
 const router: ExpressRouter = Router();
 
-// Solo el usuario principal (rol admin + esPrincipal). NO lleva `requireActiveTenant` a propósito
-// (D7): un tenant suspendido, en prueba o con la suscripción vencida es justo quien tiene que poder
-// pagar para volver a operar.
-// `authorize` va ANTES de `requireTenant` (única variación al orden canónico): un superadmin no
-// tiene tenant, y con el orden habitual `requireTenant` lo cortaría con un 500 en vez de un 403.
+// Principal user only (role admin + esPrincipal). Deliberately NO `requireActiveTenant` (D7): a
+// suspended tenant, one on trial or with an expired subscription is exactly who has to be able to
+// pay to operate again.
+// `authorize` goes BEFORE `requireTenant` (the only variation from the canonical order): a superadmin
+// has no tenant, and with the usual order `requireTenant` would cut it off with a 500 instead of a 403.
 const base = [authenticateJWT, authorize(['admin']), requireTenant, requirePrincipal] as const;
 
-router.get('/planes', ...base, validate(vacioSchema), asyncHandler(listarPlanesController));
-router.get('/suscripcion', ...base, validate(vacioSchema), asyncHandler(obtenerSuscripcionController));
-router.get('/perfil-fiscal', ...base, validate(vacioSchema), asyncHandler(obtenerPerfilFiscalController));
+router.get('/plans', ...base, validate(emptySchema), asyncHandler(listPlansController));
+router.get('/subscription', ...base, validate(emptySchema), asyncHandler(getSubscriptionController));
+router.get('/fiscal-profile', ...base, validate(emptySchema), asyncHandler(getFiscalProfileController));
 router.put(
-  '/perfil-fiscal',
+  '/fiscal-profile',
   ...base,
-  validate(perfilFiscalSchema),
-  asyncHandler(guardarPerfilFiscalController),
+  validate(fiscalProfileSchema),
+  asyncHandler(saveFiscalProfileController),
 );
-router.get('/terminos', ...base, validate(vacioSchema), asyncHandler(obtenerTerminosController));
-// Segunda excepción a la cadena (HT-PAY-05): el limitador va entre `authorize`/`requirePrincipal`
-// y `validate`, para limitar antes de parsear.
+router.get('/terms', ...base, validate(emptySchema), asyncHandler(getTermsController));
+// Second exception to the chain (HT-PAY-05): the limiter goes between `authorize`/`requirePrincipal`
+// and `validate`, so it limits before parsing.
 router.post(
-  '/intentos',
+  '/attempts',
   ...base,
   crearLimitadorIntentosPago(),
-  validate(crearIntentoSchema),
-  asyncHandler(crearIntentoController),
+  validate(createAttemptSchema),
+  asyncHandler(createAttemptController),
 );
 router.get(
-  '/intentos/:reference',
+  '/attempts/:reference',
   ...base,
   validate(referenceParamSchema),
-  asyncHandler(consultarIntentoController),
+  asyncHandler(getAttemptStatusController),
 );
-router.get('/pagos', ...base, validate(listarPagosSchema), asyncHandler(listarPagosController));
+router.get('/payments', ...base, validate(listPaymentsSchema), asyncHandler(listPaymentsController));
 
 export default router;

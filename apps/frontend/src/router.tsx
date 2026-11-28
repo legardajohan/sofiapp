@@ -106,7 +106,7 @@ const FlowEditorPage = lazy(() =>
   import('./features/flows/index.js').then((m) => ({ default: m.FlowEditorPage })),
 );
 
-// HU-BILL-02: la pasarela (widget, formularios fiscales) no entra al bundle inicial.
+// HU-BILL-02: the payment screens (widget, fiscal form) stay out of the initial bundle.
 const BillingPage = lazy(() =>
   import('./features/billing/index.js').then((m) => ({ default: m.BillingPage })),
 );
@@ -251,7 +251,7 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: '/settings/facturacion',
+            path: '/settings/billing',
             element: (
               <RequireRole roles={['admin']}>
                 <RequirePrincipal>
@@ -263,7 +263,7 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: '/settings/facturacion/retorno',
+            path: '/settings/billing/return',
             element: (
               <RequireRole roles={['admin']}>
                 <RequirePrincipal>

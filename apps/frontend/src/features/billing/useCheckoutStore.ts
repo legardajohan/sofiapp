@@ -2,43 +2,43 @@ import { create } from 'zustand';
 import type { PeriodoCobro } from './types/index.js';
 
 /**
- * Estado de UI del checkout, solo en memoria. Los datos fiscales NO viven aquí ni en
- * `localStorage`: son del formulario y del servidor.
+ * Checkout UI state, in memory only. Fiscal data does NOT live here or in `localStorage`: it belongs
+ * to the form and to the server.
  */
-export interface Aceptaciones {
-  /** Términos y Condiciones de SofiApp. */
-  terminos: boolean;
-  /** Política de Privacidad y de Tratamiento de Datos de SofiApp (Ley 1581). */
-  politica: boolean;
-  /** Términos y Condiciones de Wompi. */
-  wompiTerminos: boolean;
-  /** Autorización de datos personales de Wompi. */
-  wompiDatos: boolean;
+export interface Acceptances {
+  /** SofiApp Terms and Conditions. */
+  terms: boolean;
+  /** SofiApp Privacy and Data Processing policies (Ley 1581). */
+  policy: boolean;
+  /** Wompi Terms and Conditions. */
+  wompiTerms: boolean;
+  /** Wompi personal data authorization. */
+  wompiData: boolean;
 }
 
-const SIN_ACEPTAR: Aceptaciones = { terminos: false, politica: false, wompiTerminos: false, wompiDatos: false };
+const NOT_ACCEPTED: Acceptances = { terms: false, policy: false, wompiTerms: false, wompiData: false };
 
 interface CheckoutState {
   planId: string | null;
-  periodo: PeriodoCobro | null;
-  aceptaciones: Aceptaciones;
-  elegirPlan: (planId: string) => void;
-  elegirPeriodo: (periodo: PeriodoCobro) => void;
-  aceptar: (clave: keyof Aceptaciones, valor: boolean) => void;
-  /** Los términos cambiaron (409): hay que volver a aceptarlos. */
-  reiniciarAceptaciones: () => void;
-  reiniciar: () => void;
+  period: PeriodoCobro | null;
+  acceptances: Acceptances;
+  selectPlan: (planId: string) => void;
+  selectPeriod: (period: PeriodoCobro) => void;
+  accept: (key: keyof Acceptances, value: boolean) => void;
+  /** The terms changed (409): they must be accepted again. */
+  resetAcceptances: () => void;
+  reset: () => void;
 }
 
 export const useCheckoutStore = create<CheckoutState>((set) => ({
   planId: null,
-  periodo: null,
-  aceptaciones: SIN_ACEPTAR,
-  elegirPlan: (planId) => set({ planId }),
-  elegirPeriodo: (periodo) => set({ periodo }),
-  aceptar: (clave, valor) => set((s) => ({ aceptaciones: { ...s.aceptaciones, [clave]: valor } })),
-  reiniciarAceptaciones: () => set({ aceptaciones: SIN_ACEPTAR }),
-  reiniciar: () => set({ planId: null, periodo: null, aceptaciones: SIN_ACEPTAR }),
+  period: null,
+  acceptances: NOT_ACCEPTED,
+  selectPlan: (planId) => set({ planId }),
+  selectPeriod: (period) => set({ period }),
+  accept: (key, value) => set((s) => ({ acceptances: { ...s.acceptances, [key]: value } })),
+  resetAcceptances: () => set({ acceptances: NOT_ACCEPTED }),
+  reset: () => set({ planId: null, period: null, acceptances: NOT_ACCEPTED }),
 }));
 
-export const todasAceptadas = (a: Aceptaciones): boolean => a.terminos && a.politica && a.wompiTerminos && a.wompiDatos;
+export const allAccepted = (a: Acceptances): boolean => a.terms && a.policy && a.wompiTerms && a.wompiData;

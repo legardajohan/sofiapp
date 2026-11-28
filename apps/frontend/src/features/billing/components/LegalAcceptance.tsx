@@ -1,10 +1,10 @@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useCheckoutStore, type Aceptaciones } from '../useCheckoutStore.js';
-import type { ITerminos } from '../types/index.js';
+import { useCheckoutStore, type Acceptances } from '../useCheckoutStore.js';
+import type { ITerms } from '../types/index.js';
 
-function Enlace({ href, children }: { href: string; children: React.ReactNode }): React.ReactElement {
+function DocLink({ href, children }: { href: string; children: React.ReactNode }): React.ReactElement {
   return (
     <a
       href={href}
@@ -17,25 +17,20 @@ function Enlace({ href, children }: { href: string; children: React.ReactNode })
   );
 }
 
-function Fila({
+function AcceptanceRow({
   id,
-  clave,
+  name,
   children,
 }: {
   id: string;
-  clave: keyof Aceptaciones;
+  name: keyof Acceptances;
   children: React.ReactNode;
 }): React.ReactElement {
-  const marcado = useCheckoutStore((s) => s.aceptaciones[clave]);
-  const aceptar = useCheckoutStore((s) => s.aceptar);
+  const checked = useCheckoutStore((s) => s.acceptances[name]);
+  const accept = useCheckoutStore((s) => s.accept);
   return (
     <div className="flex items-start gap-3">
-      <Checkbox
-        id={id}
-        checked={marcado}
-        onCheckedChange={(v) => aceptar(clave, v === true)}
-        className="mt-0.5"
-      />
+      <Checkbox id={id} checked={checked} onCheckedChange={(v) => accept(name, v === true)} className="mt-0.5" />
       <Label htmlFor={id} className="text-sm font-normal leading-relaxed text-foreground">
         {children}
       </Label>
@@ -44,35 +39,30 @@ function Fila({
 }
 
 /**
- * Cuatro aceptaciones, todas obligatorias: términos y política de SofiApp (versionados) y las dos
- * de Wompi (con el token vigente). Cada una enlaza al documento que se acepta.
+ * Four acceptances, all mandatory: SofiApp terms and policies (versioned) and the two from Wompi
+ * (with the current token). Each one links to the document being accepted.
  */
-export function LegalAcceptance({ terminos }: { terminos: ITerminos | undefined }): React.ReactElement {
-  if (!terminos) return <Skeleton className="h-32 w-full" aria-label="Cargando los términos" />;
-  const doc = (tipo: 'terminos' | 'privacidad' | 'tratamiento'): { url: string; version: string } => {
-    const d = terminos.sofiapp.find((x) => x.tipo === tipo);
-    return { url: d?.url ?? '#', version: d?.version ?? '' };
-  };
-  const t = doc('terminos');
-  const pr = doc('privacidad');
-  const tr = doc('tratamiento');
+export function LegalAcceptance({ terms }: { terms: ITerms | undefined }): React.ReactElement {
+  if (!terms) return <Skeleton className="h-32 w-full" aria-label="Cargando los términos" />;
+  const urlOf = (type: 'terms' | 'privacy' | 'data-policy'): string =>
+    terms.sofiapp.find((d) => d.type === type)?.url ?? '#';
   return (
     <div className="space-y-4">
-      <Fila id="acepta-terminos" clave="terminos">
-        Acepto los <Enlace href={t.url}>Términos y Condiciones</Enlace> de SofiApp.
-      </Fila>
-      <Fila id="acepta-politica" clave="politica">
-        Acepto la <Enlace href={pr.url}>Política de Privacidad</Enlace> y la{' '}
-        <Enlace href={tr.url}>Política de Tratamiento de Datos</Enlace> de SofiApp.
-      </Fila>
-      <Fila id="acepta-wompi-terminos" clave="wompiTerminos">
-        Acepto los <Enlace href={terminos.wompi.aceptacion.urlTerminos}>términos y condiciones de Wompi</Enlace>,
-        la pasarela que procesa el pago.
-      </Fila>
-      <Fila id="acepta-wompi-datos" clave="wompiDatos">
+      <AcceptanceRow id="accept-terms" name="terms">
+        Acepto los <DocLink href={urlOf('terms')}>Términos y Condiciones</DocLink> de SofiApp.
+      </AcceptanceRow>
+      <AcceptanceRow id="accept-policy" name="policy">
+        Acepto la <DocLink href={urlOf('privacy')}>Política de Privacidad</DocLink> y la{' '}
+        <DocLink href={urlOf('data-policy')}>Política de Tratamiento de Datos</DocLink> de SofiApp.
+      </AcceptanceRow>
+      <AcceptanceRow id="accept-wompi-terms" name="wompiTerms">
+        Acepto los <DocLink href={terms.wompi.aceptacion.urlTerminos}>términos y condiciones de Wompi</DocLink>, la
+        pasarela que procesa el pago.
+      </AcceptanceRow>
+      <AcceptanceRow id="accept-wompi-data" name="wompiData">
         Autorizo a Wompi a tratar mis datos personales según su{' '}
-        <Enlace href={terminos.wompi.datosPersonales.urlPolitica}>política de datos</Enlace>.
-      </Fila>
+        <DocLink href={terms.wompi.datosPersonales.urlPolitica}>política de datos</DocLink>.
+      </AcceptanceRow>
     </div>
   );
 }

@@ -132,17 +132,17 @@ tests de aislamiento en verde.
 
 ### HU-BILL-02 — Selección y pago por el admin
 - **Solo el usuario principal** (AUTH-05) ve y usa la facturación; el menú oculta el ítem a los demás.
-- Pantalla `/settings/facturacion`: periodo y plan → **datos fiscales** (razón social, NIT/CC + DV
+- Pantalla `/settings/billing`: periodo y plan → **datos fiscales** (razón social, NIT/CC + DV
   validado, dirección, departamento y municipio como texto, correo de facturación, responsabilidad
   fiscal) → aceptación de los **términos de SofiApp y de la política de datos** (Habeas Data, Ley
   1581) más los dos tokens de aceptación de Wompi.
-- Los datos fiscales viven en el **tenant** (`perfilFiscal`, reutilizables y editables) y se
-  **congelan** en cada pago (`datosFiscales`), igual que el precio.
-- `POST /api/billing/intentos` crea el `payment` en `PENDIENTE` y devuelve los parámetros firmados
-  del Widget. El cuerpo **solo lleva `planId`, `periodo` y las aceptaciones** (`mensual|trimestral|
+- Los datos fiscales viven en el **tenant** (`fiscalProfile`, reutilizables y editables) y se
+  **congelan** en cada pago (`fiscalData`), igual que el precio.
+- `POST /api/billing/attempts` crea el `payment` en `PENDIENTE` y devuelve los parámetros firmados
+  del Widget. El cuerpo **solo lleva `planId`, `period` y las aceptaciones** (`mensual|trimestral|
   semestral|anual`): el monto nunca viene del cliente.
 - Un solo intento `PENDIENTE` vigente por tenant: se reutiliza o se expira el anterior.
-- Pantalla de retorno: hace polling a `GET /api/billing/intentos/:reference`, que consulta el estado
+- Pantalla de retorno: hace polling a `GET /api/billing/attempts/:reference`, que consulta el estado
   real y nunca confía en los query params de la redirección.
 - Frontend: skills de diseño + shadcn/ui, light y dark (regla 7).
 

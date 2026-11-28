@@ -7,6 +7,26 @@
 
 **Estado:** implementado
 
+> **Nombres en inglés (regla 8, 2026-11-28).** Esta spec se escribió con nombres en español. El código
+> implementado usa inglés; la tabla es el diccionario, y **el código manda** sobre los nombres de abajo.
+>
+> | Aquí (español) | Implementado (inglés) |
+> |---|---|
+> | `/api/billing/planes` · `suscripcion` · `perfil-fiscal` · `terminos` · `intentos` · `pagos` | `/plans` · `/subscription` · `/fiscal-profile` · `/terms` · `/attempts` · `/payments` |
+> | `/settings/facturacion` · `/retorno` | `/settings/billing` · `/return` |
+> | `tenant.perfilFiscal` · `payment.datosFiscales` | `tenant.fiscalProfile` · `payment.fiscalData` |
+> | `tipoDocumento`, `numeroDocumento`, `dv`, `razonSocial`, `correoFacturacion`, `telefono`, `direccion`, `departamento`, `municipio`, `responsabilidadesFiscales`, `actualizadoEn` | `documentType`, `documentNumber`, `checkDigit`, `legalName`, `billingEmail`, `phone`, `address`, `state`, `city`, `taxResponsibilities`, `updatedAt` |
+> | body `{ planId, periodo, aceptaciones }` | `{ planId, period, acceptances }` (`wompiAcceptanceToken`, `wompiPersonalDataToken`, `sofiTermsVersion`, `dataPolicyVersion`) |
+> | respuestas `estado`, `periodo`, `finalizadoEn`, `ivaCop`, `equivalenteMensualCop` | `status`, `period`, `finishedAt`, `vatCop`, `monthlyEquivalentCop` |
+> | `crearIntento`, `consultarIntento`, `listarPagos`, `obtenerPerfilFiscal`, `guardarPerfilFiscal`, `perfilCompleto` | `createAttempt`, `getAttemptStatus`, `listPayments`, `getFiscalProfile`, `saveFiscalProfile`, `isProfileComplete` |
+> | `TIPOS_DOCUMENTO_FISCAL`, `RESPONSABILIDADES_FISCALES` | `FISCAL_DOCUMENT_TYPES`, `TAX_RESPONSIBILITIES` |
+> | `LEGAL_TERMINOS_URL`, `LEGAL_PRIVACIDAD_URL`, `LEGAL_TRATAMIENTO_URL`, `LEGAL_VERSION_TERMINOS`, `LEGAL_VERSION_POLITICA` | `LEGAL_TERMS_URL`, `LEGAL_PRIVACY_URL`, `LEGAL_DATA_POLICY_URL`, `LEGAL_TERMS_VERSION`, `LEGAL_POLICY_VERSION` |
+>
+> Siguen en español por ser **legado** de HT-PAY-04 / HT-PAY-01 (se migran con su propia spec): los
+> campos de `Payment` (`estado`, `periodo`, `precio`, `aceptaciones`…), los de `Plan` y los de la
+> suscripción, los valores de enums (`PENDIENTE`, `mensual`…) y los nombres del cliente de pasarela
+> (`crearIntento`, `obtenerTokensAceptacion` del proveedor).
+
 ## Historia
 
 > Como **usuario principal** de una empresa quiero elegir un plan y un periodo, dejar mis datos de

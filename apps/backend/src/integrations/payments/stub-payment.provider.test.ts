@@ -19,7 +19,7 @@ const TX: TransaccionProveedor = {
 };
 
 describe('stub payment provider', () => {
-  it('crearIntento respeta redirectUrl y, sin él, usa el valor por defecto', async () => {
+  it('crearIntento honors redirectUrl and falls back to the default without it', async () => {
     const p = createStubPaymentProvider();
     const expiraEn = new Date(Date.now() + 3_600_000);
     const con = await p.crearIntento({

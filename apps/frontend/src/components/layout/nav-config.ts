@@ -54,7 +54,7 @@ export interface NavItem {
    * API deciden.
    */
   rolesEmpresa?: readonly RolEmpresa[];
-  /** Solo el usuario principal de la empresa (AUTH-05). Es solo ocultar; el API decide. */
+  /** Principal user of the company only (AUTH-05). Hide-only; the API decides. */
   soloPrincipal?: boolean;
   disabled?: boolean;
   children?: NavSubItem[];
@@ -223,8 +223,8 @@ export const navGroups: NavGroup[] = [
         roles: ['admin'],
         rolesEmpresa: ROLES_GESTION_USUARIOS,
       },
-      // HU-BILL-02: la facturación es del titular de la cuenta, no de cualquier administrador.
-      { label: 'Facturación', to: '/settings/facturacion', icon: CreditCard, roles: ['admin'], soloPrincipal: true },
+      // HU-BILL-02: billing belongs to the account owner (principal user), not to any admin.
+      { label: 'Facturación', to: '/settings/billing', icon: CreditCard, roles: ['admin'], soloPrincipal: true },
       { label: 'Catálogo', to: '/catalogo', icon: Package, roles: ['admin'], disabled: true },
     ],
   },

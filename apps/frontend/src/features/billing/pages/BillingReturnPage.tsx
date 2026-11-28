@@ -2,114 +2,114 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Clock, Loader2, TriangleAlert, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { UMBRAL_LENTO_MS, useEstadoIntento } from '../hooks/useBilling.js';
-import { ETIQUETA_PERIODO, formatCop } from '../lib/formato.js';
-import type { EstadoPago, IIntentoEstado } from '../types/index.js';
+import { SLOW_THRESHOLD_MS, useAttemptStatus } from '../hooks/useBilling.js';
+import { PERIOD_LABEL, formatCop } from '../lib/format.js';
+import type { EstadoPago, IAttemptStatus } from '../types/index.js';
 
-const REFERENCIA = /^SOFI-[A-Z2-7]{24}$/;
+const REFERENCE_PATTERN = /^SOFI-[A-Z2-7]{24}$/;
 
-interface Vista {
-  icono: React.ReactElement;
-  titulo: string;
-  texto: string;
+interface StatusView {
+  icon: React.ReactElement;
+  title: string;
+  text: string;
 }
 
-const ICONO = 'size-10';
+const ICON = 'size-10';
 
-function vistaDe(estado: EstadoPago, lento: boolean): Vista {
-  switch (estado) {
+function viewFor(status: EstadoPago, slow: boolean): StatusView {
+  switch (status) {
     case 'APROBADO':
       return {
-        icono: <CheckCircle2 className={`${ICONO} text-success`} aria-hidden="true" />,
-        titulo: 'Pago aprobado',
-        texto: 'Pago aprobado; tu plan se activará en breve.',
+        icon: <CheckCircle2 className={`${ICON} text-success`} aria-hidden="true" />,
+        title: 'Pago aprobado',
+        text: 'Pago aprobado; tu plan se activará en breve.',
       };
     case 'RECHAZADO':
     case 'ERROR':
       return {
-        icono: <XCircle className={`${ICONO} text-destructive`} aria-hidden="true" />,
-        titulo: estado === 'ERROR' ? 'No pudimos procesar el pago' : 'El pago fue rechazado',
-        texto: 'No se hizo ningún cobro. Puedes intentarlo de nuevo con el mismo u otro medio de pago.',
+        icon: <XCircle className={`${ICON} text-destructive`} aria-hidden="true" />,
+        title: status === 'ERROR' ? 'No pudimos procesar el pago' : 'El pago fue rechazado',
+        text: 'No se hizo ningún cobro. Puedes intentarlo de nuevo con el mismo u otro medio de pago.',
       };
     case 'ANULADO':
       return {
-        icono: <XCircle className={`${ICONO} text-muted-foreground`} aria-hidden="true" />,
-        titulo: 'El pago fue anulado',
-        texto: 'La transacción se anuló. Si ves un cobro en tu cuenta, escríbenos con tu referencia.',
+        icon: <XCircle className={`${ICON} text-muted-foreground`} aria-hidden="true" />,
+        title: 'El pago fue anulado',
+        text: 'La transacción se anuló. Si ves un cobro en tu cuenta, escríbenos con tu referencia.',
       };
     case 'EXPIRADO':
       return {
-        icono: <Clock className={`${ICONO} text-muted-foreground`} aria-hidden="true" />,
-        titulo: 'El pago expiró',
-        texto: 'Pasó el tiempo para completar el pago. Inicia uno nuevo cuando quieras.',
+        icon: <Clock className={`${ICON} text-muted-foreground`} aria-hidden="true" />,
+        title: 'El pago expiró',
+        text: 'Pasó el tiempo para completar el pago. Inicia uno nuevo cuando quieras.',
       };
     default:
       return {
-        icono: <Loader2 className={`${ICONO} animate-spin text-primary motion-reduce:animate-none`} aria-hidden="true" />,
-        titulo: lento ? 'Seguimos verificando tu pago' : 'Verificando tu pago',
-        texto: lento
+        icon: <Loader2 className={`${ICON} animate-spin text-primary motion-reduce:animate-none`} aria-hidden="true" />,
+        title: slow ? 'Seguimos verificando tu pago' : 'Verificando tu pago',
+        text: slow
           ? 'Tu banco está tardando más de lo normal. Puedes salir de esta pantalla: te avisaremos cuando se confirme.'
           : 'Esto toma unos segundos. No cierres esta ventana.',
       };
   }
 }
 
-function Detalle({ intento }: { intento: IIntentoEstado }): React.ReactElement {
+function Details({ attempt }: { attempt: IAttemptStatus }): React.ReactElement {
   return (
     <dl className="w-full space-y-1.5 rounded-lg border bg-card p-4 text-sm">
       <div className="flex justify-between gap-3">
         <dt className="text-muted-foreground">Plan</dt>
         <dd className="text-foreground">
-          {intento.plan.nombre} · {ETIQUETA_PERIODO[intento.periodo]}
+          {attempt.plan.name} · {PERIOD_LABEL[attempt.period]}
         </dd>
       </div>
       <div className="flex justify-between gap-3">
         <dt className="text-muted-foreground">Total</dt>
-        <dd className="tabular-nums text-foreground">{formatCop(intento.totalCop)}</dd>
+        <dd className="tabular-nums text-foreground">{formatCop(attempt.totalCop)}</dd>
       </div>
       <div className="flex justify-between gap-3">
         <dt className="text-muted-foreground">Referencia</dt>
-        <dd className="break-all font-mono text-xs text-foreground">{intento.reference}</dd>
+        <dd className="break-all font-mono text-xs text-foreground">{attempt.reference}</dd>
       </div>
     </dl>
   );
 }
 
 /**
- * Retorno de Wompi. NO decide nada con la URL: la referencia solo sirve para preguntarle al
- * backend el estado real, que sale del pago guardado y de la consulta a la pasarela.
+ * Wompi return page. It decides NOTHING from the URL: the reference only serves to ask the backend
+ * for the real status, which comes from the stored payment and the gateway query.
  */
 export function BillingReturnPage(): React.ReactElement {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const crudo = params.get('ref');
-  const ref = crudo && REFERENCIA.test(crudo) ? crudo : null;
+  const raw = params.get('ref');
+  const ref = raw && REFERENCE_PATTERN.test(raw) ? raw : null;
 
-  const iniciadoEn = useRef(Date.now());
-  const [lento, setLento] = useState(false);
+  const startedAt = useRef(Date.now());
+  const [slow, setSlow] = useState(false);
   useEffect(() => {
-    const t = window.setTimeout(() => setLento(true), UMBRAL_LENTO_MS);
+    const t = window.setTimeout(() => setSlow(true), SLOW_THRESHOLD_MS);
     return () => window.clearTimeout(t);
   }, []);
 
-  const { data, isError, refetch } = useEstadoIntento(ref, iniciadoEn.current);
+  const { data, isError, refetch } = useAttemptStatus(ref, startedAt.current);
 
-  let cuerpo: React.ReactElement;
+  let body: React.ReactElement;
   if (!ref) {
-    cuerpo = (
+    body = (
       <>
-        <TriangleAlert className={`${ICONO} text-warning`} aria-hidden="true" />
+        <TriangleAlert className={`${ICON} text-warning`} aria-hidden="true" />
         <h1 className="text-xl font-semibold text-foreground">No encontramos tu pago</h1>
         <p className="text-sm text-muted-foreground">El enlace no trae una referencia válida. Revisa tu historial de pagos.</p>
         <Button asChild>
-          <Link to="/settings/facturacion">Ir a facturación</Link>
+          <Link to="/settings/billing">Ir a facturación</Link>
         </Button>
       </>
     );
   } else if (isError && !data) {
-    cuerpo = (
+    body = (
       <>
-        <TriangleAlert className={`${ICONO} text-warning`} aria-hidden="true" />
+        <TriangleAlert className={`${ICON} text-warning`} aria-hidden="true" />
         <h1 className="text-xl font-semibold text-foreground">No pudimos consultar tu pago</h1>
         <p className="text-sm text-muted-foreground">Tu pago no se pierde. Revisa tu conexión y vuelve a consultar.</p>
         <Button variant="outline" onClick={() => void refetch()}>
@@ -118,24 +118,22 @@ export function BillingReturnPage(): React.ReactElement {
       </>
     );
   } else {
-    const v = vistaDe(data?.estado ?? 'PENDIENTE', lento);
-    const reintentable = data?.estado === 'RECHAZADO' || data?.estado === 'ERROR';
-    const terminal = !!data && data.estado !== 'PENDIENTE';
-    cuerpo = (
+    const view = viewFor(data?.status ?? 'PENDIENTE', slow);
+    const retryable = data?.status === 'RECHAZADO' || data?.status === 'ERROR';
+    const terminal = !!data && data.status !== 'PENDIENTE';
+    body = (
       <>
-        {v.icono}
-        <h1 className="text-xl font-semibold text-foreground">{v.titulo}</h1>
+        {view.icon}
+        <h1 className="text-xl font-semibold text-foreground">{view.title}</h1>
         <p className="text-sm text-muted-foreground" role="status" aria-live="polite">
-          {v.texto}
+          {view.text}
         </p>
-        {data && <Detalle intento={data} />}
+        {data && <Details attempt={data} />}
         <div className="flex flex-wrap justify-center gap-2">
-          {reintentable && (
-            <Button onClick={() => navigate('/settings/facturacion')}>Intentar de nuevo</Button>
-          )}
-          {(terminal || lento) && (
-            <Button variant={reintentable ? 'outline' : 'default'} asChild>
-              <Link to="/settings/facturacion">Volver a facturación</Link>
+          {retryable && <Button onClick={() => navigate('/settings/billing')}>Intentar de nuevo</Button>}
+          {(terminal || slow) && (
+            <Button variant={retryable ? 'outline' : 'default'} asChild>
+              <Link to="/settings/billing">Volver a facturación</Link>
             </Button>
           )}
         </div>
@@ -145,7 +143,7 @@ export function BillingReturnPage(): React.ReactElement {
 
   return (
     <div className="mx-auto flex min-h-[60vh] w-full max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
-      {cuerpo}
+      {body}
     </div>
   );
 }

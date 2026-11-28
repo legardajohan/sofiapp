@@ -33,9 +33,9 @@ const COMO_SE_ESCRIBEN: Record<string, string[]> = {
   phone: ['phone'],
   phonenumber: ['phone_number', 'phoneNumber'],
   documento: ['documento'],
-  numerodocumento: ['numeroDocumento', 'numero_documento'],
-  correofacturacion: ['correoFacturacion', 'correo_facturacion'],
-  direccion: ['direccion'],
+  documentnumber: ['documentNumber', 'document_number'],
+  billingemail: ['billingEmail', 'billing_email'],
+  address: ['address'],
   legalid: ['legal_id', 'legalId'],
 };
 

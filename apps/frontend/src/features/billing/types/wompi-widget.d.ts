@@ -1,4 +1,4 @@
-/** Tipos mínimos del Widget de Wompi (https://checkout.wompi.co/widget.js). Sin `any`. */
+/** Minimal types for the Wompi widget (https://checkout.wompi.co/widget.js). No `any`. */
 
 interface WompiWidgetConfig {
   currency: 'COP';

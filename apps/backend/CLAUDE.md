@@ -88,7 +88,13 @@ Rutas públicas (`/login`, webhook): omiten `authenticateJWT`/`requireTenant`.
 | DTO seguro | `I<Nombre>Response` / `Safe<Nombre>` | `IClienteResponse`, `SafeUser` |
 | Modelo | `PascalCase` singular | `Cliente`, `MetaIntegration` |
 | Constantes | `SCREAMING_SNAKE_CASE` | `JWT_SECRET` |
-| Campos de dominio | **español**, igual que `docs/data-model.md` | `rol`, `estadoComercial`, `nivelInteres` |
+| Campos de dominio (código nuevo) | **inglés** (regla 8 del `CLAUDE.md` raíz) | `fiscalProfile`, `commercialStatus` |
+| Campos de dominio (legado) | español, hasta que su feature se migre con su propia spec | `rol`, `estadoComercial`, `nivelInteres` |
+
+> **Idioma (regla 8, desde 2026-11-28).** Identificadores, archivos, colecciones y campos de BD, rutas y
+> claves JSON, variables de entorno, comentarios y nombres de tests, en **inglés**. Los mensajes que
+> lee la persona usuaria (`AppError`, textos de UI) y `docs/**`, en **español**. Los ejemplos de arriba
+> con sustantivos en español (`cliente.service.ts`, `getClienteById`) son legado, no modelo a copiar.
 
 ## Verificación antes de cerrar un feature
 

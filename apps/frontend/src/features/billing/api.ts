@@ -1,47 +1,47 @@
 import { apiClient } from '../../api/apiClient.js';
 import type {
-  CrearIntentoPayload,
-  IDatosCheckout,
-  IIntentoEstado,
-  IPagosPaginados,
-  IPerfilFiscalEstado,
-  IPlanCatalogo,
-  ISuscripcion,
-  ITerminos,
-  PerfilFiscalForm,
+  CreateAttemptPayload,
+  FiscalProfileForm,
+  IAttemptStatus,
+  ICatalogPlan,
+  ICheckoutData,
+  IFiscalProfileState,
+  IPaginatedPayments,
+  ISubscription,
+  ITerms,
 } from './types/index.js';
 
-// Rutas SIN el prefijo `/api`: lo aporta el `baseURL` del apiClient. Solo las usa el usuario
-// principal; el backend lo exige (`requirePrincipal`).
+// Paths WITHOUT the `/api` prefix: the apiClient `baseURL` provides it. Only the principal user
+// uses these; the backend enforces it (`requirePrincipal`).
 
-export async function fetchSuscripcion(): Promise<ISuscripcion> {
-  return (await apiClient.get<ISuscripcion>('/billing/suscripcion')).data;
+export async function fetchSubscription(): Promise<ISubscription> {
+  return (await apiClient.get<ISubscription>('/billing/subscription')).data;
 }
 
-export async function fetchPlanes(): Promise<IPlanCatalogo[]> {
-  return (await apiClient.get<IPlanCatalogo[]>('/billing/planes')).data;
+export async function fetchPlans(): Promise<ICatalogPlan[]> {
+  return (await apiClient.get<ICatalogPlan[]>('/billing/plans')).data;
 }
 
-export async function fetchPerfilFiscal(): Promise<IPerfilFiscalEstado> {
-  return (await apiClient.get<IPerfilFiscalEstado>('/billing/perfil-fiscal')).data;
+export async function fetchFiscalProfile(): Promise<IFiscalProfileState> {
+  return (await apiClient.get<IFiscalProfileState>('/billing/fiscal-profile')).data;
 }
 
-export async function updatePerfilFiscal(payload: PerfilFiscalForm): Promise<IPerfilFiscalEstado> {
-  return (await apiClient.put<IPerfilFiscalEstado>('/billing/perfil-fiscal', payload)).data;
+export async function updateFiscalProfile(payload: FiscalProfileForm): Promise<IFiscalProfileState> {
+  return (await apiClient.put<IFiscalProfileState>('/billing/fiscal-profile', payload)).data;
 }
 
-export async function fetchTerminos(): Promise<ITerminos> {
-  return (await apiClient.get<ITerminos>('/billing/terminos')).data;
+export async function fetchTerms(): Promise<ITerms> {
+  return (await apiClient.get<ITerms>('/billing/terms')).data;
 }
 
-export async function crearIntento(payload: CrearIntentoPayload): Promise<IDatosCheckout> {
-  return (await apiClient.post<IDatosCheckout>('/billing/intentos', payload)).data;
+export async function createAttempt(payload: CreateAttemptPayload): Promise<ICheckoutData> {
+  return (await apiClient.post<ICheckoutData>('/billing/attempts', payload)).data;
 }
 
-export async function fetchEstadoIntento(reference: string): Promise<IIntentoEstado> {
-  return (await apiClient.get<IIntentoEstado>(`/billing/intentos/${encodeURIComponent(reference)}`)).data;
+export async function fetchAttemptStatus(reference: string): Promise<IAttemptStatus> {
+  return (await apiClient.get<IAttemptStatus>(`/billing/attempts/${encodeURIComponent(reference)}`)).data;
 }
 
-export async function fetchPagos(page: number, limit: number): Promise<IPagosPaginados> {
-  return (await apiClient.get<IPagosPaginados>('/billing/pagos', { params: { page, limit } })).data;
+export async function fetchPayments(page: number, limit: number): Promise<IPaginatedPayments> {
+  return (await apiClient.get<IPaginatedPayments>('/billing/payments', { params: { page, limit } })).data;
 }

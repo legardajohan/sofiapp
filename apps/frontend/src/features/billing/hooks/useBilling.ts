@@ -8,103 +8,107 @@ import {
 import { toast } from 'sonner';
 import { motivo } from '@/features/leads/lib/errors';
 import {
-  crearIntento,
-  fetchEstadoIntento,
-  fetchPagos,
-  fetchPerfilFiscal,
-  fetchPlanes,
-  fetchSuscripcion,
-  fetchTerminos,
-  updatePerfilFiscal,
+  createAttempt,
+  fetchAttemptStatus,
+  fetchFiscalProfile,
+  fetchPayments,
+  fetchPlans,
+  fetchSubscription,
+  fetchTerms,
+  updateFiscalProfile,
 } from '../api.js';
 import type {
-  CrearIntentoPayload,
-  IDatosCheckout,
-  IIntentoEstado,
-  IPagosPaginados,
-  IPerfilFiscalEstado,
-  IPlanCatalogo,
-  ISuscripcion,
-  ITerminos,
-  PerfilFiscalForm,
+  CreateAttemptPayload,
+  FiscalProfileForm,
+  IAttemptStatus,
+  ICatalogPlan,
+  ICheckoutData,
+  IFiscalProfileState,
+  IPaginatedPayments,
+  ISubscription,
+  ITerms,
 } from '../types/index.js';
 
 export const BILLING_KEYS = {
-  suscripcion: ['billing', 'suscripcion'],
-  planes: ['billing', 'planes'],
-  perfil: ['billing', 'perfil-fiscal'],
-  terminos: ['billing', 'terminos'],
-  intento: (ref: string) => ['billing', 'intento', ref],
-  pagos: (page: number) => ['billing', 'pagos', page],
+  subscription: ['billing', 'subscription'],
+  plans: ['billing', 'plans'],
+  profile: ['billing', 'fiscal-profile'],
+  terms: ['billing', 'terms'],
+  attempt: (ref: string) => ['billing', 'attempt', ref],
+  payments: (page: number) => ['billing', 'payments', page],
 } as const;
 
-/** Estados de los que un pago ya no sale (el polling se detiene). */
-const TERMINALES: ReadonlySet<string> = new Set(['APROBADO', 'RECHAZADO', 'ANULADO', 'ERROR', 'EXPIRADO']);
+/** States a payment never leaves (polling stops). */
+const TERMINAL_STATES: ReadonlySet<string> = new Set(['APROBADO', 'RECHAZADO', 'ANULADO', 'ERROR', 'EXPIRADO']);
 
-export const POLL_RAPIDO_MS = 3_000;
-export const POLL_LENTO_MS = 15_000;
-/** A los 2 min el polling deja de ser agresivo y la pantalla avisa que seguimos verificando. */
-export const UMBRAL_LENTO_MS = 120_000;
+export const FAST_POLL_MS = 3_000;
+export const SLOW_POLL_MS = 15_000;
+/** After 2 minutes polling stops being aggressive and the page says we keep verifying. */
+export const SLOW_THRESHOLD_MS = 120_000;
 
-export function useSuscripcion(): UseQueryResult<ISuscripcion> {
-  return useQuery({ queryKey: BILLING_KEYS.suscripcion, queryFn: fetchSuscripcion, staleTime: 30_000 });
+export function useSubscription(): UseQueryResult<ISubscription> {
+  return useQuery({ queryKey: BILLING_KEYS.subscription, queryFn: fetchSubscription, staleTime: 30_000 });
 }
 
-export function usePlanesPagables(): UseQueryResult<IPlanCatalogo[]> {
-  return useQuery({ queryKey: BILLING_KEYS.planes, queryFn: fetchPlanes, staleTime: 60_000 });
+export function usePayablePlans(): UseQueryResult<ICatalogPlan[]> {
+  return useQuery({ queryKey: BILLING_KEYS.plans, queryFn: fetchPlans, staleTime: 60_000 });
 }
 
-export function usePerfilFiscal(): UseQueryResult<IPerfilFiscalEstado> {
-  return useQuery({ queryKey: BILLING_KEYS.perfil, queryFn: fetchPerfilFiscal });
+export function useFiscalProfile(): UseQueryResult<IFiscalProfileState> {
+  return useQuery({ queryKey: BILLING_KEYS.profile, queryFn: fetchFiscalProfile });
 }
 
-export function useGuardarPerfilFiscal(): UseMutationResult<IPerfilFiscalEstado, unknown, PerfilFiscalForm> {
+export function useSaveFiscalProfile(): UseMutationResult<IFiscalProfileState, unknown, FiscalProfileForm> {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: updatePerfilFiscal,
-    onSuccess: (estado) => {
-      qc.setQueryData(BILLING_KEYS.perfil, estado);
+    mutationFn: updateFiscalProfile,
+    onSuccess: (state) => {
+      qc.setQueryData(BILLING_KEYS.profile, state);
       toast.success('Datos de facturación guardados');
     },
     onError: (error) => toast.error(motivo(error, 'No se pudieron guardar los datos de facturación.')),
   });
 }
 
-export function useTerminos(): UseQueryResult<ITerminos> {
-  // Los tokens de Wompi rotan: se piden frescos cada vez que se abre la pantalla.
-  return useQuery({ queryKey: BILLING_KEYS.terminos, queryFn: fetchTerminos, staleTime: 0 });
+export function useTerms(): UseQueryResult<ITerms> {
+  // Wompi tokens rotate: they are requested fresh every time the page opens.
+  return useQuery({ queryKey: BILLING_KEYS.terms, queryFn: fetchTerms, staleTime: 0 });
 }
 
-export function useCrearIntento(): UseMutationResult<IDatosCheckout, unknown, CrearIntentoPayload> {
+export function useCreateAttempt(): UseMutationResult<ICheckoutData, unknown, CreateAttemptPayload> {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: crearIntento,
+    mutationFn: createAttempt,
     onError: (error) => {
       toast.error(motivo(error, 'No pudimos iniciar el pago. Intenta de nuevo.'));
-      // Un 409 por términos vencidos exige volver a pedirlos.
-      void qc.invalidateQueries({ queryKey: BILLING_KEYS.terminos });
+      // A 409 for outdated terms requires fetching them again.
+      void qc.invalidateQueries({ queryKey: BILLING_KEYS.terms });
     },
   });
 }
 
 /**
- * Estado real del pago. Polling cada 3 s mientras esté pendiente y cada 15 s pasados 2 minutos;
- * se detiene en cualquier estado terminal. `iniciadoEn` es el instante en que se abrió la pantalla.
+ * Real payment status. Polls every 3 s while pending and every 15 s after 2 minutes; stops on any
+ * terminal state. `startedAt` is the instant the page was opened.
  */
-export function useEstadoIntento(reference: string | null, iniciadoEn: number): UseQueryResult<IIntentoEstado> {
+export function useAttemptStatus(reference: string | null, startedAt: number): UseQueryResult<IAttemptStatus> {
   return useQuery({
-    queryKey: BILLING_KEYS.intento(reference ?? ''),
-    queryFn: () => fetchEstadoIntento(reference ?? ''),
+    queryKey: BILLING_KEYS.attempt(reference ?? ''),
+    queryFn: () => fetchAttemptStatus(reference ?? ''),
     enabled: !!reference,
     retry: 1,
     refetchInterval: (query) => {
-      const estado = query.state.data?.estado;
-      if (estado && TERMINALES.has(estado)) return false;
-      return Date.now() - iniciadoEn > UMBRAL_LENTO_MS ? POLL_LENTO_MS : POLL_RAPIDO_MS;
+      const status = query.state.data?.status;
+      if (status && TERMINAL_STATES.has(status)) return false;
+      return Date.now() - startedAt > SLOW_THRESHOLD_MS ? SLOW_POLL_MS : FAST_POLL_MS;
     },
   });
 }
 
-export function usePagos(page: number): UseQueryResult<IPagosPaginados> {
-  return useQuery({ queryKey: BILLING_KEYS.pagos(page), queryFn: () => fetchPagos(page, 10), placeholderData: (prev) => prev });
+export function usePayments(page: number): UseQueryResult<IPaginatedPayments> {
+  return useQuery({
+    queryKey: BILLING_KEYS.payments(page),
+    queryFn: () => fetchPayments(page, 10),
+    placeholderData: (prev) => prev,
+  });
 }

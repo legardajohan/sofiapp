@@ -4,68 +4,62 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { calcularDvNit } from '../lib/nit-dv.js';
-import { validarPerfil } from '../lib/validar-perfil.js';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { calculateNitCheckDigit } from '../lib/nit-check-digit.js';
+import { validateProfile } from '../lib/validate-profile.js';
 import type {
-  IPerfilFiscal,
-  IPerfilFiscalEstado,
-  PerfilFiscalForm,
-  ResponsabilidadFiscal,
-  TipoDocumentoFiscal,
+  FiscalDocumentType,
+  FiscalProfileForm,
+  IFiscalProfile,
+  IFiscalProfileState,
+  TaxResponsibility,
 } from '../types/index.js';
 
-const TIPOS: { valor: TipoDocumentoFiscal; etiqueta: string }[] = [
-  { valor: 'NIT', etiqueta: 'NIT' },
-  { valor: 'CC', etiqueta: 'Cédula de ciudadanía' },
-  { valor: 'CE', etiqueta: 'Cédula de extranjería' },
-  { valor: 'PP', etiqueta: 'Pasaporte' },
+const DOCUMENT_TYPES: { value: FiscalDocumentType; label: string }[] = [
+  { value: 'NIT', label: 'NIT' },
+  { value: 'CC', label: 'Cédula de ciudadanía' },
+  { value: 'CE', label: 'Cédula de extranjería' },
+  { value: 'PP', label: 'Pasaporte' },
 ];
 
-const RESPONSABILIDADES: { valor: ResponsabilidadFiscal; etiqueta: string }[] = [
-  { valor: 'R-99-PN', etiqueta: 'No aplica / otros (R-99-PN)' },
-  { valor: 'O-13', etiqueta: 'Gran contribuyente (O-13)' },
-  { valor: 'O-15', etiqueta: 'Autorretenedor (O-15)' },
-  { valor: 'O-23', etiqueta: 'Agente de retención de IVA (O-23)' },
-  { valor: 'O-47', etiqueta: 'Régimen simple de tributación (O-47)' },
+const TAX_RESPONSIBILITIES: { value: TaxResponsibility; label: string }[] = [
+  { value: 'R-99-PN', label: 'No aplica / otros (R-99-PN)' },
+  { value: 'O-13', label: 'Gran contribuyente (O-13)' },
+  { value: 'O-15', label: 'Autorretenedor (O-15)' },
+  { value: 'O-23', label: 'Agente de retención de IVA (O-23)' },
+  { value: 'O-47', label: 'Régimen simple de tributación (O-47)' },
 ];
 
-function desdePerfil(p: IPerfilFiscal): PerfilFiscalForm {
+function toForm(p: IFiscalProfile): FiscalProfileForm {
   return {
-    tipoDocumento: p.tipoDocumento,
-    numeroDocumento: p.numeroDocumento,
-    dv: p.dv,
-    razonSocial: p.razonSocial,
-    correoFacturacion: p.correoFacturacion,
-    telefono: p.telefono,
-    direccion: p.direccion,
-    departamento: p.departamento,
-    municipio: p.municipio,
-    responsabilidadesFiscales: [...p.responsabilidadesFiscales],
+    documentType: p.documentType,
+    documentNumber: p.documentNumber,
+    checkDigit: p.checkDigit,
+    legalName: p.legalName,
+    billingEmail: p.billingEmail,
+    phone: p.phone,
+    address: p.address,
+    state: p.state,
+    city: p.city,
+    taxResponsibilities: [...p.taxResponsibilities],
   };
 }
 
 interface Props {
-  estado: IPerfilFiscalEstado;
-  guardando: boolean;
-  onGuardar: (perfil: PerfilFiscalForm) => void;
+  state: IFiscalProfileState;
+  saving: boolean;
+  onSave: (profile: FiscalProfileForm) => void;
 }
 
-function Campo({
+function Field({
   id,
-  etiqueta,
+  label,
   error,
   children,
   className,
 }: {
   id: string;
-  etiqueta: string;
+  label: string;
   error: string | undefined;
   children: React.ReactNode;
   className?: string;
@@ -73,7 +67,7 @@ function Campo({
   return (
     <div className={className}>
       <Label htmlFor={id} className="mb-1.5 block">
-        {etiqueta}
+        {label}
       </Label>
       {children}
       {error && (
@@ -85,213 +79,213 @@ function Campo({
   );
 }
 
-/** Datos fiscales del pago (factura DIAN). Llega precargado y el DV se valida mientras se escribe. */
-export function FiscalProfileForm({ estado, guardando, onGuardar }: Props): React.ReactElement {
-  const [form, setForm] = useState<PerfilFiscalForm>(() => desdePerfil(estado.perfil));
-  const [tocados, setTocados] = useState<ReadonlySet<string>>(new Set());
-  const [intentado, setIntentado] = useState(false);
+/** Fiscal data of the payment (DIAN invoice). Arrives prefilled and the check digit is validated as you type. */
+export function FiscalProfileForm({ state, saving, onSave }: Props): React.ReactElement {
+  const [form, setForm] = useState<FiscalProfileForm>(() => toForm(state.profile));
+  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
+  const [attempted, setAttempted] = useState(false);
 
-  const errores = validarPerfil(form);
-  const mostrar = (campo: keyof PerfilFiscalForm): string | undefined =>
-    intentado || tocados.has(campo) ? errores[campo] : undefined;
-  const tocar = (campo: string): void => setTocados((t) => new Set(t).add(campo));
-  const cambiar = <K extends keyof PerfilFiscalForm>(campo: K, valor: PerfilFiscalForm[K]): void =>
-    setForm((f) => ({ ...f, [campo]: valor }));
+  const errors = validateProfile(form);
+  const visibleError = (field: keyof FiscalProfileForm): string | undefined =>
+    attempted || touched.has(field) ? errors[field] : undefined;
+  const touch = (field: string): void => setTouched((t) => new Set(t).add(field));
+  const change = <K extends keyof FiscalProfileForm>(field: K, value: FiscalProfileForm[K]): void =>
+    setForm((f) => ({ ...f, [field]: value }));
 
-  const esNit = form.tipoDocumento === 'NIT';
-  const dvSugerido = esNit ? calcularDvNit(form.numeroDocumento.trim()) : null;
+  const isNit = form.documentType === 'NIT';
+  const suggestedDigit = isNit ? calculateNitCheckDigit(form.documentNumber.trim()) : null;
 
-  const alEnviar = (ev: React.FormEvent): void => {
+  const handleSubmit = (ev: React.FormEvent): void => {
     ev.preventDefault();
-    setIntentado(true);
-    if (Object.keys(errores).length > 0) return;
-    onGuardar({
+    setAttempted(true);
+    if (Object.keys(errors).length > 0) return;
+    onSave({
       ...form,
-      numeroDocumento: form.numeroDocumento.trim(),
-      razonSocial: form.razonSocial.trim(),
-      correoFacturacion: form.correoFacturacion.trim(),
-      telefono: form.telefono.trim(),
-      direccion: form.direccion.trim(),
-      departamento: form.departamento.trim(),
-      municipio: form.municipio.trim(),
-      dv: esNit ? form.dv : null,
+      documentNumber: form.documentNumber.trim(),
+      legalName: form.legalName.trim(),
+      billingEmail: form.billingEmail.trim(),
+      phone: form.phone.trim(),
+      address: form.address.trim(),
+      state: form.state.trim(),
+      city: form.city.trim(),
+      checkDigit: isNit ? form.checkDigit : null,
     });
   };
 
-  const alternarResponsabilidad = (r: ResponsabilidadFiscal, on: boolean): void =>
-    cambiar(
-      'responsabilidadesFiscales',
-      on ? [...form.responsabilidadesFiscales, r] : form.responsabilidadesFiscales.filter((x) => x !== r),
+  const toggleResponsibility = (r: TaxResponsibility, on: boolean): void =>
+    change(
+      'taxResponsibilities',
+      on ? [...form.taxResponsibilities, r] : form.taxResponsibilities.filter((x) => x !== r),
     );
 
   return (
-    <form onSubmit={alEnviar} noValidate className="space-y-4" aria-label="Datos de facturación">
+    <form onSubmit={handleSubmit} noValidate className="space-y-4" aria-label="Datos de facturación">
       <div className="grid gap-4 sm:grid-cols-6">
-        <Campo id="fiscal-tipo" etiqueta="Tipo de documento" error={undefined} className="sm:col-span-2">
+        <Field id="fiscal-type" label="Tipo de documento" error={undefined} className="sm:col-span-2">
           <Select
-            value={form.tipoDocumento}
+            value={form.documentType}
             onValueChange={(v) => {
-              const tipo = v as TipoDocumentoFiscal;
-              setForm((f) => ({ ...f, tipoDocumento: tipo, dv: tipo === 'NIT' ? f.dv : null }));
+              const type = v as FiscalDocumentType;
+              setForm((f) => ({ ...f, documentType: type, checkDigit: type === 'NIT' ? f.checkDigit : null }));
             }}
           >
-            <SelectTrigger id="fiscal-tipo">
+            <SelectTrigger id="fiscal-type">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {TIPOS.map((t) => (
-                <SelectItem key={t.valor} value={t.valor}>
-                  {t.etiqueta}
+              {DOCUMENT_TYPES.map((t) => (
+                <SelectItem key={t.value} value={t.value}>
+                  {t.label}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        </Campo>
+        </Field>
 
-        <Campo
-          id="fiscal-numero"
-          etiqueta={esNit ? 'NIT (sin DV)' : 'Número de documento'}
-          error={mostrar('numeroDocumento')}
-          className={esNit ? 'sm:col-span-3' : 'sm:col-span-4'}
+        <Field
+          id="fiscal-number"
+          label={isNit ? 'NIT (sin DV)' : 'Número de documento'}
+          error={visibleError('documentNumber')}
+          className={isNit ? 'sm:col-span-3' : 'sm:col-span-4'}
         >
           <Input
-            id="fiscal-numero"
-            inputMode={form.tipoDocumento === 'CE' || form.tipoDocumento === 'PP' ? 'text' : 'numeric'}
+            id="fiscal-number"
+            inputMode={form.documentType === 'CE' || form.documentType === 'PP' ? 'text' : 'numeric'}
             autoComplete="off"
-            value={form.numeroDocumento}
-            onChange={(e) => cambiar('numeroDocumento', e.target.value)}
-            onBlur={() => tocar('numeroDocumento')}
-            aria-invalid={!!mostrar('numeroDocumento')}
-            aria-describedby={mostrar('numeroDocumento') ? 'fiscal-numero-error' : undefined}
+            value={form.documentNumber}
+            onChange={(e) => change('documentNumber', e.target.value)}
+            onBlur={() => touch('documentNumber')}
+            aria-invalid={!!visibleError('documentNumber')}
+            aria-describedby={visibleError('documentNumber') ? 'fiscal-number-error' : undefined}
           />
-        </Campo>
+        </Field>
 
-        {esNit && (
-          <Campo id="fiscal-dv" etiqueta="DV" error={mostrar('dv')} className="sm:col-span-1">
+        {isNit && (
+          <Field id="fiscal-check-digit" label="DV" error={visibleError('checkDigit')} className="sm:col-span-1">
             <Input
-              id="fiscal-dv"
+              id="fiscal-check-digit"
               inputMode="numeric"
               maxLength={1}
               autoComplete="off"
-              value={form.dv ?? ''}
-              onChange={(e) => cambiar('dv', e.target.value.replace(/\D/g, '') || null)}
-              onBlur={() => tocar('dv')}
-              aria-invalid={!!mostrar('dv')}
-              aria-describedby={mostrar('dv') ? 'fiscal-dv-error' : undefined}
+              value={form.checkDigit ?? ''}
+              onChange={(e) => change('checkDigit', e.target.value.replace(/\D/g, '') || null)}
+              onBlur={() => touch('checkDigit')}
+              aria-invalid={!!visibleError('checkDigit')}
+              aria-describedby={visibleError('checkDigit') ? 'fiscal-check-digit-error' : undefined}
             />
-          </Campo>
+          </Field>
         )}
       </div>
 
-      {esNit && dvSugerido && !form.dv && (
+      {isNit && suggestedDigit && !form.checkDigit && (
         <p className="-mt-2 text-xs text-muted-foreground">
           El dígito de verificación de este NIT es{' '}
           <button
             type="button"
             className="font-medium text-primary underline underline-offset-2"
-            onClick={() => cambiar('dv', dvSugerido)}
+            onClick={() => change('checkDigit', suggestedDigit)}
           >
-            {dvSugerido}
+            {suggestedDigit}
           </button>
           . Pulsa el número para usarlo.
         </p>
       )}
 
-      <Campo id="fiscal-razon" etiqueta="Razón social o nombre completo" error={mostrar('razonSocial')}>
+      <Field id="fiscal-legal-name" label="Razón social o nombre completo" error={visibleError('legalName')}>
         <Input
-          id="fiscal-razon"
+          id="fiscal-legal-name"
           autoComplete="organization"
-          value={form.razonSocial}
-          onChange={(e) => cambiar('razonSocial', e.target.value)}
-          onBlur={() => tocar('razonSocial')}
-          aria-invalid={!!mostrar('razonSocial')}
+          value={form.legalName}
+          onChange={(e) => change('legalName', e.target.value)}
+          onBlur={() => touch('legalName')}
+          aria-invalid={!!visibleError('legalName')}
         />
-      </Campo>
+      </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo id="fiscal-correo" etiqueta="Correo de facturación" error={mostrar('correoFacturacion')}>
+        <Field id="fiscal-email" label="Correo de facturación" error={visibleError('billingEmail')}>
           <Input
-            id="fiscal-correo"
+            id="fiscal-email"
             type="email"
             autoComplete="email"
-            value={form.correoFacturacion}
-            onChange={(e) => cambiar('correoFacturacion', e.target.value)}
-            onBlur={() => tocar('correoFacturacion')}
-            aria-invalid={!!mostrar('correoFacturacion')}
+            value={form.billingEmail}
+            onChange={(e) => change('billingEmail', e.target.value)}
+            onBlur={() => touch('billingEmail')}
+            aria-invalid={!!visibleError('billingEmail')}
           />
-        </Campo>
-        <Campo id="fiscal-telefono" etiqueta="Teléfono" error={mostrar('telefono')}>
+        </Field>
+        <Field id="fiscal-phone" label="Teléfono" error={visibleError('phone')}>
           <Input
-            id="fiscal-telefono"
+            id="fiscal-phone"
             type="tel"
             autoComplete="tel"
-            value={form.telefono}
-            onChange={(e) => cambiar('telefono', e.target.value)}
-            onBlur={() => tocar('telefono')}
-            aria-invalid={!!mostrar('telefono')}
+            value={form.phone}
+            onChange={(e) => change('phone', e.target.value)}
+            onBlur={() => touch('phone')}
+            aria-invalid={!!visibleError('phone')}
           />
-        </Campo>
+        </Field>
       </div>
 
-      <Campo id="fiscal-direccion" etiqueta="Dirección" error={mostrar('direccion')}>
+      <Field id="fiscal-address" label="Dirección" error={visibleError('address')}>
         <Input
-          id="fiscal-direccion"
+          id="fiscal-address"
           autoComplete="street-address"
-          value={form.direccion}
-          onChange={(e) => cambiar('direccion', e.target.value)}
-          onBlur={() => tocar('direccion')}
-          aria-invalid={!!mostrar('direccion')}
+          value={form.address}
+          onChange={(e) => change('address', e.target.value)}
+          onBlur={() => touch('address')}
+          aria-invalid={!!visibleError('address')}
         />
-      </Campo>
+      </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo id="fiscal-departamento" etiqueta="Departamento" error={mostrar('departamento')}>
+        <Field id="fiscal-state" label="Departamento" error={visibleError('state')}>
           <Input
-            id="fiscal-departamento"
+            id="fiscal-state"
             autoComplete="address-level1"
-            value={form.departamento}
-            onChange={(e) => cambiar('departamento', e.target.value)}
-            onBlur={() => tocar('departamento')}
-            aria-invalid={!!mostrar('departamento')}
+            value={form.state}
+            onChange={(e) => change('state', e.target.value)}
+            onBlur={() => touch('state')}
+            aria-invalid={!!visibleError('state')}
           />
-        </Campo>
-        <Campo id="fiscal-municipio" etiqueta="Municipio" error={mostrar('municipio')}>
+        </Field>
+        <Field id="fiscal-city" label="Municipio" error={visibleError('city')}>
           <Input
-            id="fiscal-municipio"
+            id="fiscal-city"
             autoComplete="address-level2"
-            value={form.municipio}
-            onChange={(e) => cambiar('municipio', e.target.value)}
-            onBlur={() => tocar('municipio')}
-            aria-invalid={!!mostrar('municipio')}
+            value={form.city}
+            onChange={(e) => change('city', e.target.value)}
+            onBlur={() => touch('city')}
+            aria-invalid={!!visibleError('city')}
           />
-        </Campo>
+        </Field>
       </div>
 
       <fieldset className="space-y-2">
         <legend className="mb-1.5 text-sm font-medium leading-none text-foreground">Responsabilidad fiscal (RUT)</legend>
-        {RESPONSABILIDADES.map((r) => (
-          <div key={r.valor} className="flex items-center gap-2">
+        {TAX_RESPONSIBILITIES.map((r) => (
+          <div key={r.value} className="flex items-center gap-2">
             <Checkbox
-              id={`resp-${r.valor}`}
-              checked={form.responsabilidadesFiscales.includes(r.valor)}
-              onCheckedChange={(v) => alternarResponsabilidad(r.valor, v === true)}
+              id={`responsibility-${r.value}`}
+              checked={form.taxResponsibilities.includes(r.value)}
+              onCheckedChange={(v) => toggleResponsibility(r.value, v === true)}
             />
-            <Label htmlFor={`resp-${r.valor}`} className="text-sm font-normal">
-              {r.etiqueta}
+            <Label htmlFor={`responsibility-${r.value}`} className="text-sm font-normal">
+              {r.label}
             </Label>
           </div>
         ))}
-        {mostrar('responsabilidadesFiscales') && (
-          <p className="text-xs text-destructive">{errores.responsabilidadesFiscales}</p>
+        {visibleError('taxResponsibilities') && (
+          <p className="text-xs text-destructive">{errors.taxResponsibilities}</p>
         )}
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant={estado.completo ? 'outline' : 'default'} disabled={guardando} className="active:scale-[0.98]">
-          {guardando && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-          {guardando ? 'Guardando…' : 'Guardar datos'}
+        <Button type="submit" variant={state.complete ? 'outline' : 'default'} disabled={saving} className="active:scale-[0.98]">
+          {saving && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+          {saving ? 'Guardando…' : 'Guardar datos'}
         </Button>
-        {estado.completo && !guardando && (
+        {state.complete && !saving && (
           <span className="inline-flex items-center gap-1 text-sm text-success">
             <Check className="size-4" aria-hidden="true" />
             Datos guardados

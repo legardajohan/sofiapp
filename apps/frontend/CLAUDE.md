@@ -32,6 +32,11 @@ cerrado.
   (caché, revalidación, estados de carga/error). No mezclar ambos roles.
 - **Organización por feature** (igual filosofía que el backend): `src/features/<feature>/`.
 - Estilos con Tailwind + shadcn/ui como base de componentes (ver regla arriba). Sin CSS global disperso.
+- **Idioma (regla 8 del `CLAUDE.md` raíz, desde 2026-11-28).** Componentes, hooks, funciones, tipos,
+  props, archivos, claves de query, rutas de URL y comentarios, en **inglés**. Los textos que lee la
+  persona usuaria (etiquetas, toasts, placeholders, mensajes de error) van en **español**. Los campos
+  que llegan del backend en español (legado) se leen solo en el borde del feature y no se propagan a
+  los nombres propios.
 
 ## Componentes reutilizables (UI kit)
 

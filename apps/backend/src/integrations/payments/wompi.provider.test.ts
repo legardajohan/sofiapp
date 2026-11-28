@@ -81,7 +81,7 @@ describe('crearIntento', () => {
     expect(volcado).not.toContain(CFG.eventsSecret);
   });
 
-  it('redirectUrl del intento (con ?ref=) tiene prioridad sobre el configurado y no altera la firma', async () => {
+  it('the attempt redirectUrl (with ?ref=) takes precedence over the configured one and does not change the signature', async () => {
     const { p } = proveedor([]);
     const expiraEn = en(3_600_000);
     const url = `https://app.test/retorno?ref=${REF}`;

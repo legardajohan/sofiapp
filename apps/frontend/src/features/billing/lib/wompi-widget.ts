@@ -1,42 +1,42 @@
-import type { IDatosCheckout } from '../types/index.js';
+import type { ICheckoutData } from '../types/index.js';
 
 const WIDGET_SRC = 'https://checkout.wompi.co/widget.js';
-let carga: Promise<void> | null = null;
+let loading: Promise<void> | null = null;
 
-/** Inyecta el script del Widget una sola vez. La CSP de `vercel.json` ya permite este origen. */
-export function cargarWidget(): Promise<void> {
+/** Injects the widget script exactly once. The `vercel.json` CSP already allows this origin. */
+export function loadWidget(): Promise<void> {
   if (window.WidgetCheckout) return Promise.resolve();
-  carga ??= new Promise<void>((resolve, reject) => {
+  loading ??= new Promise<void>((resolve, reject) => {
     const script = document.createElement('script');
     script.src = WIDGET_SRC;
     script.async = true;
     script.onload = () => resolve();
     script.onerror = () => {
-      carga = null; // permite reintentar
+      loading = null; // allows a retry
       script.remove();
-      reject(new Error('No se pudo cargar la pasarela de pagos'));
+      reject(new Error('Could not load the payment gateway'));
     };
     document.head.appendChild(script);
   });
-  return carga;
+  return loading;
 }
 
 /**
- * Abre el Widget con los datos firmados por el backend. El callback NO decide nada: solo avisa
- * que el usuario terminó para navegar a la pantalla de retorno, que consulta el estado real.
+ * Opens the widget with the data signed by the backend. The callback decides NOTHING: it only
+ * signals that the user finished so we can go to the return page, which queries the real status.
  */
-export async function abrirCheckout(datos: IDatosCheckout, alTerminar: (reference: string) => void): Promise<void> {
-  await cargarWidget();
+export async function openCheckout(data: ICheckoutData, onFinished: (reference: string) => void): Promise<void> {
+  await loadWidget();
   const Widget = window.WidgetCheckout;
-  if (!Widget) throw new Error('La pasarela de pagos no está disponible');
+  if (!Widget) throw new Error('The payment gateway is not available');
   const checkout = new Widget({
-    currency: datos.currency,
-    amountInCents: datos.amountInCents,
-    reference: datos.reference,
-    publicKey: datos.publicKey,
-    signature: { integrity: datos.signatureIntegrity },
-    expirationTime: datos.expirationTime,
-    redirectUrl: datos.redirectUrl,
+    currency: data.currency,
+    amountInCents: data.amountInCents,
+    reference: data.reference,
+    publicKey: data.publicKey,
+    signature: { integrity: data.signatureIntegrity },
+    expirationTime: data.expirationTime,
+    redirectUrl: data.redirectUrl,
   });
-  checkout.open(() => alTerminar(datos.reference));
+  checkout.open(() => onFinished(data.reference));
 }

@@ -102,18 +102,18 @@ Un estado desconocido **no** debe mover el pago: se registra el evento con resul
 - Al crear una transacción o fuente de pago se envían como `acceptance_token` y
   `accept_personal_auth`. SofiApp los guarda en `payments.aceptaciones`, junto con la versión de
   términos propia, la fecha y la IP.
-- **Aceptaciones versionadas (HU-BILL-02).** `GET /api/billing/terminos` devuelve los dos tokens de
+- **Aceptaciones versionadas (HU-BILL-02).** `GET /api/billing/terms` devuelve los dos tokens de
   Wompi (caché de 10 min por proceso) y los 3 documentos de SofiApp (términos, privacidad y
-  tratamiento de datos) con su versión. `POST /api/billing/intentos` exige que `versionTerminosSofi` y
-  `versionPoliticaDatos` sean las vigentes (`LEGAL_VERSION_TERMINOS` / `LEGAL_VERSION_POLITICA`) y que
+  tratamiento de datos) con su versión. `POST /api/billing/attempts` exige que `versionTerminosSofi` y
+  `versionPoliticaDatos` sean las vigentes (`LEGAL_TERMS_VERSION` / `LEGAL_POLICY_VERSION`) y que
   los dos tokens sean los que Wompi devuelve hoy; si no, `409 «Los términos cambiaron; acéptalos de
   nuevo»` (antes de rechazar se refresca una vez la caché, porque los tokens rotan). La IP sale de
   `req.ip` (confiable por `TRUST_PROXY_HOPS`).
 - **Retorno.** La URL de retorno que se firma es `WOMPI_REDIRECT_URL?ref=<reference>`
   (`CrearIntentoParams.redirectUrl`). La referencia es opaca y solo sirve como llave de búsqueda
   *scoped*; el `id` de transacción que agrega Wompi se ignora y ningún query param decide un estado
-  (`GET /api/billing/intentos/:reference` consulta la pasarela, como máximo cada 5 s por pago).
-- **Documentos legales.** `LEGAL_TERMINOS_URL`, `LEGAL_PRIVACIDAD_URL` y `LEGAL_TRATAMIENTO_URL`
+  (`GET /api/billing/attempts/:reference` consulta la pasarela, como máximo cada 5 s por pago).
+- **Documentos legales.** `LEGAL_TERMS_URL`, `LEGAL_PRIVACY_URL` y `LEGAL_DATA_POLICY_URL`
   (default: `https://landing-page-sofiapp-final.vercel.app/#terminos`); cambiar de dominio no toca código.
 
 ## 7. Dónde se aplica en el código
@@ -151,8 +151,8 @@ Wompi. Los periodos de cobro son cuatro (mensual, trimestral, semestral, anual; 
 | `WOMPI_INTEGRITY_SECRET` | — | `test_integrity_…` / `prod_integrity_…` (firma del checkout). |
 | `WOMPI_REDIRECT_URL` | — | URL absoluta de retorno tras el checkout. |
 | `WOMPI_HTTP_TIMEOUT_MS` | `8000` | Timeout por intento. |
-| `LEGAL_TERMINOS_URL` · `LEGAL_PRIVACIDAD_URL` · `LEGAL_TRATAMIENTO_URL` | landing oficial `…/#terminos` | Documentos que acepta el admin al pagar (HU-BILL-02). |
-| `LEGAL_VERSION_TERMINOS` · `LEGAL_VERSION_POLITICA` | `2026-11` | Versión vigente; cambiarla obliga a reaceptar. |
+| `LEGAL_TERMS_URL` · `LEGAL_PRIVACY_URL` · `LEGAL_DATA_POLICY_URL` | landing oficial `…/#terminos` | Documentos que acepta el admin al pagar (HU-BILL-02). |
+| `LEGAL_TERMS_VERSION` · `LEGAL_POLICY_VERSION` | `2026-11` | Versión vigente; cambiarla obliga a reaceptar. |
 | `BILLING_CHECKOUT_TTL_MIN` | `30` | Minutos de vigencia del intento firmado (entero de 5 a 120). |
 
 Con `PAYMENTS_PROVIDER=wompi` el arranque falla si falta cualquiera (salvo timeout) o si un prefijo no

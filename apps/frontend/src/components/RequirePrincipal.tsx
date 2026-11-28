@@ -2,8 +2,8 @@ import { Navigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore.js';
 
 /**
- * Guard de UI de la facturación (HU-BILL-02): solo el usuario principal de la empresa (AUTH-05).
- * Va DENTRO de `RequireRole`. La UI oculta; quien decide es el backend (`requirePrincipal`).
+ * UI guard for billing (HU-BILL-02): the company's principal user only (AUTH-05). Goes INSIDE
+ * `RequireRole`. The UI only hides; the backend decides (`requirePrincipal`).
  */
 export function RequirePrincipal({ children }: { children: React.ReactNode }): React.ReactElement {
   const user = useAuthStore((s) => s.user);

@@ -1,5 +1,5 @@
 import type { Document, Types } from 'mongoose';
-import type { ResponsabilidadFiscal, TipoDocumentoFiscal } from '@sofiapp/shared';
+import type { FiscalDocumentType, TaxResponsibility } from '@sofiapp/shared';
 import { z } from 'zod';
 import type { IFotografiaFinanciera } from '../plan/plan.types.js';
 import {
@@ -18,21 +18,22 @@ export interface ICampoCaptura {
   opciones?: string[];
 }
 
-/** Datos para la factura DIAN (HU-BILL-02). Se edita con `PUT /api/billing/perfil-fiscal`. */
-export interface IPerfilFiscal {
-  tipoDocumento: TipoDocumentoFiscal;
-  /** Solo dígitos para NIT/CC; alfanumérico para CE/PP. */
-  numeroDocumento: string;
-  /** Un dígito; solo con NIT. */
-  dv: string | null;
-  razonSocial: string;
-  correoFacturacion: string;
-  telefono: string;
-  direccion: string;
-  departamento: string;
-  municipio: string;
-  responsabilidadesFiscales: ResponsabilidadFiscal[];
-  actualizadoEn: Date;
+/** Data for the DIAN invoice (HU-BILL-02). Edited through `PUT /api/billing/fiscal-profile`. */
+export interface IFiscalProfile {
+  documentType: FiscalDocumentType;
+  /** Digits only for NIT/CC; alphanumeric for CE/PP. */
+  documentNumber: string;
+  /** One digit; NIT only. */
+  checkDigit: string | null;
+  legalName: string;
+  billingEmail: string;
+  phone: string;
+  address: string;
+  /** Colombian department, free text (no DIVIPOLA code). */
+  state: string;
+  city: string;
+  taxResponsibilities: TaxResponsibility[];
+  updatedAt: Date;
 }
 
 export interface ITenant {
@@ -82,8 +83,8 @@ export interface ITenant {
    * zonas distintas tienen que ver la misma audiencia.
    */
   zonaHoraria?: string;
-  /** Perfil fiscal para facturar los pagos (HU-BILL-02). Ausente hasta que el principal lo guarda. */
-  perfilFiscal?: IPerfilFiscal;
+  /** Fiscal profile used to invoice payments (HU-BILL-02). Absent until the principal user saves it. */
+  fiscalProfile?: IFiscalProfile;
 }
 
 /** Zona por defecto: la del primer cliente y la de la mayoría de empresas del producto. */

@@ -2,8 +2,8 @@ import { Schema, model } from 'mongoose';
 import {
   ESTADOS_PAGO,
   PERIODOS_COBRO,
-  RESPONSABILIDADES_FISCALES,
-  TIPOS_DOCUMENTO_FISCAL,
+  FISCAL_DOCUMENT_TYPES,
+  TAX_RESPONSIBILITIES,
 } from '@sofiapp/shared';
 import type { IPaymentDocument } from './billing.types.js';
 
@@ -19,20 +19,20 @@ const AceptacionesSchema = new Schema(
   { _id: false },
 );
 
-// Snapshot del perfil fiscal al crear el intento (HU-BILL-02): lo que se factura no cambia si el
-// tenant edita su perfil después.
-const DatosFiscalesSchema = new Schema(
+// Snapshot of the fiscal profile taken when the attempt is created (HU-BILL-02): what gets invoiced
+// does not change if the tenant edits its profile later.
+const FiscalDataSchema = new Schema(
   {
-    tipoDocumento: { type: String, enum: TIPOS_DOCUMENTO_FISCAL, required: true },
-    numeroDocumento: { type: String, required: true },
-    dv: { type: String, default: null },
-    razonSocial: { type: String, required: true },
-    correoFacturacion: { type: String, required: true },
-    telefono: { type: String, required: true },
-    direccion: { type: String, required: true },
-    departamento: { type: String, required: true },
-    municipio: { type: String, required: true },
-    responsabilidadesFiscales: [{ type: String, enum: RESPONSABILIDADES_FISCALES }],
+    documentType: { type: String, enum: FISCAL_DOCUMENT_TYPES, required: true },
+    documentNumber: { type: String, required: true },
+    checkDigit: { type: String, default: null },
+    legalName: { type: String, required: true },
+    billingEmail: { type: String, required: true },
+    phone: { type: String, required: true },
+    address: { type: String, required: true },
+    state: { type: String, required: true },
+    city: { type: String, required: true },
+    taxResponsibilities: [{ type: String, enum: TAX_RESPONSIBILITIES }],
   },
   { _id: false },
 );
@@ -67,8 +67,8 @@ const PaymentSchema = new Schema<IPaymentDocument>(
     metodo: { type: String, default: null },
     detalleProveedor: { type: String, default: null, maxlength: 500 },
     aceptaciones: { type: AceptacionesSchema, required: true },
-    // Opcional en el schema: los pagos previos a HU-BILL-02 no lo traen. `crearIntento` siempre lo fija.
-    datosFiscales: { type: DatosFiscalesSchema },
+    // Optional in the schema: payments created before HU-BILL-02 do not have it. `createAttempt` always sets it.
+    fiscalData: { type: FiscalDataSchema },
     expiraEn: { type: Date, required: true },
     intentadoPor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     finalizadoEn: { type: Date, default: null },

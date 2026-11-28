@@ -260,14 +260,14 @@ const EnvSchema = z.object({
   // que se registra a mano en Wompi. Opcional: sin ella el panel la marca como no configurada.
   API_PUBLIC_URL: z.string().url().optional(),
 
-  // ─── Facturación del tenant (HU-BILL-02) ─────────────────────────────────────────
-  // Documentos legales de SofiApp: URL y versión vigente. Cambiar la versión obliga a reaceptar.
-  LEGAL_TERMINOS_URL: z.string().url().default('https://landing-page-sofiapp-final.vercel.app/#terminos'),
-  LEGAL_PRIVACIDAD_URL: z.string().url().default('https://landing-page-sofiapp-final.vercel.app/#terminos'),
-  LEGAL_TRATAMIENTO_URL: z.string().url().default('https://landing-page-sofiapp-final.vercel.app/#terminos'),
-  LEGAL_VERSION_TERMINOS: z.string().min(1).default('2026-11'),
-  LEGAL_VERSION_POLITICA: z.string().min(1).default('2026-11'),
-  // Vigencia del intento de pago (minutos) que se firma hacia Wompi.
+  // ─── Tenant billing (HU-BILL-02) ─────────────────────────────────────────────────
+  // SofiApp legal documents: URL and current version. Bumping a version forces re-acceptance.
+  LEGAL_TERMS_URL: z.string().url().default('https://landing-page-sofiapp-final.vercel.app/#terminos'),
+  LEGAL_PRIVACY_URL: z.string().url().default('https://landing-page-sofiapp-final.vercel.app/#terminos'),
+  LEGAL_DATA_POLICY_URL: z.string().url().default('https://landing-page-sofiapp-final.vercel.app/#terminos'),
+  LEGAL_TERMS_VERSION: z.string().min(1).default('2026-11'),
+  LEGAL_POLICY_VERSION: z.string().min(1).default('2026-11'),
+  // Lifetime (minutes) of the signed payment attempt sent to Wompi.
   BILLING_CHECKOUT_TTL_MIN: z.coerce.number().int().min(5).max(120).default(30),
 
   // ─── Seguridad HTTP (HT-PAY-05) ──────────────────────────────────────────────────

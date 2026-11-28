@@ -43,7 +43,7 @@ la app, o venderlo como producto de consumo individual ("plan personal"). Por es
 - Los textos comerciales, la web de ventas y los términos hablan de *empresas y negocios*, también
   cuando quien paga es una persona natural con RUT.
 - El perfil fiscal acepta NIT y CC (HU-BILL-02). Eso no cambia nada en la app.
-- **`/settings/facturacion` (HU-BILL-02) es solo web.** Ninguna pantalla, componente ni llamada de
+- **`/settings/billing` (HU-BILL-02) es solo web.** Ninguna pantalla, componente ni llamada de
   `/api/billing/*` se importa en `apps/mobile` (hoy la app no existe): es la regla M1–M3 aplicada.
 
 ## 4. Requisitos de revisión (checklist por tienda)

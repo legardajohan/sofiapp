@@ -1,34 +1,34 @@
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { ETIQUETA_PERIODO } from '../lib/formato.js';
+import { PERIOD_LABEL } from '../lib/format.js';
 import type { PeriodoCobro } from '../types/index.js';
 
 interface Props {
-  /** Solo los periodos que algún plan tiene a la venta. */
-  disponibles: PeriodoCobro[];
-  valor: PeriodoCobro | null;
-  onChange: (periodo: PeriodoCobro) => void;
+  /** Only the periods that at least one plan has for sale. */
+  available: PeriodoCobro[];
+  value: PeriodoCobro | null;
+  onChange: (period: PeriodoCobro) => void;
 }
 
-/** Selector de periodo. Un valor siempre queda elegido: volver a pulsarlo no lo deselecciona. */
-export function PeriodToggle({ disponibles, valor, onChange }: Props): React.ReactElement {
+/** Period selector. One value always stays selected: pressing it again does not deselect it. */
+export function PeriodToggle({ available, value, onChange }: Props): React.ReactElement {
   return (
     <ToggleGroup
       type="single"
       variant="outline"
-      value={valor ?? ''}
+      value={value ?? ''}
       onValueChange={(v) => {
         if (v) onChange(v as PeriodoCobro);
       }}
       aria-label="Periodo de cobro"
       className="flex-wrap justify-start"
     >
-      {disponibles.map((p) => (
+      {available.map((p) => (
         <ToggleGroupItem
           key={p}
           value={p}
           className="px-4 active:scale-[0.97] data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
         >
-          {ETIQUETA_PERIODO[p]}
+          {PERIOD_LABEL[p]}
         </ToggleGroupItem>
       ))}
     </ToggleGroup>

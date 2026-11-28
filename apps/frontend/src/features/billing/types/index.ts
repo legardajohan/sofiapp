@@ -2,85 +2,89 @@ import type { PeriodoCobro, EstadoPago, EstadoSuscripcion } from '@sofiapp/share
 
 export type { PeriodoCobro, EstadoPago, EstadoSuscripcion };
 
-/** Espejo de `billing.types.ts` del backend (HU-BILL-02). El dinero siempre viaja como string. */
+/**
+ * Mirror of the backend `billing.types.ts` (HU-BILL-02). Money always travels as a string.
+ * `PeriodoCobro`, `EstadoPago` and the subscription fields are legacy (HT-PAY-04) names, read as-is.
+ */
 
-export type TipoDocumentoFiscal = 'NIT' | 'CC' | 'CE' | 'PP';
-export type ResponsabilidadFiscal = 'O-13' | 'O-15' | 'O-23' | 'O-47' | 'R-99-PN';
+export type FiscalDocumentType = 'NIT' | 'CC' | 'CE' | 'PP';
+export type TaxResponsibility = 'O-13' | 'O-15' | 'O-23' | 'O-47' | 'R-99-PN';
 
-export interface IPrecioCatalogo {
+export interface ICatalogPrice {
   totalCop: string;
   baseCop: string;
-  ivaCop: string;
-  equivalenteMensualCop: string;
+  vatCop: string;
+  monthlyEquivalentCop: string;
 }
 
-export interface IPlanCatalogo {
+export interface ICatalogPlan {
   id: string;
-  nombre: string;
-  descripcion: string | null;
-  limites: { usuarios: number; mensajesMes: number; leads: number; campanasMes: number };
-  precios: Partial<Record<PeriodoCobro, IPrecioCatalogo>>;
+  name: string;
+  description: string | null;
+  limits: { users: number; messagesPerMonth: number; leads: number; campaignsPerMonth: number };
+  prices: Partial<Record<PeriodoCobro, ICatalogPrice>>;
 }
 
-export interface ISuscripcion {
+export interface ISubscription {
   estado: EstadoSuscripcion;
   planId: string | null;
-  planNombre: string | null;
+  planName: string | null;
   periodo: PeriodoCobro | null;
   vigenciaDesde: string | null;
   vigenciaHasta: string | null;
 }
 
-export interface IPerfilFiscal {
-  tipoDocumento: TipoDocumentoFiscal;
-  numeroDocumento: string;
-  dv: string | null;
-  razonSocial: string;
-  correoFacturacion: string;
-  telefono: string;
-  direccion: string;
-  departamento: string;
-  municipio: string;
-  responsabilidadesFiscales: ResponsabilidadFiscal[];
-  actualizadoEn: string | null;
+export interface IFiscalProfile {
+  documentType: FiscalDocumentType;
+  documentNumber: string;
+  checkDigit: string | null;
+  legalName: string;
+  billingEmail: string;
+  phone: string;
+  address: string;
+  state: string;
+  city: string;
+  taxResponsibilities: TaxResponsibility[];
+  updatedAt: string | null;
 }
 
-export type PerfilFiscalForm = Omit<IPerfilFiscal, 'actualizadoEn'>;
+export type FiscalProfileForm = Omit<IFiscalProfile, 'updatedAt'>;
 
-export interface IPerfilFiscalEstado {
-  perfil: IPerfilFiscal;
-  completo: boolean;
+export interface IFiscalProfileState {
+  profile: IFiscalProfile;
+  complete: boolean;
 }
 
-export interface IDocumentoLegal {
-  tipo: 'terminos' | 'privacidad' | 'tratamiento';
-  titulo: string;
+export interface ILegalDocument {
+  type: 'terms' | 'privacy' | 'data-policy';
+  title: string;
   url: string;
   version: string;
 }
 
-export interface ITerminos {
+export interface ITerms {
+  /** Wompi tokens and links keep the gateway-client (HT-PAY-01) field names. */
   wompi: {
     aceptacion: { token: string; urlTerminos: string };
     datosPersonales: { token: string; urlPolitica: string };
   };
-  sofiapp: IDocumentoLegal[];
+  sofiapp: ILegalDocument[];
 }
 
-export interface IAceptacionesEnvio {
-  tokenAceptacionWompi: string;
-  tokenDatosPersonalesWompi: string;
-  versionTerminosSofi: string;
-  versionPoliticaDatos: string;
+export interface IAcceptancesPayload {
+  wompiAcceptanceToken: string;
+  wompiPersonalDataToken: string;
+  sofiTermsVersion: string;
+  dataPolicyVersion: string;
 }
 
-export interface CrearIntentoPayload {
+export interface CreateAttemptPayload {
   planId: string;
-  periodo: PeriodoCobro;
-  aceptaciones: IAceptacionesEnvio;
+  period: PeriodoCobro;
+  acceptances: IAcceptancesPayload;
 }
 
-export interface IDatosCheckout {
+export interface ICheckoutData {
   publicKey: string;
   currency: 'COP';
   amountInCents: number;
@@ -90,28 +94,28 @@ export interface IDatosCheckout {
   redirectUrl: string;
 }
 
-export interface IIntentoEstado {
+export interface IAttemptStatus {
   reference: string;
-  estado: EstadoPago;
-  periodo: PeriodoCobro;
-  plan: { id: string; nombre: string };
+  status: EstadoPago;
+  period: PeriodoCobro;
+  plan: { id: string; name: string };
   totalCop: string;
-  finalizadoEn: string | null;
+  finishedAt: string | null;
 }
 
-export interface IPagoHistorial {
+export interface IPaymentHistoryItem {
   reference: string;
-  estado: EstadoPago;
-  periodo: PeriodoCobro;
-  plan: { id: string; nombre: string };
+  status: EstadoPago;
+  period: PeriodoCobro;
+  plan: { id: string; name: string };
   totalCop: string;
-  metodo: string | null;
+  method: string | null;
   createdAt: string;
-  finalizadoEn: string | null;
+  finishedAt: string | null;
 }
 
-export interface IPagosPaginados {
-  data: IPagoHistorial[];
+export interface IPaginatedPayments {
+  data: IPaymentHistoryItem[];
   page: number;
   limit: number;
   total: number;

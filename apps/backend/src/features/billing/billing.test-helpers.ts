@@ -7,15 +7,15 @@ import { getPaymentProvider } from '../../integrations/payments/payment-provider
 import type { StubPaymentProvider } from '../../integrations/payments/stub-payment.provider.js';
 import type { TransaccionProveedor } from '../../integrations/payments/payment-provider.interface.js';
 import { env } from '../../config/env.js';
-import { calcularDvNit } from '../../utils/nit-dv.js';
-import type { GuardarPerfilFiscalDTO, IAceptacionesDTO } from './billing.types.js';
+import { calculateNitCheckDigit } from '../../utils/nit-dv.js';
+import type { IAcceptancesDTO, SaveFiscalProfileDTO } from './billing.types.js';
 
-// Utilidades de los tests de HU-BILL-02. No es un test.
+// HU-BILL-02 test utilities. Not a test.
 
 export const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 export const CSRF = 'test-csrf-token';
 
-export const PLAN_LIMITES = {
+export const PLAN_LIMITS = {
   usuarios: 3,
   administradores: 3,
   mensajesMes: 1000,
@@ -23,7 +23,7 @@ export const PLAN_LIMITES = {
   campanasMes: 2,
 };
 
-export function tokenDe(userId: string, tenantId: string): string {
+export function tokenFor(userId: string, tenantId: string): string {
   return jwt.sign(
     {
       sub: userId,
@@ -44,56 +44,56 @@ export const cookie = (t: string): Record<string, string | string[]> => ({
   'X-CSRF-Token': CSRF,
 });
 
-export interface TenantConPrincipal {
+export interface TenantWithPrincipal {
   tenantId: string;
   principalId: string;
   token: string;
 }
 
-export async function crearTenantConPrincipal(
-  estado: 'activo' | 'prueba' | 'suspendido' = 'activo',
+export async function createTenantWithPrincipal(
+  status: 'activo' | 'prueba' | 'suspendido' = 'activo',
   nit?: string,
-): Promise<TenantConPrincipal> {
+): Promise<TenantWithPrincipal> {
   const id = new Types.ObjectId();
   await Tenant.collection.insertOne({
     _id: id,
     nombre: `Empresa-${id.toHexString()}`,
     slug: `e-${id.toHexString()}`,
     contacto: { email: 'c@c.com', telefono: '3000000000' },
-    estado,
+    estado: status,
     ...(nit ? { nit } : {}),
   });
   const tenantId = id.toHexString();
   const principal = await crearUsuario(tenantId, { esPrincipal: true });
-  return { tenantId, principalId: principal.id, token: tokenDe(principal.id, tenantId) };
+  return { tenantId, principalId: principal.id, token: tokenFor(principal.id, tenantId) };
 }
 
-export function perfilValido(overrides: Partial<GuardarPerfilFiscalDTO> = {}): GuardarPerfilFiscalDTO {
+export function validProfile(overrides: Partial<SaveFiscalProfileDTO> = {}): SaveFiscalProfileDTO {
   return {
-    tipoDocumento: 'NIT',
-    numeroDocumento: '900123456',
-    dv: calcularDvNit('900123456'),
-    razonSocial: 'Empresa de Prueba SAS',
-    correoFacturacion: 'facturacion@empresa.co',
-    telefono: '3001234567',
-    direccion: 'Calle 1 # 2-3',
-    departamento: 'Antioquia',
-    municipio: 'Medellín',
-    responsabilidadesFiscales: ['R-99-PN'],
+    documentType: 'NIT',
+    documentNumber: '900123456',
+    checkDigit: calculateNitCheckDigit('900123456'),
+    legalName: 'Empresa de Prueba SAS',
+    billingEmail: 'facturacion@empresa.co',
+    phone: '3001234567',
+    address: 'Calle 1 # 2-3',
+    state: 'Antioquia',
+    city: 'Medellín',
+    taxResponsibilities: ['R-99-PN'],
     ...overrides,
   };
 }
 
-export async function crearPlanPagable(
-  nombre = `Plan-${new Types.ObjectId().toHexString()}`,
-  precios: Record<string, string> = { mensual: '119000', trimestral: '321300' },
+export async function createPayablePlan(
+  name = `Plan-${new Types.ObjectId().toHexString()}`,
+  prices: Record<string, string> = { mensual: '119000', trimestral: '321300' },
 ): Promise<string> {
   const plan = await Plan.create({
-    nombre,
-    limites: PLAN_LIMITES,
+    nombre: name,
+    limites: PLAN_LIMITS,
     precio: 30,
     costoEstimado: 12,
-    precios,
+    precios: prices,
     activo: true,
   });
   return plan._id.toString();
@@ -103,29 +103,29 @@ export function stub(): StubPaymentProvider {
   return getPaymentProvider() as StubPaymentProvider;
 }
 
-/** Aceptaciones iguales a las vigentes (tokens del stub + versiones del entorno). */
-export async function aceptacionesVigentes(): Promise<IAceptacionesDTO> {
+/** Acceptances equal to the current ones (stub tokens + env versions). */
+export async function currentAcceptances(): Promise<IAcceptancesDTO> {
   const t = await stub().obtenerTokensAceptacion();
   return {
-    tokenAceptacionWompi: t.aceptacion.token,
-    tokenDatosPersonalesWompi: t.datosPersonales.token,
-    versionTerminosSofi: env.LEGAL_VERSION_TERMINOS,
-    versionPoliticaDatos: env.LEGAL_VERSION_POLITICA,
+    wompiAcceptanceToken: t.aceptacion.token,
+    wompiPersonalDataToken: t.datosPersonales.token,
+    sofiTermsVersion: env.LEGAL_TERMS_VERSION,
+    dataPolicyVersion: env.LEGAL_POLICY_VERSION,
   };
 }
 
-export function transaccion(
+export function transaction(
   reference: string,
   amountInCents: number,
   estado: TransaccionProveedor['estado'],
-  estadoProveedor: string,
+  providerStatus: string,
   id = `tx-${new Types.ObjectId().toHexString()}`,
 ): TransaccionProveedor {
   return {
     id,
     reference,
     estado,
-    estadoProveedor,
+    estadoProveedor: providerStatus,
     amountInCents,
     currency: 'COP',
     metodo: 'CARD',
