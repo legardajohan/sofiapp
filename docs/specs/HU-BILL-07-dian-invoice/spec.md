@@ -2,9 +2,9 @@
 
 > **Spec-Driven Development.** Este es el QUÉ y el porqué. El CÓMO va en `plan.md`; la ejecución
 > en `tasks.md`. Es el tercer y último paso de la cadena
-> `docs/plans/01-facturacion-activacion-conciliacion-dian.md` (orden 3 de 3): cada pago aprobado deja
+> `docs/plans/03-facturacion-activacion-conciliacion-dian.md` (orden 3 de 3): cada pago aprobado deja
 > una factura por emitir, el superadmin la emite en el portal gratuito de la DIAN y sube el PDF y el
-> XML, y el usuario principal del tenant la descarga. Hereda D1–D10 de `docs/01-pasarela.md` (D9:
+> XML, y el usuario principal del tenant la descarga. Hereda D1–D10 de `docs/plans/01-pasarela.md` (D9:
 > `IInvoiceProvider`) y D1–D9 del plan de la cadena (vinculantes D8 y D9). Solo la **fase manual**.
 
 **Estado:** creado
@@ -102,7 +102,7 @@ spec:
 - **Docs:** `docs/data-model.md` (`invoices`), `docs/domain.md` (factura, estados),
   `docs/multi-tenancy.md` §5.3 (listado cross-tenant del superadmin), `docs/api-contract.md`,
   `docs/00-deploy.md` (variables nuevas), `apps/backend/CLAUDE.md` (subida de la factura en la lista
-  de la excepción de multer) y `docs/01-pasarela.md` §4 HU-BILL-07 (nombres reales: `pending_issue`,
+  de la excepción de multer) y `docs/plans/01-pasarela.md` §4 HU-BILL-07 (nombres reales: `pending_issue`,
   `issued`).
 
 **Fuera (y a dónde va):**

@@ -113,7 +113,7 @@
 - [ ] `docs/00-deploy.md`: variables `INVOICE_*` con sus defaults y la nota del contador (plan §6.1).
 - [ ] `apps/backend/CLAUDE.md`: `uploadInvoiceFiles` (`createMultiFileUpload`, HU-BILL-07) en la
       lista de la excepción de multer.
-- [ ] `docs/01-pasarela.md` §4 HU-BILL-07: `por_emitir`/`emitida` → `pending_issue`/`issued`,
+- [ ] `docs/plans/01-pasarela.md` §4 HU-BILL-07: `por_emitir`/`emitida` → `pending_issue`/`issued`,
       colección `invoices`.
 
 ## Tests
