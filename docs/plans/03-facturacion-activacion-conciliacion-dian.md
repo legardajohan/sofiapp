@@ -1,6 +1,6 @@
-# 01 — Facturación: activación, conciliación y factura DIAN: hoja de ruta de SPECs
+# 03 — Facturación: activación, conciliación y factura DIAN: hoja de ruta de SPECs
 
-> Fuente: `docs/01-pasarela.md` (2026-11-19, enmendado por ADR 0023) y conversación con Johan del
+> Fuente: `docs/plans/01-pasarela.md` (2026-11-19, enmendado por ADR 0023) y conversación con Johan del
 > 2026-11-28. Continúa la cadena de pagos desde `develop` (HT-PAY-04/01/05/02 y HU-BILL-01/02 ya
 > fusionados). Este documento ordena las SPECs por dependencia. Cada fila se abre con
 > `/sdd-spec <ID>-<slug>` (o `-quick`), a mano o con `/orchestrator-run`. No redefine reglas: manda el
@@ -35,7 +35,7 @@ subió el superadmin.
 
 ## 2. Decisiones de base
 
-Se heredan D1–D10 de `docs/01-pasarela.md`. Esta cadena añade:
+Se heredan D1–D10 de `docs/plans/01-pasarela.md`. Esta cadena añade:
 
 | # | Decisión |
 |---|---|

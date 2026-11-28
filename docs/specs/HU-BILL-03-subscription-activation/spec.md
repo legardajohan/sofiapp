@@ -1,7 +1,7 @@
 # HU-BILL-03 — Activación automática y vigencia; activación manual con plan + periodo (spec)
 
 > **Spec-Driven Development.** Este es el QUÉ y el porqué. El CÓMO va en `plan.md`; la ejecución
-> en `tasks.md`. Es el primer paso de la cadena `docs/plans/01-facturacion-activacion-conciliacion-dian.md`
+> en `tasks.md`. Es el primer paso de la cadena `docs/plans/03-facturacion-activacion-conciliacion-dian.md`
 > (orden 1 de 3): un pago `APROBADO` activa la suscripción del tenant con su vigencia, y el
 > superadmin activa a mano con el **mismo** modelo (plan + periodo). Hereda D1–D10 de
 > `docs/01-pasarela.md` y D1–D9 del plan de la cadena.
