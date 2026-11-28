@@ -37,7 +37,7 @@
 | **Intento de pago** | Un cobro en Wompi de un plan y un periodo (`Payment`). Nace `PENDIENTE` con el precio congelado y termina en `APROBADO`, `RECHAZADO`, `ANULADO`, `ERROR` o `EXPIRADO`. Solo hay uno `PENDIENTE` por tenant. |
 | **Perfil fiscal** | Datos de facturación de la empresa (`tenant.fiscalProfile`): documento (NIT con DV validado, CC, CE o pasaporte), razón social, correo, teléfono, dirección y responsabilidad fiscal del RUT. Lo gestiona solo el usuario principal; cada intento de pago guarda una copia congelada (`payment.fiscalData`) para la factura DIAN. |
 | **Referencia de pago** | Identificador opaco y aleatorio del intento (`SOFI-` + 24 caracteres base32). Es única global, no contiene el tenant, y es con lo que el webhook encuentra el pago (ADR 0022). |
-| **Vigencia** | Intervalo `vigenciaDesde`–`vigenciaHasta` que cubre el periodo pagado (3, 6 o 12 meses). Pagar antes de vencer la suma desde `vigenciaHasta`, no desde hoy (HU-BILL-03). |
+| **Vigencia** | Intervalo `vigenciaDesde`–`vigenciaHasta` que cubre el periodo pagado (1, 3, 6 o 12 meses de calendario, en UTC; el día se recorta al último del mes: 31 ene + 1 mes = 28 feb). Pagar o activar a mano antes de vencer la suma desde `vigenciaHasta`, no desde hoy; si ya venció, cuenta desde ahora (HU-BILL-03). Un pago aprobado pasa el tenant de `prueba` a `activo`, pero **nunca** levanta un `suspendido`: el admin ve la nota de contacto y lo reactiva el superadmin. |
 
 ## 2. Entidades del dominio
 

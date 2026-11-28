@@ -107,18 +107,22 @@
   estado: "sin_plan" | "activa" | "vencida",   // default "sin_plan"
   planId: ObjectId | null,        // ref Plan
   planVersion: Number | null,
-  periodo: "trimestral" | "semestral" | "anual" | null,
+  periodo: "mensual" | "trimestral" | "semestral" | "anual" | null,
   vigenciaDesde: Date | null,
   vigenciaHasta: Date | null,
   origen: "pago" | "manual" | null,
   ultimoPagoId: ObjectId | null,  // ref Payment
   renovacionAutomatica: Boolean,  // default false; reservado para HU-BILL-04
+  activatedBy: ObjectId | null,   // ref User; superadmin en activación manual, null si fue por pago (HU-BILL-03)
+  activatedAt: Date | null,       // cuándo se activó o renovó por última vez
   createdAt, updatedAt
 }
 // Índices: { tenantId: 1 } unique
 ```
-> Lectura perezosa: un tenant sin documento está `sin_plan` y preguntarlo no escribe nada. Las
-> escrituras llegan con HU-BILL-03 (activar) y HT-PAY-03 (marcar `vencida`).
+> Lectura perezosa: un tenant sin documento está `sin_plan` y preguntarlo no escribe nada. La
+> activación (HU-BILL-03) escribe el documento: un pago `APROBADO` (misma transacción que la
+> transición del pago, idempotente por `ultimoPagoId`) o la activación manual del superadmin
+> (`origen: "manual"`, no toca `ultimoPagoId`). Marcar `vencida` llega con HT-PAY-03.
 
 ## payments  (intentos de pago — HT-PAY-04, ADR 0021)
 ```js
@@ -130,7 +134,7 @@
   amountInCents: Number,          // entero >= 1: lo que se firma y se cobra
   currency: "COP",
   planId: ObjectId, planVersion: Number,
-  periodo: "trimestral" | "semestral" | "anual",
+  periodo: "mensual" | "trimestral" | "semestral" | "anual",
   precio: {                       // snapshot inmutable (no retroactividad)
     totalCop: Decimal128, baseCop: Decimal128, ivaCop: Decimal128, ivaPct: String   // "19"
   },

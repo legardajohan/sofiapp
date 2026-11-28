@@ -6,7 +6,7 @@
 > superadmin activa a mano con el **mismo** modelo (plan + periodo). Hereda D1–D10 de
 > `docs/plans/01-pasarela.md` y D1–D9 del plan de la cadena.
 
-**Estado:** creado
+**Estado:** implementado
 
 > **Idioma (regla 8 del `CLAUDE.md`).** Todo lo que esta spec define es en inglés (funciones, tipos,
 > campos nuevos `activatedBy`/`activatedAt`, claves JSON nuevas `period`, `subscription`,
