@@ -17,6 +17,7 @@ import {
   Megaphone,
   Package,
   PieChart,
+  ReceiptText,
   PackageSearch,
   Clock,
   FlaskConical,
@@ -72,6 +73,7 @@ export const navGroups: NavGroup[] = [
       { label: 'Empresas', to: '/admin/tenants', icon: Building2, roles: ['superadmin'] },
       { label: 'Planes', to: '/admin/plans', icon: CreditCard, roles: ['superadmin'] },
       { label: 'Integración de pagos', to: '/admin/billing', icon: Landmark, roles: ['superadmin'] },
+      { label: 'Facturas DIAN', to: '/admin/invoices', icon: ReceiptText, roles: ['superadmin'] },
       {
         label: 'Métricas globales',
         to: '/admin/metrics',
