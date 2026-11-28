@@ -1,10 +1,10 @@
 # HT-PAY-03 — Conciliación periódica, expiración de checkouts abandonados y marca `vencida` (spec)
 
 > **Spec-Driven Development.** Este es el QUÉ y el porqué. El CÓMO va en `plan.md`; la ejecución
-> en `tasks.md`. Es el segundo paso de la cadena `docs/plans/01-facturacion-activacion-conciliacion-dian.md`
+> en `tasks.md`. Es el segundo paso de la cadena `docs/plans/03-facturacion-activacion-conciliacion-dian.md`
 > (orden 2 de 3): un barrido del worker reconcilia con Wompi los pagos `PENDIENTE` que no recibieron
 > evento, expira los checkouts abandonados y marca `vencida` la suscripción cuya vigencia pasó.
-> Hereda D1–D10 de `docs/01-pasarela.md` y D1–D9 del plan de la cadena (vinculantes D1, D6 y D7).
+> Hereda D1–D10 de `docs/plans/01-pasarela.md` y D1–D9 del plan de la cadena (vinculantes D1, D6 y D7).
 
 **Estado:** creado
 
