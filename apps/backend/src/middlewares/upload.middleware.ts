@@ -74,6 +74,51 @@ export function crearSubidaUnica(opciones: IOpcionesSubidaUnica): RequestHandler
   };
 }
 
+/** Options of an upload with several named single-file fields. */
+export interface IMultiFileUploadOptions {
+  /** Each field accepts exactly one file. */
+  fields: readonly { name: string }[];
+  maxBytesPerFile: number;
+  /** Text fields allowed next to the files. multer cuts with 400 when more arrive. */
+  maxTextFields: number;
+  tooManyFilesMessage: string;
+}
+
+/**
+ * Sibling of `crearSubidaUnica` for several named files in one request (HU-BILL-07). Same exception
+ * to the middleware chain (between `authorize` and `validate`) and same multer error translation.
+ * Files land in `req.files` as `Record<field, File[]>`.
+ */
+export function createMultiFileUpload(options: IMultiFileUploadOptions): RequestHandler {
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: options.maxBytesPerFile,
+      files: options.fields.length,
+      fields: options.maxTextFields,
+    },
+  });
+  const handler = upload.fields(options.fields.map((f) => ({ name: f.name, maxCount: 1 })));
+
+  return (req, res, next) => {
+    handler(req, res, (err: unknown) => {
+      if (!err) {
+        next();
+        return;
+      }
+      next(traducirErrorMulter(err, options.tooManyFilesMessage));
+    });
+  };
+}
+
+/** PDF and XML of a DIAN invoice (HU-BILL-07): 5 MB each, `number` and `cufe` as text fields. */
+export const uploadInvoiceFiles: RequestHandler = createMultiFileUpload({
+  fields: [{ name: 'pdf' }, { name: 'xml' }],
+  maxBytesPerFile: 5 * 1024 * 1024,
+  maxTextFields: 2,
+  tooManyFilesMessage: 'Sube un solo PDF y un solo XML.',
+});
+
 /** Adjuntos del hilo (HU-OMNI-06): campo `archivo`. */
 export const subirArchivo: RequestHandler = crearSubidaUnica({
   campo: 'archivo',

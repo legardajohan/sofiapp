@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { validarEntornoPagos } from './payments-env.js';
 import { reconcileEnvShape } from './reconcile-env.js';
+import { invoiceEnvShape } from './invoice-env.js';
 
 // Meta exige App Secret, Verify Token y clave de cifrado del token por tenant para operar el
 // canal de WhatsApp de verdad; sin ellos el webhook falla en runtime (403 en todo o arranque
@@ -282,6 +283,9 @@ const EnvSchema = z.object({
 
   // ─── Payment reconciliation (HT-PAY-03) ──────────────────────────────────────────
   ...reconcileEnvShape,
+
+  // ─── DIAN invoice (HU-BILL-07) ───────────────────────────────────────────────────
+  ...invoiceEnvShape,
 
   COOKIE_DOMAIN: z.string().optional(),
   COOKIE_SAMESITE: z.enum(['strict', 'lax', 'none']).default('lax'),

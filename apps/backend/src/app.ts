@@ -36,6 +36,8 @@ import costCatalogRoutes from './features/cost-catalog/cost-catalog.routes.js';
 import adminMetricsRoutes from './features/admin-metrics/admin-metrics.routes.js';
 import billingAdminRoutes from './features/billing/billing-admin.routes.js';
 import billingRoutes from './features/billing/billing.routes.js';
+import invoiceRoutes from './features/invoicing/invoice.routes.js';
+import invoiceAdminRoutes from './features/invoicing/invoice-admin.routes.js';
 import reportsRoutes from './features/reports/reports.routes.js';
 import activityRoutes from './features/activity/activity.routes.js';
 import channelRoutes from './features/channel/channel.routes.js';
@@ -108,6 +110,7 @@ app.use('/api/admin/exchange-rate', exchangeRateRoutes);
 app.use('/api/admin/cost-items', costCatalogRoutes);
 app.use('/api/admin/metrics', adminMetricsRoutes);
 app.use('/api/admin/billing', billingAdminRoutes);
+app.use('/api/admin/invoices', invoiceAdminRoutes);
 
 // Rutas tenant-aware (fase 2+)
 app.use('/api/channels/whatsapp', channelRoutes);
@@ -131,6 +134,7 @@ app.use('/api/tags', tagRoutes);
 // Ajustes de la propia empresa (HU-MARK-07): `/me`, el tenant sale del token.
 app.use('/api/tenants/me', tenantAjustesRoutes);
 app.use('/api/billing', billingRoutes);
+app.use('/api/billing', invoiceRoutes);
 app.use('/api/leads', leadRoutes);
 app.use('/api/estados', estadoRoutes);
 app.use('/api/pipeline', pipelineRoutes);
