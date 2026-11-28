@@ -8,8 +8,8 @@
  * SOLO DESARROLLO. Aborta si `NODE_ENV=production` (salvo `--force`).
  *
  * Uso:
- *   pnpm --filter backend seed:flow -- --email=user-empresa-test@test.com
- *   pnpm --filter backend seed:flow -- --email=... --activar
+ *   pnpm --filter @sofiapp/api seed:flow -- --email=user-empresa-test@test.com
+ *   pnpm --filter @sofiapp/api seed:flow -- --email=... --activar
  *
  * Es idempotente: borra el flujo demo previo del tenant (mismo `nombre`) y lo vuelve a insertar.
  * No se activa por defecto — activarlo desactivaría en silencio un flujo real que ya esté activo

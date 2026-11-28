@@ -20,7 +20,7 @@ Proyecto **ESM**, `strict` activado. Aplica a `apps/backend`, `apps/frontend`, `
 
 ## Procedimiento
 1. Antes de escribir, define/localiza tipos en `*.types.ts` (back), `types/` (front) o `packages/shared`.
-2. Tras editar: `pnpm --filter backend typecheck` o `frontend build`.
+2. Tras editar: `pnpm --filter @sofiapp/api typecheck` o `pnpm --filter @sofiapp/web build`.
 3. Cero errores de tipo antes de cerrar.
 
 ## Anti-ejemplos → corrección

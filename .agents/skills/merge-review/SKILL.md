@@ -59,9 +59,9 @@ allowed-tools: Read, Bash(git status *), Bash(git fetch *), Bash(git branch *), 
    - Con **TypeScript strict** en cualquier `.ts`/`.tsx` tocado: cero `any`, tipos de retorno
      explícitos (skill `typescript-strict-mode` como referencia).
 6. **Comandos de calidad — solo en las áreas tocadas:**
-   - Backend o shared tocado → `pnpm --filter backend typecheck` y `pnpm --filter backend test`
+   - Backend o shared tocado → `pnpm --filter @sofiapp/api typecheck` y `pnpm --filter @sofiapp/api test`
      (incluye aislamiento).
-   - Frontend tocado → `pnpm --filter frontend build` y `pnpm --filter frontend lint`.
+   - Frontend tocado → `pnpm --filter @sofiapp/web build` y `pnpm --filter @sofiapp/web lint`.
    - No corras el par que no aplica. Cualquier comando en rojo es hallazgo **bloqueante**.
 7. **Capturas sueltas.** Sobre el mismo `git diff --name-only origin/develop...<rama>`, busca
    `*.png`/`*.jpg` fuera de `.playwright-mcp/`. Si aparecen, es una captura de verificación que se

@@ -61,5 +61,5 @@ router.get('/:id',
 5. **Ruta** bajo guarda de rol (RBAC); estado de servidor con **TanStack Query**.
 
 ## Verificación
-- Backend: `pnpm --filter backend typecheck` + **test de aislamiento** del feature.
-- Frontend: `pnpm --filter frontend build && lint`.
+- Backend: `pnpm --filter @sofiapp/api typecheck` + **test de aislamiento** del feature.
+- Frontend: `pnpm --filter @sofiapp/web build && lint`.

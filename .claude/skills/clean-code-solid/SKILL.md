@@ -27,4 +27,4 @@ SofiApp = **Screaming Architecture** (organización por feature) + **funcional**
 Un service "limpio" que olvida filtrar por `tenantId` es un **defecto crítico**. Toda lectura/escritura va con el tenant del token vía `*Scoped`. Ver `multi-tenancy-guard`.
 
 ## Refactor
-1. Identifica la responsabilidad que sobra. 2. Extrae a service/helper/hook/subcomponente con nombre por intención. 3. `pnpm --filter backend typecheck` o `frontend build && lint`. 4. Comportamiento externo igual y tests de aislamiento en verde.
+1. Identifica la responsabilidad que sobra. 2. Extrae a service/helper/hook/subcomponente con nombre por intención. 3. `pnpm --filter @sofiapp/api typecheck` o `pnpm --filter @sofiapp/web build && lint`. 4. Comportamiento externo igual y tests de aislamiento en verde.

@@ -19,5 +19,5 @@ description: Confirma (commit) los cambios pendientes de SofiApp en git, agrupad
 
 ## Reglas
 - No mezcles backend + frontend + docs en un commit salvo que sean inseparables.
-- Antes de commitear código: `pnpm --filter backend typecheck` (y tests de aislamiento) en verde. No commitees con el typecheck roto.
+- Antes de commitear código: `pnpm --filter @sofiapp/api typecheck` (y tests de aislamiento) en verde. No commitees con el typecheck roto.
 - Commitea/pushea **solo cuando el usuario lo pida**; si estás en la rama por defecto, crea rama de feature primero.
