@@ -111,7 +111,7 @@ export function createWompiProvider(cfg: WompiConfig, deps: WompiHttpDeps = {}):
           expirationTime,
           integritySecret: cfg.integritySecret,
         }),
-        redirectUrl: cfg.redirectUrl,
+        redirectUrl: p.redirectUrl ?? cfg.redirectUrl,
       });
     },
 

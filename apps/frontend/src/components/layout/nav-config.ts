@@ -10,6 +10,7 @@ import {
   CreditCard,
   FileStack,
   Inbox,
+  Landmark,
   LineChart,
   MessageCircleQuestion,
   MessageSquareText,
@@ -53,6 +54,8 @@ export interface NavItem {
    * API deciden.
    */
   rolesEmpresa?: readonly RolEmpresa[];
+  /** Principal user of the company only (AUTH-05). Hide-only; the API decides. */
+  soloPrincipal?: boolean;
   disabled?: boolean;
   children?: NavSubItem[];
 }
@@ -68,6 +71,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { label: 'Empresas', to: '/admin/tenants', icon: Building2, roles: ['superadmin'] },
       { label: 'Planes', to: '/admin/plans', icon: CreditCard, roles: ['superadmin'] },
+      { label: 'Integración de pagos', to: '/admin/billing', icon: Landmark, roles: ['superadmin'] },
       {
         label: 'Métricas globales',
         to: '/admin/metrics',
@@ -219,21 +223,24 @@ export const navGroups: NavGroup[] = [
         roles: ['admin'],
         rolesEmpresa: ROLES_GESTION_USUARIOS,
       },
+      // HU-BILL-02: billing belongs to the account owner (principal user), not to any admin.
+      { label: 'Facturación', to: '/settings/billing', icon: CreditCard, roles: ['admin'], soloPrincipal: true },
       { label: 'Catálogo', to: '/catalogo', icon: Package, roles: ['admin'], disabled: true },
     ],
   },
 ];
 
-function visiblePara(item: NavItem, rol: UserRol, rolEmpresa?: RolEmpresa): boolean {
+function visiblePara(item: NavItem, rol: UserRol, rolEmpresa?: RolEmpresa, esPrincipal = false): boolean {
   if (!item.roles.includes(rol)) return false;
+  if (item.soloPrincipal && !esPrincipal) return false;
   return !item.rolesEmpresa || (!!rolEmpresa && item.rolesEmpresa.includes(rolEmpresa));
 }
 
-export function navGroupsForRole(rol: UserRol, rolEmpresa?: RolEmpresa): NavGroup[] {
+export function navGroupsForRole(rol: UserRol, rolEmpresa?: RolEmpresa, esPrincipal = false): NavGroup[] {
   return navGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => visiblePara(item, rol, rolEmpresa)),
+      items: group.items.filter((item) => visiblePara(item, rol, rolEmpresa, esPrincipal)),
     }))
     .filter((group) => group.items.length > 0);
 }

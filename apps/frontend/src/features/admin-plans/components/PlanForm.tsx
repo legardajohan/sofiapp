@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Calculator, DollarSign, Info, Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { formatCurrency } from '../../../lib/currency.js';
 import { useExchangeRate } from '../hooks/useExchangeRate.js';
 import {
-  PERIODICIDADES_PLAN,
-  PERIODICIDAD_LABELS,
+  PERIODOS_COBRO,
+  PERIODO_LABELS,
   type CreatePlanPayload,
   type UpdatePlanPayload,
   type IPlan,
-  type PeriodicidadPlan,
+  type PeriodoCobro,
 } from '../types/index.js';
 
 interface Props {
@@ -25,18 +27,36 @@ const inputClass =
 
 const num = (v: string): number => Number(v) || 0;
 
+// ADR 0005: el dinero viaja como string decimal (hasta 2 decimales), sin separadores de miles.
+const PATRON_PRECIO = String.raw`\d+(\.\d{1,2})?`;
+
+/** Arma `precios` para el payload: en edición, un periodo vaciado que tenía precio se envía `null`. */
+function armarPrecios(
+  campos: Record<PeriodoCobro, string>,
+  previos: IPlan['precios'] | undefined,
+): Partial<Record<PeriodoCobro, string | null>> {
+  const out: Partial<Record<PeriodoCobro, string | null>> = {};
+  for (const periodo of PERIODOS_COBRO) {
+    const valor = campos[periodo].trim();
+    if (valor !== '') out[periodo] = valor;
+    else if (previos?.[periodo] != null) out[periodo] = null;
+  }
+  return out;
+}
+
 export function PlanForm({ plan, onSuccess, onCancel }: Props): React.ReactElement {
   const isEdit = Boolean(plan);
   const [form, setForm] = useState({
     nombre: plan?.nombre ?? '',
     descripcion: plan?.descripcion ?? '',
-    // Vacío en creación fuerza una elección explícita (campo obligatorio); en edición prellena.
-    periodicidad: (plan?.periodicidad ?? '') as PeriodicidadPlan | '',
     usuarios: String(plan?.limites.usuarios ?? 0),
     administradores: String(plan?.limites.administradores ?? 1),
     mensajesMes: String(plan?.limites.mensajesMes ?? 0),
     leads: String(plan?.limites.leads ?? 0),
     campanasMes: String(plan?.limites.campanasMes ?? 0),
+    precios: Object.fromEntries(
+      PERIODOS_COBRO.map((p) => [p, plan?.precios?.[p] ?? '']),
+    ) as Record<PeriodoCobro, string>,
     precio: String(plan?.precio ?? 0),
     costoEstimado: plan?.costoEstimado !== undefined ? String(plan.costoEstimado) : '',
     activo: plan?.activo ?? true,
@@ -63,7 +83,6 @@ export function PlanForm({ plan, onSuccess, onCancel }: Props): React.ReactEleme
     const payload: CreatePlanPayload = {
       nombre: form.nombre,
       descripcion: form.descripcion.trim() || undefined,
-      periodicidad: form.periodicidad as PeriodicidadPlan, // el <select required> garantiza no-vacío
       limites: {
         usuarios: num(form.usuarios),
         administradores: num(form.administradores),
@@ -71,7 +90,8 @@ export function PlanForm({ plan, onSuccess, onCancel }: Props): React.ReactEleme
         leads: num(form.leads),
         campanasMes: num(form.campanasMes),
       },
-      precio: num(form.precio), // se envía en USD (no el convertido)
+      precio: num(form.precio), // referencia de costeo en USD (no el convertido)
+      precios: armarPrecios(form.precios, plan?.precios) as CreatePlanPayload['precios'],
       costoEstimado: form.costoEstimado === '' ? undefined : num(form.costoEstimado),
       activo: form.activo,
     };
@@ -130,27 +150,33 @@ export function PlanForm({ plan, onSuccess, onCancel }: Props): React.ReactEleme
         </p>
       </div>
 
-      <div>
-        <label className="mb-1 block text-sm font-medium text-foreground">Periodicidad *</label>
-        <select
-          className={inputClass}
-          value={form.periodicidad}
-          onChange={(e) =>
-            setForm((p) => ({ ...p, periodicidad: e.target.value as PeriodicidadPlan | '' }))
-          }
-          required
-        >
-          <option value="" disabled>
-            Selecciona la periodicidad…
-          </option>
-          {PERIODICIDADES_PLAN.map((periodo) => (
-            <option key={periodo} value={periodo}>
-              {PERIODICIDAD_LABELS[periodo]}
-            </option>
+      <fieldset className="rounded-md border border-border p-3">
+        <legend className="px-1 text-xs font-medium text-muted-foreground">
+          Precio de cobro (COP, IVA incluido)
+        </legend>
+        <div className="grid grid-cols-2 gap-3">
+          {PERIODOS_COBRO.map((periodo) => (
+            <div key={periodo} className="space-y-1.5">
+              <Label htmlFor={`precio-${periodo}`}>{PERIODO_LABELS[periodo]}</Label>
+              <Input
+                id={`precio-${periodo}`}
+                inputMode="decimal"
+                autoComplete="off"
+                pattern={PATRON_PRECIO}
+                title="Solo números, sin puntos ni comas de miles. Ejemplo: 119000 o 119000.50"
+                placeholder="Sin precio"
+                value={form.precios[periodo]}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, precios: { ...p.precios, [periodo]: e.target.value } }))
+                }
+              />
+            </div>
           ))}
-        </select>
-        <p className="mt-1 text-xs text-muted-foreground">El precio se entiende por periodo.</p>
-      </div>
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Deja vacío un periodo para no ofrecerlo. Un plan sin ningún precio no se puede pagar.
+        </p>
+      </fieldset>
 
       <fieldset className="grid grid-cols-2 gap-3 rounded-md border border-border p-3">
         <legend className="px-1 text-xs font-medium text-muted-foreground">Límites del plan</legend>
@@ -164,7 +190,8 @@ export function PlanForm({ plan, onSuccess, onCancel }: Props): React.ReactEleme
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="mb-1 flex items-center gap-1 text-sm font-medium text-foreground">
-            Precio <span className="text-xs font-normal text-muted-foreground">(USD)</span>
+            Precio de referencia{' '}
+            <span className="text-xs font-normal text-muted-foreground">(USD, costeo)</span>
           </label>
           <div className="relative">
             <DollarSign className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

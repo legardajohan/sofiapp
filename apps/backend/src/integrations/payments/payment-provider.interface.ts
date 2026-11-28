@@ -7,6 +7,8 @@ export interface CrearIntentoParams {
   reference: string;
   amountInCents: number;
   expiraEn: Date;
+  /** Sobrescribe la URL de retorno configurada (HU-BILL-02: lleva `?ref=`). */
+  redirectUrl?: string;
 }
 
 export interface DatosCheckout {

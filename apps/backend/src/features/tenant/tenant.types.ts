@@ -1,4 +1,5 @@
 import type { Document, Types } from 'mongoose';
+import type { FiscalDocumentType, TaxResponsibility } from '@sofiapp/shared';
 import { z } from 'zod';
 import type { IFotografiaFinanciera } from '../plan/plan.types.js';
 import {
@@ -15,6 +16,24 @@ export interface ICampoCaptura {
   label: string;
   tipo: 'string' | 'number' | 'enum';
   opciones?: string[];
+}
+
+/** Data for the DIAN invoice (HU-BILL-02). Edited through `PUT /api/billing/fiscal-profile`. */
+export interface IFiscalProfile {
+  documentType: FiscalDocumentType;
+  /** Digits only for NIT/CC; alphanumeric for CE/PP. */
+  documentNumber: string;
+  /** One digit; NIT only. */
+  checkDigit: string | null;
+  legalName: string;
+  billingEmail: string;
+  phone: string;
+  address: string;
+  /** Colombian department, free text (no DIVIPOLA code). */
+  state: string;
+  city: string;
+  taxResponsibilities: TaxResponsibility[];
+  updatedAt: Date;
 }
 
 export interface ITenant {
@@ -64,6 +83,8 @@ export interface ITenant {
    * zonas distintas tienen que ver la misma audiencia.
    */
   zonaHoraria?: string;
+  /** Fiscal profile used to invoice payments (HU-BILL-02). Absent until the principal user saves it. */
+  fiscalProfile?: IFiscalProfile;
 }
 
 /** Zona por defecto: la del primer cliente y la de la mayoría de empresas del producto. */

@@ -1,0 +1,122 @@
+import type { PeriodoCobro, EstadoPago, EstadoSuscripcion } from '@sofiapp/shared';
+
+export type { PeriodoCobro, EstadoPago, EstadoSuscripcion };
+
+/**
+ * Mirror of the backend `billing.types.ts` (HU-BILL-02). Money always travels as a string.
+ * `PeriodoCobro`, `EstadoPago` and the subscription fields are legacy (HT-PAY-04) names, read as-is.
+ */
+
+export type FiscalDocumentType = 'NIT' | 'CC' | 'CE' | 'PP';
+export type TaxResponsibility = 'O-13' | 'O-15' | 'O-23' | 'O-47' | 'R-99-PN';
+
+export interface ICatalogPrice {
+  totalCop: string;
+  baseCop: string;
+  vatCop: string;
+  monthlyEquivalentCop: string;
+}
+
+export interface ICatalogPlan {
+  id: string;
+  name: string;
+  description: string | null;
+  limits: { users: number; messagesPerMonth: number; leads: number; campaignsPerMonth: number };
+  prices: Partial<Record<PeriodoCobro, ICatalogPrice>>;
+}
+
+export interface ISubscription {
+  estado: EstadoSuscripcion;
+  planId: string | null;
+  planName: string | null;
+  periodo: PeriodoCobro | null;
+  vigenciaDesde: string | null;
+  vigenciaHasta: string | null;
+}
+
+export interface IFiscalProfile {
+  documentType: FiscalDocumentType;
+  documentNumber: string;
+  checkDigit: string | null;
+  legalName: string;
+  billingEmail: string;
+  phone: string;
+  address: string;
+  state: string;
+  city: string;
+  taxResponsibilities: TaxResponsibility[];
+  updatedAt: string | null;
+}
+
+export type FiscalProfileForm = Omit<IFiscalProfile, 'updatedAt'>;
+
+export interface IFiscalProfileState {
+  profile: IFiscalProfile;
+  complete: boolean;
+}
+
+export interface ILegalDocument {
+  type: 'terms' | 'privacy' | 'data-policy';
+  title: string;
+  url: string;
+  version: string;
+}
+
+export interface ITerms {
+  /** Wompi tokens and links keep the gateway-client (HT-PAY-01) field names. */
+  wompi: {
+    aceptacion: { token: string; urlTerminos: string };
+    datosPersonales: { token: string; urlPolitica: string };
+  };
+  sofiapp: ILegalDocument[];
+}
+
+export interface IAcceptancesPayload {
+  wompiAcceptanceToken: string;
+  wompiPersonalDataToken: string;
+  sofiTermsVersion: string;
+  dataPolicyVersion: string;
+}
+
+export interface CreateAttemptPayload {
+  planId: string;
+  period: PeriodoCobro;
+  acceptances: IAcceptancesPayload;
+}
+
+export interface ICheckoutData {
+  publicKey: string;
+  currency: 'COP';
+  amountInCents: number;
+  reference: string;
+  expirationTime: string;
+  signatureIntegrity: string;
+  redirectUrl: string;
+}
+
+export interface IAttemptStatus {
+  reference: string;
+  status: EstadoPago;
+  period: PeriodoCobro;
+  plan: { id: string; name: string };
+  totalCop: string;
+  finishedAt: string | null;
+}
+
+export interface IPaymentHistoryItem {
+  reference: string;
+  status: EstadoPago;
+  period: PeriodoCobro;
+  plan: { id: string; name: string };
+  totalCop: string;
+  method: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface IPaginatedPayments {
+  data: IPaymentHistoryItem[];
+  page: number;
+  limit: number;
+  total: number;
+}

@@ -1,7 +1,7 @@
-import type { Document } from 'mongoose';
+import type { Document, Types } from 'mongoose';
 import type { z } from 'zod';
 import type { PerfilBase } from '../admin-profile/admin-profile.constants.js';
-import type { PeriodicidadPlan } from './plan.constants.js';
+import type { PeriodoCobro } from '@sofiapp/shared';
 import type { Moneda } from '../../services/pricing/money.util.js';
 import type { createPlanSchema, updatePlanSchema } from './plan.validation.js';
 
@@ -39,16 +39,24 @@ export interface IPlanLimites {
   campanasMes: number; // campañas lanzadas por periodo
 }
 
+/** Precio COP (IVA incluido, ADR 0005) por periodo de cobro. Todos opcionales (HU-BILL-01). */
+export type IPreciosPlan = Partial<Record<PeriodoCobro, Types.Decimal128>>;
+/** Entrada: string decimal por periodo. */
+export type PreciosPlanDTO = Partial<Record<PeriodoCobro, string>>;
+/** Salida: los 4 periodos siempre presentes, string o `null`. */
+export type PreciosPlanResponse = Record<PeriodoCobro, string | null>;
+
 export interface IPlan {
   nombre: string;
   descripcion?: string; // texto comercial breve (máx. 500)
-  // Periodicidad de facturación: obligatoria al crear. `precio` se entiende POR periodo.
-  periodicidad: PeriodicidadPlan;
   limites: IPlanLimites;
   // Perfiles BASE globales habilitados en el plan (subconjunto de PERFILES_BASE). Las etiquetas
   // propias de cada tenant (admin_profiles) NO se listan aquí; se combinan en tiempo de uso.
   perfilesPermitidos: PerfilBase[];
+  /** Precio de REFERENCIA en USD para el costeo (HU-SAAS-02); no es lo que se cobra. */
   precio: number;
+  /** Lo que se cobra en Wompi, en COP con IVA incluido, por periodo. */
+  precios?: IPreciosPlan;
   costoEstimado?: number; // para rentabilidad: margen = precio - costoEstimado
   activo: boolean;
   numeroVersion?: number; // versión del plan (default 1); se incrementa con "nueva versión"
@@ -61,10 +69,12 @@ export interface IPlanResponse {
   _id: string;
   nombre: string;
   descripcion?: string;
-  periodicidad: PeriodicidadPlan;
   limites: IPlanLimites;
   perfilesPermitidos: PerfilBase[];
   precio: number;
+  precios: PreciosPlanResponse;
+  /** Derivado (no se persiste): activo y con al menos un precio. */
+  pagable: boolean;
   costoEstimado?: number;
   activo: boolean;
   numeroVersion: number;

@@ -41,6 +41,21 @@ Aunque hoy opere con un cliente, **todo es multi-tenant desde el día 1** para n
    en `src/components/ui/`, o instalado con la CLI si falta) en vez de reinventar el control a mano
    — mantiene consistencia visual. Todo componente nuevo o tocado debe quedar prolijo en **light y
    dark** con los tokens semánticos del proyecto.
+8. **Idioma: el chat en español, todo lo demás en inglés.** (Norma desde 2026-11-28.)
+   - **Chat con el usuario** (Claude Code): siempre en **español**, de "tú".
+   - **Código en INGLÉS**, sin mezclar idiomas dentro de un mismo archivo nuevo: nombres de
+     variables, funciones, tipos, interfaces, clases, archivos y carpetas; **colecciones y campos de
+     base de datos**; rutas y claves JSON de la API; variables de entorno; valores de enums nuevos;
+     **comentarios**; nombres de tests (`describe`/`it`); mensajes de commit.
+   - **En ESPAÑOL**, porque es lo que lee la persona usuaria final: textos de UI (etiquetas, toasts,
+     placeholders), el `message` de los `AppError` y respuestas de la API que se muestran tal cual, y la
+     documentación (`docs/**`, specs, ADR). Los nombres propios y siglas (Wompi, DIAN, NIT, RUT,
+     Habeas Data) se dejan como son.
+   - **Legado:** el código anterior a esta norma (campos como `estadoComercial`, `periodo`, `estado`,
+     `aceptaciones`) está en español y se migra **feature por feature con su propia spec**, porque
+     renombrar datos exige migración de Mongo y cambios de contrato. No se renombra de paso al tocar
+     otra cosa. Código nuevo que debe leer un campo legado lo usa solo en el borde y le pone nombre en
+     inglés a todo lo que define él mismo.
 
 ## Arquitectura en una frase
 

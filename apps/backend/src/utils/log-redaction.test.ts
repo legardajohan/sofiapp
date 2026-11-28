@@ -33,6 +33,9 @@ const COMO_SE_ESCRIBEN: Record<string, string[]> = {
   phone: ['phone'],
   phonenumber: ['phone_number', 'phoneNumber'],
   documento: ['documento'],
+  documentnumber: ['documentNumber', 'document_number'],
+  billingemail: ['billingEmail', 'billing_email'],
+  address: ['address'],
   legalid: ['legal_id', 'legalId'],
 };
 

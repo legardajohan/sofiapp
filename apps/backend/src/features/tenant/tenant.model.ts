@@ -1,4 +1,5 @@
 import { Schema, model } from 'mongoose';
+import { FISCAL_DOCUMENT_TYPES, TAX_RESPONSIBILITIES } from '@sofiapp/shared';
 import { FotografiaFinancieraSchema } from '../plan/plan.model.js';
 import { ZONA_HORARIA_DEFAULT, type ITenantDocument } from './tenant.types.js';
 
@@ -34,6 +35,27 @@ const NotasDeVozSchema = new Schema(
   { _id: false },
 );
 
+// HU-BILL-02 — reusable invoicing data. Optional subdocument: no `default`.
+export const FiscalProfileSchema = new Schema(
+  {
+    documentType: { type: String, enum: FISCAL_DOCUMENT_TYPES, required: true },
+    documentNumber: { type: String, required: true },
+    checkDigit: { type: String, default: null },
+    legalName: { type: String, required: true },
+    billingEmail: { type: String, required: true },
+    phone: { type: String, required: true },
+    address: { type: String, required: true },
+    state: { type: String, required: true },
+    city: { type: String, required: true },
+    taxResponsibilities: {
+      type: [{ type: String, enum: TAX_RESPONSIBILITIES }],
+      default: ['R-99-PN'],
+    },
+    updatedAt: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
 const TenantSchema = new Schema<ITenantDocument>(
   {
     nombre: { type: String, required: true },
@@ -64,6 +86,7 @@ const TenantSchema = new Schema<ITenantDocument>(
     notasDeVoz: { type: NotasDeVozSchema },
     // HU-MARK-07. Ausente en tenants anteriores: se lee con `ZONA_HORARIA_DEFAULT`.
     zonaHoraria: { type: String, trim: true, default: ZONA_HORARIA_DEFAULT },
+    fiscalProfile: { type: FiscalProfileSchema },
   },
   { timestamps: true }
 );

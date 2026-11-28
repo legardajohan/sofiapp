@@ -52,7 +52,7 @@ export function createStubPaymentProvider(): StubPaymentProvider {
           expirationTime,
           integritySecret: STUB_INTEGRITY_SECRET,
         }),
-        redirectUrl: 'http://localhost/stub-redirect',
+        redirectUrl: p.redirectUrl ?? 'http://localhost/stub-redirect',
       });
     },
 

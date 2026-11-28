@@ -1,15 +1,19 @@
-// Periodicidad de facturación del plan (obligatoria desde HU-SAAS-02). Espejo del catálogo del
-// backend (`plan.constants.ts`); el orden es el de presentación en la UI (menor a mayor duración).
-export const PERIODICIDADES_PLAN = ['mensual', 'trimestral', 'semestral', 'anual'] as const;
+import { PERIODOS_COBRO, type PeriodoCobro } from '@sofiapp/shared';
 
-export type PeriodicidadPlan = (typeof PERIODICIDADES_PLAN)[number];
+// HU-BILL-01: la periodicidad ya no es atributo del plan. Cada plan tiene un precio COP por periodo
+// de cobro (`precios`), todos opcionales; el orden es el de presentación (menor a mayor duración).
+export { PERIODOS_COBRO };
+export type { PeriodoCobro };
 
-export const PERIODICIDAD_LABELS: Record<PeriodicidadPlan, string> = {
+export const PERIODO_LABELS: Record<PeriodoCobro, string> = {
   mensual: 'Mensual',
   trimestral: 'Trimestral',
   semestral: 'Semestral',
   anual: 'Anual',
 };
+
+/** Precio COP (IVA incluido) por periodo, como string decimal (ADR 0005). `null` = no se ofrece. */
+export type PreciosPlan = Record<PeriodoCobro, string | null>;
 
 export interface IPlanLimites {
   usuarios: number;
@@ -64,14 +68,16 @@ export interface IPlan {
   _id: string;
   nombre: string;
   descripcion?: string;
-  // Opcional para tolerar planes creados antes de que el campo existiera (se leen como 'mensual').
-  periodicidad?: PeriodicidadPlan;
   limites: IPlanLimites;
   // Campos de la ampliación v2: opcionales para tolerar planes antiguos aún no migrados.
   perfilesPermitidos?: string[];
   numeroVersion?: number;
   fotografiaFinanciera?: IFotografiaFinanciera;
+  /** Precio de REFERENCIA en USD (costeo); lo que se cobra está en `precios`. */
   precio: number;
+  precios: PreciosPlan;
+  /** Activo y con al menos un precio: se puede pagar desde la app. */
+  pagable: boolean;
   costoEstimado?: number;
   activo: boolean;
   createdAt: string;

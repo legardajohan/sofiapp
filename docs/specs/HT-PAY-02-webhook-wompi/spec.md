@@ -5,7 +5,7 @@
 > eventos `transaction.updated` de Wompi, autenticarlos, encolarlos y aplicar su resultado al pago
 > guardado, con idempotencia y sin fugas entre tenants.
 
-**Estado:** creado
+**Estado:** implementado
 
 ## Objetivo
 
