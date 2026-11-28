@@ -20,6 +20,7 @@
       "Bash(git show:*)",
       "Bash(git branch:*)",
       "Bash(git add:*)",
+      "Bash(git commit:*)",
       "Bash(docker compose up:*)",
       "Bash(docker compose down:*)",
       "Read(apps/**/src/**)",
@@ -30,7 +31,6 @@
     ],
     "ask": [
       "Bash(git push:*)",
-      "Bash(git commit:*)",
       "Bash(pnpm publish:*)"
     ],
     "deny": [
