@@ -12,7 +12,7 @@
 - [x] `docs/adr/0023-periodo-mensual.md`: contexto (landing con plan mensual, decisión del usuario del
       2026-11-26), decisión (4 periodos) y consecuencias (D5 enmendada; precios opcionales por
       periodo). Agregar la fila en `docs/adr/README.md` y la nota en ADR 0021 D5. (CA 2)
-- [x] `docs/01-pasarela.md`: D3 (precios por periodo, opcionales, `Plan.precio` USD solo para
+- [x] `docs/plans/01-pasarela.md`: D3 (precios por periodo, opcionales, `Plan.precio` USD solo para
       costeo), D5 (4 periodos), §4 HU-BILL-01 y la pregunta abierta 5 (resuelta). (CA 2)
 - [x] `docs/integrations/wompi.md`, `docs/domain.md`, `docs/data-model.md` y `docs/00-deploy.md`
       (`API_PUBLIC_URL`). (CA 2)
