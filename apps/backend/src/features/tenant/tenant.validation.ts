@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PERIODOS_COBRO } from '@sofiapp/shared';
 import { objectIdSchema } from '../../utils/validation.js';
 import { esZonaHorariaValida } from '../../utils/zona-horaria.util.js';
 
@@ -56,7 +57,6 @@ export const updateTenantSchema = z.object({
         telefono: z.string().min(7).optional(),
       })
       .optional(),
-    planId: objectIdSchema.optional(),
     // HU-OMNI-07 — límite de las notas de voz de la empresa.
     notasDeVoz: z
       .object({
@@ -73,7 +73,9 @@ export const updateTenantSchema = z.object({
       })
       .partial()
       .optional(),
-  }),
+  })
+    // HU-BILL-03: the plan changes only through PATCH /:id/plan; an unknown key is a 400.
+    .strict(),
 });
 
 export const updateTenantStatusSchema = z.object({
@@ -86,7 +88,7 @@ export const updateTenantStatusSchema = z.object({
 // HU-SAAS-02 — asignación de plan y consulta de uso
 export const assignPlanSchema = z.object({
   params: z.object({ id: objectIdSchema }),
-  body: z.object({ planId: objectIdSchema }),
+  body: z.object({ planId: objectIdSchema, period: z.enum(PERIODOS_COBRO) }).strict(),
 });
 
 export const tenantIdParamSchema = z.object({

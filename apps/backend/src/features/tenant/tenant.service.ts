@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import type { ClientSession } from 'mongoose';
 import bcrypt from 'bcrypt';
 import { Tenant } from './tenant.model.js';
 import { UserModel } from '../users/user.model.js';
@@ -27,6 +28,8 @@ import type {
   INotasDeVozConfig,
   IAjustesTenantResponse,
   UpdateAjustesTenantDTO,
+  IPlanAssignment,
+  EstadoTenant,
 } from './tenant.types.js';
 import { NOTAS_DE_VOZ_DEFAULT, ZONA_HORARIA_DEFAULT } from './tenant.types.js';
 
@@ -217,31 +220,95 @@ export async function updateTenantStatus(
   return mapTenantToResponse(updated);
 }
 
-/** Asigna un plan (existente y activo) a una empresa. HU-SAAS-02. */
-export async function assignPlanToTenant(id: string, planId: string): Promise<ITenantResponse> {
+/**
+ * Reads (no writes): plan + financial snapshot (HU-SAAS-02). Run it OUTSIDE transactions: the TRM and
+ * settings reads must not run inside one. With `requireActive: false` (a payment) an inactive plan is
+ * assigned anyway, because it was charged while active; `planVersion` (the payment's) wins over the plan's.
+ */
+export async function buildPlanAssignment(
+  planId: string,
+  options: { requireActive: boolean; planVersion?: number },
+): Promise<IPlanAssignment> {
   const plan = await Plan.findById(planId).lean<IPlanDocument>();
-  if (!plan || !plan.activo) throw new AppError('Plan no disponible.', 409);
+  if (options.requireActive && (!plan || !plan.activo)) {
+    throw new AppError('Plan no disponible.', 409);
+  }
+  const planVersion = options.planVersion ?? plan?.numeroVersion ?? 1;
+  if (!plan) return { planId, planVersion, fotografiaFinancieraContratada: null };
 
-  // Congela el precio contratado con la TRM vigente (no-retroactividad — CA-24).
-  // best-effort: si aún no hay TRM, se asigna el plan sin fotografía (no bloquea la contratación).
+  // Freezes the contracted price with the current TRM (no retroactivity, CA-24). Best-effort: with
+  // no TRM yet the plan is assigned without a snapshot.
   const fotografiaFinancieraContratada = await construirFotografiaFinanciera({
     administradores: plan.limites.administradores,
     precioUsd: plan.precio,
   });
+  return { planId, planVersion, fotografiaFinancieraContratada };
+}
 
+/**
+ * Writes Tenant.planId, planContratadoVersion, fechaContratacion and the snapshot (if any). `Tenant`
+ * carries no `tenantId` (the document IS the tenant): `tenantId` is its `_id`, from the superadmin
+ * route or resolved by payment reference (ADR 0022). Same pattern as `getReminderConfig`.
+ */
+export async function writePlanAssignment(
+  tenantId: string,
+  assignment: IPlanAssignment,
+  options: { session?: ClientSession } = {},
+): Promise<void> {
   const set: Record<string, unknown> = {
-    planId,
-    planContratadoVersion: plan.numeroVersion ?? 1,
+    planId: assignment.planId,
+    planContratadoVersion: assignment.planVersion,
     fechaContratacion: new Date(),
   };
-  if (fotografiaFinancieraContratada) {
-    set['fotografiaFinancieraContratada'] = fotografiaFinancieraContratada;
+  if (assignment.fotografiaFinancieraContratada) {
+    set['fotografiaFinancieraContratada'] = assignment.fotografiaFinancieraContratada;
   }
+  const updated = await Tenant.findByIdAndUpdate(
+    tenantId,
+    { $set: set },
+    { new: true, ...(options.session ? { session: options.session } : {}) },
+  ).lean<ITenantDocument>();
+  if (!updated) throw new AppError('Empresa no encontrada.', 404);
+}
 
-  const tenant = await Tenant.findByIdAndUpdate(id, { $set: set }, { new: true }).lean<ITenantDocument>();
+/** Status of the tenant (D5: pendingReactivation). Same `_id` pattern as `getReminderConfig`. */
+export async function getTenantStatus(
+  tenantId: string,
+  options: { session?: ClientSession } = {},
+): Promise<EstadoTenant> {
+  const tenant = await Tenant.findById(tenantId)
+    .select('estado')
+    .session(options.session ?? null)
+    .lean<{ estado: EstadoTenant }>();
+  if (!tenant) throw new AppError('Empresa no encontrada.', 404);
+  return tenant.estado;
+}
 
+/** D5: 'prueba' -> 'activo' with a conditional write; never touches 'activo' or 'suspendido'. */
+export async function promoteTrialTenant(
+  tenantId: string,
+  options: { session?: ClientSession } = {},
+): Promise<EstadoTenant> {
+  const promoted = await Tenant.findOneAndUpdate(
+    { _id: tenantId, estado: 'prueba' },
+    { $set: { estado: 'activo' } },
+    { new: true, ...(options.session ? { session: options.session } : {}) },
+  ).lean<ITenantDocument>();
+  if (promoted) return promoted.estado;
+  return getTenantStatus(tenantId, options);
+}
+
+export async function getTenantById(id: string): Promise<ITenantResponse> {
+  const tenant = await Tenant.findById(id).lean<ITenantDocument>();
   if (!tenant) throw new AppError('Empresa no encontrada.', 404);
   return mapTenantToResponse(tenant);
+}
+
+/** Assigns an existing, active plan to a company without touching the subscription. HU-SAAS-02. */
+export async function assignPlanToTenant(id: string, planId: string): Promise<ITenantResponse> {
+  const assignment = await buildPlanAssignment(planId, { requireActive: true });
+  await writePlanAssignment(id, assignment);
+  return getTenantById(id);
 }
 
 function mapReminderToResponse(tenant: ITenantDocument): IReminderResponse {

@@ -14,6 +14,8 @@ const SubscriptionSchema = new Schema<ISubscriptionDocument>(
     origen: { type: String, enum: [...ORIGENES_SUSCRIPCION, null], default: null },
     ultimoPagoId: { type: Schema.Types.ObjectId, ref: 'Payment', default: null },
     renovacionAutomatica: { type: Boolean, default: false },
+    activatedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    activatedAt: { type: Date, default: null },
   },
   { timestamps: true, collection: 'subscriptions' },
 );

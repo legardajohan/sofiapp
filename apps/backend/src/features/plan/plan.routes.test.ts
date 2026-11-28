@@ -81,14 +81,14 @@ describe('/api/admin/tenants/:id/plan y /usage — HU-SAAS-02', () => {
     const ok = await request(app)
       .patch(`/api/admin/tenants/${tenant._id.toString()}/plan`)
       .set(mutHeaders(superadminToken()))
-      .send({ planId: activo._id.toString() });
+      .send({ planId: activo._id.toString(), period: 'mensual' });
     expect(ok.status).toBe(200);
     expect(ok.body.planId).toBe(activo._id.toString());
 
     const bad = await request(app)
       .patch(`/api/admin/tenants/${tenant._id.toString()}/plan`)
       .set(mutHeaders(superadminToken()))
-      .send({ planId: inactivo._id.toString() });
+      .send({ planId: inactivo._id.toString(), period: 'mensual' });
     expect(bad.status).toBe(409);
   });
 

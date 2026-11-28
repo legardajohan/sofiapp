@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import app from '../../app.js';
+import { Types } from 'mongoose';
 import { crearUsuario } from '../users/user.test-helpers.js';
-import { asegurarIndicesBilling } from './billing.fixtures.js';
+import { Subscription } from './subscription.model.js';
+import { crearPagoPendiente, transicionarPago } from './payment.service.js';
+import { asegurarIndicesBilling, dtoPago } from './billing.fixtures.js';
 import {
   SECRET,
   cookie,
@@ -225,5 +228,46 @@ describe('GET /payments and /subscription', () => {
       .set('Cookie', `token=${token}`)
       .send(validProfile());
     expect(withoutCsrf.status).toBe(403);
+  });
+});
+
+describe('HU-BILL-03 — pendingReactivation and audit', () => {
+  it('GET /subscription: suspended tenant with a payment-origin active subscription -> true, no activatedBy', async () => {
+    const { tenantId, token } = await createTenantWithPrincipal('suspendido');
+    await Subscription.create({
+      tenantId,
+      estado: 'activa',
+      origen: 'pago',
+      vigenciaDesde: new Date(),
+      vigenciaHasta: new Date(Date.now() + 86_400_000),
+      activatedBy: new Types.ObjectId(),
+      activatedAt: new Date(),
+    });
+    const res = await get('/api/billing/subscription', token);
+    expect(res.status).toBe(200);
+    expect(res.body.pendingReactivation).toBe(true);
+    expect(res.body).not.toHaveProperty('activatedBy');
+  });
+
+  it('GET /subscription: active tenant or sin_plan -> false', async () => {
+    const active = await createTenantWithPrincipal('activo');
+    await Subscription.create({ tenantId: active.tenantId, estado: 'activa', origen: 'pago' });
+    expect((await get('/api/billing/subscription', active.token)).body.pendingReactivation).toBe(false);
+
+    const suspendedNoPlan = await createTenantWithPrincipal('suspendido');
+    expect((await get('/api/billing/subscription', suspendedNoPlan.token)).body.pendingReactivation).toBe(false);
+  });
+
+  it.each([
+    ['suspendido', true],
+    ['activo', false],
+  ] as const)('GET /attempts/:reference of an APROBADO payment on a %s tenant -> %s', async (status, expected) => {
+    const { tenantId, token } = await createTenantWithPrincipal(status);
+    const payment = await crearPagoPendiente(tenantId, dtoPago());
+    await transicionarPago(tenantId, payment._id, 'APROBADO', { origen: 'webhook' });
+    const res = await get(`/api/billing/attempts/${payment.reference}`, token);
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('APROBADO');
+    expect(res.body.pendingReactivation).toBe(expected);
   });
 });

@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { Types } from 'mongoose';
 import { crearTenant } from '../pendiente/pendiente.fixtures.js';
+import { Tenant } from '../tenant/tenant.model.js';
+import { createTenantWithPrincipal } from './billing.test-helpers.js';
 import { asegurarIndicesBilling, dtoPago } from './billing.fixtures.js';
 import { crearPagoPendiente, obtenerPago } from './payment.service.js';
 import { aplicarTransaccionProveedor } from './payment.aplicacion.js';
@@ -130,8 +133,101 @@ describe('HT-PAY-02 — aplicarTransaccionProveedor', () => {
     expect((await obtenerPago(tenant, pago._id)).estado).toBe('PENDIENTE');
   });
 
-  it('ningún resultado escribe en subscriptions (punto de extensión de HU-BILL-03)', async () => {
-    await aplicarTransaccionProveedor(tenant, pago._id, txDe(pago), 'webhook');
+  it.each([
+    ['RECHAZADO', 'DECLINED'],
+    ['ERROR', 'ERROR'],
+    ['EXPIRADO', 'EXPIRED'],
+    ['PENDIENTE', 'PENDING'],
+  ] as const)('%s does not activate anything (HU-BILL-03)', async (estado, estadoProveedor) => {
+    await aplicarTransaccionProveedor(tenant, pago._id, txDe(pago, { estado, estadoProveedor }), 'webhook');
     expect(await Subscription.countDocuments({})).toBe(0);
+  });
+
+  it('ANULADO over APROBADO does not touch the subscription (HU-BILL-03)', async () => {
+    vi.spyOn(logger, 'error').mockImplementation(() => logger);
+    await aplicarTransaccionProveedor(tenant, pago._id, txDe(pago), 'webhook');
+    const before = await Subscription.findOne({}).lean();
+    await aplicarTransaccionProveedor(
+      tenant,
+      pago._id,
+      txDe(pago, { estado: 'ANULADO', estadoProveedor: 'VOIDED' }),
+      'webhook',
+    );
+    expect(await Subscription.findOne({}).lean()).toEqual(before);
+  });
+});
+
+describe('HU-BILL-03 — activation on APROBADO', () => {
+  let tenant: string;
+  let pago: IPaymentResponse;
+
+  beforeEach(async () => {
+    await asegurarIndicesBilling();
+    tenant = (await createTenantWithPrincipal('prueba')).tenantId;
+    pago = await crearPagoPendiente(tenant, dtoPago());
+    vi.restoreAllMocks();
+  });
+
+  it('APROBADO activates the subscription in the same step', async () => {
+    const r = await aplicarTransaccionProveedor(tenant, pago._id, txDe(pago), 'webhook');
+    expect(r).toEqual({ resultado: 'aplicado', estadoPago: 'APROBADO' });
+    const sub = await Subscription.findOne({ tenantId: tenant }).lean();
+    expect(sub).toMatchObject({ estado: 'activa', origen: 'pago', periodo: 'trimestral' });
+    expect(sub?.ultimoPagoId?.toString()).toBe(pago._id);
+    expect((await Tenant.findById(tenant).lean())?.estado).toBe('activo');
+  });
+
+  it('the same event twice sums a single period', async () => {
+    await aplicarTransaccionProveedor(tenant, pago._id, txDe(pago), 'webhook');
+    const first = await Subscription.findOne({ tenantId: tenant }).lean();
+    const again = await aplicarTransaccionProveedor(tenant, pago._id, txDe(pago), 'consulta');
+    expect(again.resultado).toBe('sin_cambio');
+    expect((await Subscription.findOne({ tenantId: tenant }).lean())?.vigenciaHasta).toEqual(
+      first?.vigenciaHasta,
+    );
+  });
+
+  it('webhook and polling at the same time: one period, payment APROBADO once', async () => {
+    const results = await Promise.all([
+      aplicarTransaccionProveedor(tenant, pago._id, txDe(pago), 'webhook'),
+      aplicarTransaccionProveedor(tenant, pago._id, txDe(pago), 'consulta'),
+    ]);
+    expect(results.map((r) => r.resultado).sort()).toEqual(['aplicado', 'sin_cambio']);
+    expect(await Subscription.countDocuments({ tenantId: tenant })).toBe(1);
+    const sub = await Subscription.findOne({ tenantId: tenant }).lean();
+    const expected = new Date(sub?.vigenciaDesde ?? 0);
+    expected.setUTCMonth(expected.getUTCMonth() + 3);
+    expect(sub?.vigenciaHasta?.getUTCMonth()).toBe(expected.getUTCMonth());
+    expect((await obtenerPago(tenant, pago._id)).estado).toBe('APROBADO');
+  });
+
+  it('a failure in the activation rolls the transition back; a retry activates', async () => {
+    // A tenant id without a Tenant document makes the tenant write fail inside the transaction.
+    const ghost = new Types.ObjectId().toHexString();
+    const ghostPayment = await crearPagoPendiente(ghost, dtoPago());
+    await expect(
+      aplicarTransaccionProveedor(ghost, ghostPayment._id, txDe(ghostPayment), 'webhook'),
+    ).rejects.toMatchObject({ statusCode: 404 });
+    expect((await obtenerPago(ghost, ghostPayment._id)).estado).toBe('PENDIENTE');
+    expect(await Subscription.countDocuments({ tenantId: ghost })).toBe(0);
+
+    await Tenant.collection.insertOne({
+      _id: new Types.ObjectId(ghost),
+      nombre: 'Ghost',
+      slug: 'ghost-' + ghost,
+      contacto: { email: 'g@g.com', telefono: '3000000000' },
+      estado: 'prueba',
+    });
+    const r = await aplicarTransaccionProveedor(ghost, ghostPayment._id, txDe(ghostPayment), 'webhook');
+    expect(r.resultado).toBe('aplicado');
+    expect(await Subscription.countDocuments({ tenantId: ghost })).toBe(1);
+  });
+
+  it('a suspended tenant that pays stays suspended with the subscription active', async () => {
+    const suspended = (await createTenantWithPrincipal('suspendido')).tenantId;
+    const p = await crearPagoPendiente(suspended, dtoPago());
+    await aplicarTransaccionProveedor(suspended, p._id, txDe(p), 'webhook');
+    expect((await Tenant.findById(suspended).lean())?.estado).toBe('suspendido');
+    expect((await Subscription.findOne({ tenantId: suspended }).lean())?.estado).toBe('activa');
   });
 });
