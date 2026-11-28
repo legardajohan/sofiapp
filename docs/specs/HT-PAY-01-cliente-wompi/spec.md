@@ -1,7 +1,7 @@
 # HT-PAY-01 — `IPaymentProvider` y cliente Wompi (spec)
 
 > **Spec-Driven Development.** Este es el QUÉ y el porqué. El CÓMO va en `plan.md`; la ejecución
-> en `tasks.md`. Es el adaptador entre SofiApp y Wompi (`docs/01-pasarela.md`, orden 2): firma del
+> en `tasks.md`. Es el adaptador entre SofiApp y Wompi (`docs/plans/01-pasarela.md`, orden 2): firma del
 > checkout, tokens de aceptación, consulta de transacciones y verificación de eventos. Se apoya en
 > HT-PAY-04 (modelos, referencia, centavos) y en `docs/integrations/wompi.md`.
 
@@ -40,7 +40,7 @@ Incluye:
 - **Mapeo de estados** de Wompi a `EstadoPago` (`wompi.md` §5) como función pura.
 - **Fábrica** `getPaymentProvider()` que elige la implementación por `PAYMENTS_PROVIDER`.
 - Documentación: actualizar `docs/integrations/wompi.md` (variables, contrato de la interfaz,
-  vectores de prueba) y corregir `docs/01-pasarela.md` (`/merchants/{pub}` → `/merchants/info`).
+  vectores de prueba) y corregir `docs/plans/01-pasarela.md` (`/merchants/{pub}` → `/merchants/info`).
 
 Fuera de alcance (otros features):
 - Endpoint del webhook, cola `payments`, derivación de `claveIdempotencia` y la verificación de
@@ -136,7 +136,7 @@ Fuera de alcance (otros features):
     Wompi con `wompi`; los services reciben el provider por inyección (patrón `ITrmProvider`).
 14. **Documentación.** `docs/integrations/wompi.md` documenta las variables, el contrato de
     `IPaymentProvider`, la política de reintentos y al menos un vector de firma y uno de checksum
-    reproducibles; `docs/01-pasarela.md` ya no cita `GET /merchants/{pub}`.
+    reproducibles; `docs/plans/01-pasarela.md` ya no cita `GET /merchants/{pub}`.
 15. **Aislamiento multi-tenant.** `integrations/payments/` no recibe ni devuelve `tenantId`, no
     importa `mongoose`, modelos ni el repositorio base (lo comprueba un test que lee los fuentes), y
     la respuesta de `crearIntento` es idéntica en forma para dos referencias de tenants distintos

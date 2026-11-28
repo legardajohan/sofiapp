@@ -17,7 +17,7 @@ y el log de `develop`. La rama actual debe ser **`develop`** — este skill libe
 1. **Revisión:** identifica todos los `docs/specs/<ID>-<slug>/spec.md` con `**Estado:** implementado`
    que ya estén en `develop` (compara con `git log main..develop`). Verifica que cada uno cubre sus
    criterios de aceptación. Sugiere `/code-review` para una pasada de calidad/bugs si no se hizo antes.
-2. **Tests:** `pnpm --filter backend test` (incluye **aislamiento**) y `pnpm --filter frontend build && lint`.
+2. **Tests:** `pnpm --filter @sofiapp/api test` (incluye **aislamiento**) y `pnpm --filter @sofiapp/web build && lint`.
    No liberes en rojo.
 3. **Versión y docs:**
    - `package.json` raíz (o el paquete afectado si el release es de un solo dominio): sube versión

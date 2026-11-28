@@ -5,7 +5,7 @@ description: Aplica Clean Code y SOLID adaptados al monolito modular funcional d
 
 # Clean Code & SOLID (estilo funcional)
 
-SofiApp = **Screaming Architecture** (organización por feature) + **funcional** (sin clases en controllers/services). SOLID aplica a módulos y funciones. Reglas por app en sus `AGENTS.md`.
+SofiApp = **Screaming Architecture** (organización por feature) + **funcional** (sin clases en controllers/services). SOLID aplica a módulos y funciones. Reglas por app en sus `CLAUDE.md`.
 
 ## SOLID adaptado
 - **S** — Una cosa por capa: Controller = solo HTTP; Service = solo negocio; Model = solo persistencia; Componente = solo presentación (el fetching va en store/hook con TanStack Query).
@@ -27,4 +27,4 @@ SofiApp = **Screaming Architecture** (organización por feature) + **funcional**
 Un service "limpio" que olvida filtrar por `tenantId` es un **defecto crítico**. Toda lectura/escritura va con el tenant del token vía `*Scoped`. Ver `multi-tenancy-guard`.
 
 ## Refactor
-1. Identifica la responsabilidad que sobra. 2. Extrae a service/helper/hook/subcomponente con nombre por intención. 3. `pnpm --filter backend typecheck` o `frontend build && lint`. 4. Comportamiento externo igual y tests de aislamiento en verde.
+1. Identifica la responsabilidad que sobra. 2. Extrae a service/helper/hook/subcomponente con nombre por intención. 3. `pnpm --filter @sofiapp/api typecheck` o `pnpm --filter @sofiapp/web build && lint`. 4. Comportamiento externo igual y tests de aislamiento en verde.

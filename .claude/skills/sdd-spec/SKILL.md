@@ -27,7 +27,7 @@ Solo planeas. No escribes código ni tests.
 Mira INF-02 para el detalle. La estructura mínima:
 
 - **spec.md** → `# <ID> — <Título> (spec)` · `**Estado:** creado` · Objetivo · Alcance · Criterios de aceptación (último: test de aislamiento + `tsc --noEmit`) · Dependencias.
-- **plan.md** → `# <ID> — Plan técnico` · Archivos a crear/tocar · Contratos (tipos/Zod/índices/endpoints/jobs) · Notas · Verificación (`pnpm --filter backend typecheck · test`).
+- **plan.md** → `# <ID> — Plan técnico` · Archivos a crear/tocar · Contratos (tipos/Zod/índices/endpoints/jobs) · Notas · Verificación (`pnpm --filter @sofiapp/api typecheck · test`).
 - **tasks.md** → `# <ID> — Tasks` · Implementación (`types → model → validation → service → controller → routes` + montar en `app.ts`) · Tests (aislamiento + casos) · Verificación final (typecheck + test + checklist PR de `docs/multi-tenancy.md` §9) · Definición de "hecho".
 
 ## Antes de cerrar

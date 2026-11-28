@@ -1,6 +1,6 @@
 # Integración con Wompi (pasarela de pagos)
 
-> Referencia técnica de HT-PAY-04 y de las specs que siguen (`docs/01-pasarela.md`). Decisiones de
+> Referencia técnica de HT-PAY-04 y de las specs que siguen (`docs/plans/01-pasarela.md`). Decisiones de
 > negocio en ADR 0021; excepción de tenant del webhook en ADR 0022. Datos contrastados con
 > `docs.wompi.co/docs/colombia/` el 2026-11-19; lo que no se pudo confirmar va marcado.
 

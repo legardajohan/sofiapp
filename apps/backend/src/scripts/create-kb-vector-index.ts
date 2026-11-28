@@ -5,7 +5,7 @@
  * no puede aislar por tenant. Ejecutar una vez por entorno (requiere Atlas M10+; no
  * funciona en Mongo local ni en mongodb-memory-server).
  *
- *   pnpm --filter backend exec tsx --env-file .env src/scripts/create-kb-vector-index.ts
+ *   pnpm --filter @sofiapp/api exec tsx --env-file .env src/scripts/create-kb-vector-index.ts
  */
 import mongoose from 'mongoose';
 import { env } from '../config/env.js';

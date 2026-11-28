@@ -1,7 +1,7 @@
 # HU-BILL-02 — Selección y pago del plan por el admin (spec)
 
 > **Spec-Driven Development.** Este es el QUÉ y el porqué. El CÓMO va en `plan.md`; la ejecución
-> en `tasks.md`. Es el sexto paso de la pasarela (`docs/01-pasarela.md`, orden 6): el usuario
+> en `tasks.md`. Es el sexto paso de la pasarela (`docs/plans/01-pasarela.md`, orden 6): el usuario
 > principal del tenant elige plan y periodo, registra sus datos fiscales, acepta los términos y paga
 > en el Widget de Wompi. El retorno solo **consulta** el estado real.
 
@@ -75,7 +75,7 @@ Fuera de alcance (otros features):
   mismo tenant cuando se crea uno nuevo.
 - Factura DIAN y su descarga → **HU-BILL-07**.
 - Tarjeta suscrita y cobro automático → **HU-BILL-04**.
-- Cualquier pantalla de pago en la app móvil: **prohibido** (`docs/02-movil.md` M1–M3).
+- Cualquier pantalla de pago en la app móvil: **prohibido** (`docs/plans/02-movil.md` M1–M3).
 - Cambio de plan con prorrateo (fuera de la pasarela, §1 de `01-pasarela.md`).
 
 ## Decisiones de esta spec
@@ -192,7 +192,7 @@ Fuera de alcance (otros features):
       `RECHAZADO` / `ERROR` → con botón "Intentar de nuevo"; `EXPIRADO`.
     - A los 2 min muestra "Seguimos verificando tu pago" y deja de hacer polling agresivo.
     - Se ve bien en light y en dark.
-17. **Móvil.** Nada de esta HU se importa en `apps/mobile` (`docs/02-movil.md` §5). Hoy la app no
+17. **Móvil.** Nada de esta HU se importa en `apps/mobile` (`docs/plans/02-movil.md` §5). Hoy la app no
     existe: queda anotado en `02-movil.md`.
 18. **Calidad.** `pnpm --filter @sofiapp/api typecheck` y `test` en verde. `pnpm --filter @sofiapp/web
     build`, `lint` y `test` en verde, incluido `check-bundle-secrets`.

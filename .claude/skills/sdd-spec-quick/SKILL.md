@@ -4,7 +4,6 @@ description: Planeación SENCILLA de un feature mecánico/CRUD de SofiApp — un
 argument-hint: <ID>-<slug> — <descripción del requerimiento>
 disable-model-invocation: true
 allowed-tools: Read, Write(docs/specs/**)
-model: Opus 4.8
 ---
 
 # SDD · Planeación sencilla (un spec con tasks embebidas)
@@ -46,7 +45,7 @@ N+1. `tsc --noEmit` en verde.
 - [ ] Modelo con `tenantId` (required, indexado); queries vía `*Scoped`
 - [ ] Montar en `app.ts`: `app.use('/api/<plural>', <feature>Routes)`
 - [ ] Test de aislamiento + casos del feature
-- [ ] `pnpm --filter backend typecheck` y `test` en verde
+- [ ] `pnpm --filter @sofiapp/api typecheck` y `test` en verde
 ```
 
 ## Antes de cerrar

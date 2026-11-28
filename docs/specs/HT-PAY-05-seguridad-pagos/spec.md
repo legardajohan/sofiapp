@@ -1,7 +1,7 @@
 # HT-PAY-05 — Endurecimiento de seguridad para pagos (spec)
 
 > **Spec-Driven Development.** Este es el QUÉ y el porqué. El CÓMO va en `plan.md`; la ejecución
-> en `tasks.md`. Es el tercer paso de la pasarela (`docs/01-pasarela.md`, orden 3): cabeceras de
+> en `tasks.md`. Es el tercer paso de la pasarela (`docs/plans/01-pasarela.md`, orden 3): cabeceras de
 > seguridad en la API, límite de peticiones respaldado en Redis, redacción de datos sensibles en los
 > logs, CSP del SPA y garantía de que al frontend solo llega la llave pública de Wompi.
 

@@ -9,9 +9,9 @@
  * SOLO DESARROLLO. Aborta si `NODE_ENV=production` (salvo `--force`).
  *
  * Uso:
- *   pnpm --filter backend seed:inbox -- --email=admin@tuempresa.com
- *   pnpm --filter backend seed:inbox -- --tenant=6a51b7c29a92de8f86185132
- *   pnpm --filter backend seed:inbox -- --email=... --reset   (borra los demo y sale)
+ *   pnpm --filter @sofiapp/api seed:inbox -- --email=admin@tuempresa.com
+ *   pnpm --filter @sofiapp/api seed:inbox -- --tenant=6a51b7c29a92de8f86185132
+ *   pnpm --filter @sofiapp/api seed:inbox -- --email=... --reset   (borra los demo y sale)
  *
  * Es idempotente: cada corrida borra los documentos demo previos del tenant (los que tienen
  * `metaUserId` con prefijo `demo-`) y los vuelve a insertar con fechas frescas. Nunca toca

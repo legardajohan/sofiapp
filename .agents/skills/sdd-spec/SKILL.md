@@ -13,7 +13,7 @@ Solo planeas. No escribes código ni tests.
 - **Entrada:** `$ARGUMENTS` = `<ID>-<slug>` (ej. `AUTH-01-login`) + descripción.
 - **Salida:** `spec.md`, `plan.md` y `tasks.md` en `docs/specs/<ID>-<slug>/`.
 - **Forma de referencia:** copia el estilo de `docs/specs/INF-02-tenant-middleware/`.
-- **Contexto:** `docs/{product,domain,data-model,architecture}.md` + `docs/adr/`. No redefinas reglas, refiérete a ellas. Manda el `AGENTS.md` raíz (multi-tenancy, `tenantId` del token) y el patrón de 6 archivos de `apps/backend/AGENTS.md`.
+- **Contexto:** `docs/{product,domain,data-model,architecture}.md` + `docs/adr/`. No redefinas reglas, refiérete a ellas. Manda el `CLAUDE.md` raíz (multi-tenancy, `tenantId` del token) y el patrón de 6 archivos de `apps/backend/CLAUDE.md`.
 
 ## Pasos
 1. ¿Falta contexto? Pregunta antes de escribir.
@@ -27,7 +27,7 @@ Solo planeas. No escribes código ni tests.
 Mira INF-02 para el detalle. La estructura mínima:
 
 - **spec.md** → `# <ID> — <Título> (spec)` · `**Estado:** creado` · Objetivo · Alcance · Criterios de aceptación (último: test de aislamiento + `tsc --noEmit`) · Dependencias.
-- **plan.md** → `# <ID> — Plan técnico` · Archivos a crear/tocar · Contratos (tipos/Zod/índices/endpoints/jobs) · Notas · Verificación (`pnpm --filter backend typecheck · test`).
+- **plan.md** → `# <ID> — Plan técnico` · Archivos a crear/tocar · Contratos (tipos/Zod/índices/endpoints/jobs) · Notas · Verificación (`pnpm --filter @sofiapp/api typecheck · test`).
 - **tasks.md** → `# <ID> — Tasks` · Implementación (`types → model → validation → service → controller → routes` + montar en `app.ts`) · Tests (aislamiento + casos) · Verificación final (typecheck + test + checklist PR de `docs/multi-tenancy.md` §9) · Definición de "hecho".
 
 ## Antes de cerrar

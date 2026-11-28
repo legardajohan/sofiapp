@@ -23,8 +23,8 @@ allowed-tools: Read, Edit(docs/specs/**), Skill, Bash(git status *), Bash(git br
      componente terminado en light y dark antes de seguir.
 4. Marca las casillas a medida que avanzas (en `tasks.md` o en `spec.md`).
 5. **No cierres hasta verde:**
-   - `pnpm --filter backend typecheck` + `test` (incluye **aislamiento multi-tenant**).
-   - Frontend si aplica: `pnpm --filter frontend build && lint`.
+   - `pnpm --filter @sofiapp/api typecheck` + `test` (incluye **aislamiento multi-tenant**).
+   - Frontend si aplica: `pnpm --filter @sofiapp/web build && lint`.
    - Arranca `app.ts`/`worker.ts` si tocas rutas o colas: cero errores en consola.
 6. Todo en verde → actualiza `**Estado:** creado` a `**Estado:** implementado` en `spec.md`.
 

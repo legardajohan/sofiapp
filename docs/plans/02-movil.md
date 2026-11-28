@@ -10,7 +10,7 @@
 
 La app es **pública y gratuita** en App Store y Google Play. Los usuarios del tenant inician sesión y
 usan el CRM desde el celular. **La suscripción a SofiApp se paga solo en la web** (Wompi,
-`docs/01-pasarela.md`). La app no vende nada.
+`docs/plans/01-pasarela.md`). La app no vende nada.
 
 **Fuera:** compras dentro de la app (IAP / Google Play Billing), distribución privada (Custom App de
 Apple, Managed Google Play), APK fuera de la tienda y PWA como sustituto.

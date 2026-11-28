@@ -1,7 +1,7 @@
 # HU-BILL-01 — Panel superadmin de la integración y precios por periodo (spec)
 
 > **Spec-Driven Development.** Este es el QUÉ y el porqué. El CÓMO va en `plan.md`; la ejecución
-> en `tasks.md`. Es el quinto paso de la pasarela (`docs/01-pasarela.md`, orden 5): el superadmin ve
+> en `tasks.md`. Es el quinto paso de la pasarela (`docs/plans/01-pasarela.md`, orden 5): el superadmin ve
 > si la integración con Wompi está bien configurada y fija, por plan, el precio que se cobra en cada
 > periodo, incluido el **mensual** (que se reincorpora como cuarto periodo).
 
@@ -34,7 +34,7 @@ Incluye:
   - `MESES_POR_PERIODO_COBRO.mensual = 1`.
   - `payment.periodo` y `subscription.periodo` aceptan `mensual`, porque usan la constante compartida.
 - **ADR 0023** "Periodo de cobro mensual": enmienda D5 de ADR 0021. Se actualizan también
-  `docs/01-pasarela.md` (D3, D5, §4 BILL-01 y la pregunta abierta 5), `docs/integrations/wompi.md`,
+  `docs/plans/01-pasarela.md` (D3, D5, §4 BILL-01 y la pregunta abierta 5), `docs/integrations/wompi.md`,
   `docs/domain.md` y `docs/data-model.md`.
 - **`Plan.precios`** `{ mensual?, trimestral?, semestral?, anual? }`: Decimal128 en COP con IVA
   incluido (ADR 0005), viajan como string en HTTP. Un plan es **`pagable`** si es `activo` y tiene al

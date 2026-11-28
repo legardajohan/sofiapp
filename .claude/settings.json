@@ -5,13 +5,13 @@
   "permissions": {
     "allow": [
       "Bash(pnpm install:*)",
-      "Bash(pnpm --filter backend typecheck:*)",
-      "Bash(pnpm --filter backend test:*)",
-      "Bash(pnpm --filter backend dev:*)",
-      "Bash(pnpm --filter frontend build:*)",
-      "Bash(pnpm --filter frontend lint:*)",
-      "Bash(pnpm --filter frontend dev:*)",
-      "Bash(pnpm --filter shared:*)",
+      "Bash(pnpm --filter @sofiapp/api typecheck:*)",
+      "Bash(pnpm --filter @sofiapp/api test:*)",
+      "Bash(pnpm --filter @sofiapp/api dev:*)",
+      "Bash(pnpm --filter @sofiapp/web build:*)",
+      "Bash(pnpm --filter @sofiapp/web lint:*)",
+      "Bash(pnpm --filter @sofiapp/web dev:*)",
+      "Bash(pnpm --filter @sofiapp/shared:*)",
       "Bash(pnpm turbo:*)",
       "Bash(npx tsc:*)",
       "Bash(git status:*)",
@@ -20,6 +20,7 @@
       "Bash(git show:*)",
       "Bash(git branch:*)",
       "Bash(git add:*)",
+      "Bash(git commit:*)",
       "Bash(docker compose up:*)",
       "Bash(docker compose down:*)",
       "Read(apps/**/src/**)",
@@ -30,7 +31,6 @@
     ],
     "ask": [
       "Bash(git push:*)",
-      "Bash(git commit:*)",
       "Bash(pnpm publish:*)"
     ],
     "deny": [

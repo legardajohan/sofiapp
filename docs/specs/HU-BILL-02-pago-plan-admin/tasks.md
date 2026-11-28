@@ -70,8 +70,8 @@
 - [x] `docs/api-contract.md`: `/api/billing/*`.
 - [x] `docs/data-model.md` y `docs/domain.md`: `tenant.perfilFiscal` y `payment.datosFiscales`.
 - [x] `docs/00-deploy.md`: las variables nuevas.
-- [x] `docs/01-pasarela.md` §4 HU-BILL-02 (perfil en el tenant + snapshot; solo el principal) y
-      `docs/02-movil.md` (Facturación es solo web). (CA 17)
+- [x] `docs/plans/01-pasarela.md` §4 HU-BILL-02 (perfil en el tenant + snapshot; solo el principal) y
+      `docs/plans/02-movil.md` (Facturación es solo web). (CA 17)
 
 ## Tests
 

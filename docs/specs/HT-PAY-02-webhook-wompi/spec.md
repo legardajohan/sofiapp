@@ -1,7 +1,7 @@
 # HT-PAY-02 — Webhook de eventos Wompi (spec)
 
 > **Spec-Driven Development.** Este es el QUÉ y el porqué. El CÓMO va en `plan.md`; la ejecución
-> en `tasks.md`. Es el cuarto paso de la pasarela (`docs/01-pasarela.md`, orden 4): recibir los
+> en `tasks.md`. Es el cuarto paso de la pasarela (`docs/plans/01-pasarela.md`, orden 4): recibir los
 > eventos `transaction.updated` de Wompi, autenticarlos, encolarlos y aplicar su resultado al pago
 > guardado, con idempotencia y sin fugas entre tenants.
 
