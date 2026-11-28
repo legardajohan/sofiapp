@@ -10,15 +10,16 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
 import { formatCurrency, formatNumber } from '../../../lib/currency.js';
-import { precioEnCop } from '../pricing.js';
-import { PERIODICIDAD_LABELS, type IPlan } from '../types/index.js';
+import { ahorroVsMensual, formatPrecioCop, periodosConPrecio, precioEnCop } from '../pricing.js';
+import { PERIODO_LABELS, type IPlan } from '../types/index.js';
 
-// Clase del efecto de borde luminoso según periodicidad. Solo semestral/anual lo llevan; el anual
-// usa una variante propia (paleta distinta, más brillante y con hover más marcado). '' = sin efecto.
-function glowClass(periodicidad: IPlan['periodicidad']): string {
-  if (periodicidad === 'anual') return 'plan-card-glow plan-card--anual';
-  if (periodicidad === 'semestral') return 'plan-card-glow';
+// Efecto de borde luminoso según la oferta del plan (ya no hay periodicidad única): el plan que se
+// vende anual usa la variante más brillante; el semestral, la base. '' = sin efecto.
+function glowClass(precios: IPlan['precios']): string {
+  if (precios.anual !== null) return 'plan-card-glow plan-card--anual';
+  if (precios.semestral !== null) return 'plan-card-glow';
   return '';
 }
 
@@ -58,11 +59,13 @@ export function PlanCards({ plans, copRate, onEdit, onDelete }: Props): React.Re
       {plans.map((plan, index) => {
         const Icon = PLAN_ICONS[index % PLAN_ICONS.length] ?? Rocket;
         const cop = precioEnCop(plan.precio, copRate);
+        const periodos = periodosConPrecio(plan.precios);
+        const ahorro = ahorroVsMensual(plan.precios);
         return (
           <article
             key={plan._id}
             className={`flex flex-col rounded-2xl border border-border bg-card p-6 shadow-sm transition-[box-shadow,transform] duration-200 ease-out hover:-translate-y-1 hover:border-muted-foreground/30 hover:shadow-lg ${glowClass(
-              plan.periodicidad,
+              plan.precios,
             )}`}
           >
             <header className="mb-4 flex items-start justify-between gap-3">
@@ -74,13 +77,20 @@ export function PlanCards({ plans, copRate, onEdit, onDelete }: Props): React.Re
                   {plan.nombre}
                 </h3>
               </div>
-              <span
-                className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                  plan.activo ? 'bg-success-subtle text-success' : 'bg-muted text-muted-foreground'
-                }`}
-              >
-                {plan.activo ? 'activo' : 'inactivo'}
-              </span>
+              <div className="flex shrink-0 flex-col items-end gap-1.5">
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                    plan.activo ? 'bg-success-subtle text-success' : 'bg-muted text-muted-foreground'
+                  }`}
+                >
+                  {plan.activo ? 'activo' : 'inactivo'}
+                </span>
+                {plan.activo && !plan.pagable && (
+                  <Badge variant="outline" className="border-warning/40 bg-warning-subtle text-warning">
+                    No pagable
+                  </Badge>
+                )}
+              </div>
             </header>
 
             {plan.descripcion && (
@@ -90,20 +100,31 @@ export function PlanCards({ plans, copRate, onEdit, onDelete }: Props): React.Re
             )}
 
             <div className="mb-5">
-              <div className="flex items-baseline gap-1.5">
-                <DollarSign className="size-5 text-muted-foreground" />
-                <span className="text-3xl font-bold tracking-tight text-foreground">
-                  {formatCurrency(plan.precio, 'USD')}
+              {periodos.length > 0 ? (
+                <dl className="space-y-1.5">
+                  {periodos.map((periodo) => (
+                    <div key={periodo} className="flex items-baseline justify-between gap-3">
+                      <dt className="text-sm text-muted-foreground">{PERIODO_LABELS[periodo]}</dt>
+                      <dd className="flex items-baseline gap-2">
+                        {ahorro[periodo] !== undefined && (
+                          <span className="text-xs font-medium text-success">−{ahorro[periodo]} %</span>
+                        )}
+                        <span className="text-lg font-semibold tabular-nums tracking-tight text-foreground">
+                          {formatPrecioCop(plan.precios[periodo])}
+                        </span>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p className="text-sm text-muted-foreground">Sin precios de cobro: no se puede pagar.</p>
+              )}
+              <p className="mt-3 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                <DollarSign className="size-3.5" />
+                Referencia de costeo {formatCurrency(plan.precio, 'USD')} USD
+                <span className="inline-flex items-center gap-1">
+                  <Coins className="size-3.5" />≈ {formatCurrency(cop, 'COP')}
                 </span>
-                <span className="text-sm font-medium text-muted-foreground">USD</span>
-                {plan.periodicidad && (
-                  <span className="text-sm font-medium text-muted-foreground">
-                    / {PERIODICIDAD_LABELS[plan.periodicidad].toLowerCase()}
-                  </span>
-                )}
-              </div>
-              <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                <Coins className="size-3.5" />≈ {formatCurrency(cop, 'COP')} COP
               </p>
             </div>
 

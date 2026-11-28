@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { Types } from 'mongoose';
+import request from 'supertest';
+import app from '../../app.js';
+import { Tenant } from '../tenant/tenant.model.js';
 import { createScoped } from '../../repositories/base.repository.js';
 import { crearTenant } from '../pendiente/pendiente.fixtures.js';
 import { asegurarIndicesBilling, dtoPago } from './billing.fixtures.js';
@@ -13,6 +16,14 @@ import {
 import { resolverTenantPorReferencia } from './payment.resolver.js';
 import { Subscription } from './subscription.model.js';
 import { obtenerSuscripcion } from './subscription.service.js';
+import {
+  cookie,
+  createPayablePlan,
+  createTenantWithPrincipal,
+  currentAcceptances,
+  validProfile,
+} from './billing.test-helpers.js';
+import { resetTokenCacheForTests } from './billing-terms.service.js';
 
 /** CA-15 — aislamiento multi-tenant de la pasarela (HT-PAY-04). */
 describe('HT-PAY-04 — aislamiento de billing', () => {
@@ -76,5 +87,87 @@ describe('HT-PAY-04 — aislamiento de billing', () => {
     const pagoB = await crearPagoPendiente(b, dtoPago());
     await transicionarPago(b, pagoB._id, 'APROBADO', { origen: 'webhook' });
     expect((await obtenerPago(a, pagoA._id)).estado).toBe('PENDIENTE');
+  });
+});
+
+/** HU-BILL-02 — multi-tenant isolation of the tenant HTTP endpoints. */
+describe('HU-BILL-02 — HTTP isolation of /api/billing', () => {
+  async function createAttemptOverHttp(token: string, planId: string): Promise<string> {
+    const res = await request(app)
+      .post('/api/billing/attempts')
+      .set(cookie(token))
+      .send({ planId, period: 'mensual', acceptances: await currentAcceptances() });
+    expect(res.status).toBe(201);
+    return res.body.reference as string;
+  }
+
+  beforeEach(async () => {
+    await asegurarIndicesBilling();
+    resetTokenCacheForTests();
+  });
+
+  it('GET /attempts/<ref of B> with A token → 404; with B token → 200', async () => {
+    const A = await createTenantWithPrincipal();
+    const B = await createTenantWithPrincipal();
+    const planId = await createPayablePlan('Iso1');
+    for (const t of [A, B]) {
+      await request(app).put('/api/billing/fiscal-profile').set(cookie(t.token)).send(validProfile());
+    }
+    const refB = await createAttemptOverHttp(B.token, planId);
+    const fromA = await request(app).get(`/api/billing/attempts/${refB}`).set('Cookie', `token=${A.token}`);
+    expect(fromA.status).toBe(404);
+    const fromB = await request(app).get(`/api/billing/attempts/${refB}`).set('Cookie', `token=${B.token}`);
+    expect(fromB.status).toBe(200);
+  });
+
+  it('GET /payments only lists the payments of the token tenant', async () => {
+    const A = await createTenantWithPrincipal();
+    const B = await createTenantWithPrincipal();
+    const planId = await createPayablePlan('Iso2');
+    for (const t of [A, B]) {
+      await request(app).put('/api/billing/fiscal-profile').set(cookie(t.token)).send(validProfile());
+    }
+    const refA = await createAttemptOverHttp(A.token, planId);
+    await createAttemptOverHttp(B.token, planId);
+    const res = await request(app).get('/api/billing/payments').set('Cookie', `token=${A.token}`);
+    expect(res.body.total).toBe(1);
+    expect(res.body.data.map((p: { reference: string }) => p.reference)).toEqual([refA]);
+  });
+
+  it('PUT /fiscal-profile only modifies the token tenant', async () => {
+    const A = await createTenantWithPrincipal('activo', '111');
+    const B = await createTenantWithPrincipal('activo', '222');
+    const res = await request(app)
+      .put('/api/billing/fiscal-profile')
+      .set(cookie(A.token))
+      .send(validProfile());
+    expect(res.status).toBe(200);
+    expect((await Tenant.findById(A.tenantId).lean())?.fiscalProfile?.legalName).toBe(
+      'Empresa de Prueba SAS',
+    );
+    const b = await Tenant.findById(B.tenantId).lean();
+    expect(b?.fiscalProfile).toBeUndefined();
+    expect(b?.nit).toBe('222');
+  });
+
+  it('a tenantId in body, query or params does not change who is affected', async () => {
+    const A = await createTenantWithPrincipal();
+    const B = await createTenantWithPrincipal();
+    // body: the strict schema rejects it and B receives nothing.
+    const withBody = await request(app)
+      .put('/api/billing/fiscal-profile')
+      .set(cookie(A.token))
+      .send({ ...validProfile(), tenantId: B.tenantId });
+    expect(withBody.status).toBe(400);
+    expect((await Tenant.findById(B.tenantId).lean())?.fiscalProfile).toBeUndefined();
+    // query: ignored; the list is still the token tenant's.
+    const planId = await createPayablePlan('Iso3');
+    await request(app).put('/api/billing/fiscal-profile').set(cookie(B.token)).send(validProfile());
+    await createAttemptOverHttp(B.token, planId);
+    const withQuery = await request(app)
+      .get(`/api/billing/payments?tenantId=${B.tenantId}`)
+      .set('Cookie', `token=${A.token}`);
+    expect(withQuery.status).toBe(200);
+    expect(withQuery.body.total).toBe(0);
   });
 });

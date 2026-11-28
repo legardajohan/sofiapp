@@ -256,6 +256,19 @@ const EnvSchema = z.object({
   WOMPI_INTEGRITY_SECRET: z.string().min(1).optional(),
   WOMPI_REDIRECT_URL: z.string().url().optional(),
   WOMPI_HTTP_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
+  // URL publica de ESTE backend (HU-BILL-01): con ella el panel de pagos muestra la URL de eventos
+  // que se registra a mano en Wompi. Opcional: sin ella el panel la marca como no configurada.
+  API_PUBLIC_URL: z.string().url().optional(),
+
+  // ─── Tenant billing (HU-BILL-02) ─────────────────────────────────────────────────
+  // SofiApp legal documents: URL and current version. Bumping a version forces re-acceptance.
+  LEGAL_TERMS_URL: z.string().url().default('https://landing-page-sofiapp-final.vercel.app/#terminos'),
+  LEGAL_PRIVACY_URL: z.string().url().default('https://landing-page-sofiapp-final.vercel.app/#terminos'),
+  LEGAL_DATA_POLICY_URL: z.string().url().default('https://landing-page-sofiapp-final.vercel.app/#terminos'),
+  LEGAL_TERMS_VERSION: z.string().min(1).default('2026-11'),
+  LEGAL_POLICY_VERSION: z.string().min(1).default('2026-11'),
+  // Lifetime (minutes) of the signed payment attempt sent to Wompi.
+  BILLING_CHECKOUT_TTL_MIN: z.coerce.number().int().min(5).max(120).default(30),
 
   // ─── Seguridad HTTP (HT-PAY-05) ──────────────────────────────────────────────────
   // Saltos de proxy de confianza para `req.ip`: 1 con Nginx, 2 con Cloudflare proxied delante de

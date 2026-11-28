@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import axios from 'axios';
+import { Eye, EyeOff } from 'lucide-react';
 import { login as loginRequest, type LoginDTO } from './api.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import loginIllustration from '../../assets/undraw_chat_qmyo.svg';
@@ -35,6 +36,7 @@ export function LoginPage(): React.ReactElement {
 
   const [form, setForm] = useState<LoginDTO>({ email: '', password: '' });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const loginMutation = useMutation({
     mutationFn: loginRequest,
@@ -126,17 +128,28 @@ export function LoginPage(): React.ReactElement {
               <label className="block text-sm font-medium text-foreground mb-1" htmlFor="password">
                 Contraseña
               </label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={form.password}
-                onChange={handleChange('password')}
-                placeholder="••••••••"
-                aria-invalid={hasError}
-                className={inputClass}
-              />
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  required
+                  value={form.password}
+                  onChange={handleChange('password')}
+                  placeholder="••••••••"
+                  aria-invalid={hasError}
+                  className={`${inputClass} pr-10`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  aria-pressed={showPassword}
+                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-muted-foreground transition-[color,transform] duration-150 ease-out hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 active:scale-[0.92]"
+                >
+                  {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+                </button>
+              </div>
             </div>
 
             {errorMsg && (

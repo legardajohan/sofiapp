@@ -23,6 +23,8 @@ import {
   CAMPAIGN_SCHEDULED_START_JOB,
   CAMPAIGN_SWEEP_SCHEDULER_ID,
   MEDIA_INGEST_QUEUE_NAME,
+  PAYMENTS_QUEUE_NAME,
+  PAYMENT_EVENT_JOB,
   TEMPLATE_QUEUE_NAME,
   TEMPLATE_STATUS_JOB,
   TEMPLATE_SYNC_SCHEDULER_ID,
@@ -41,6 +43,8 @@ import type {
   TemplateStatusJobData,
   TemplateSyncTenantJobData,
 } from './features/whatsapp-template/whatsapp-template.types.js';
+import { processPaymentEventJob } from './workers/payment-event.processor.js';
+import type { WompiEventJobData } from './features/billing/billing.types.js';
 import { processInboundJob, type InboundJobData } from './workers/inbound-message.processor.js';
 import { processKbIndexJob } from './workers/kb-index.processor.js';
 import { processAiReplyJob, type AiReplyJobData } from './workers/ai-reply.processor.js';
@@ -187,6 +191,19 @@ const templateWorker = new Worker<
   { connection: redisConnection, concurrency: 2 },
 );
 
+// Eventos del webhook de Wompi (HT-PAY-02). La cola queda lista para la conciliación (HT-PAY-03).
+const paymentsWorker = new Worker(
+  PAYMENTS_QUEUE_NAME,
+  async (job) => {
+    if (job.name === PAYMENT_EVENT_JOB) {
+      await processPaymentEventJob(job.data as WompiEventJobData);
+      return;
+    }
+    logger.warn('payments: job desconocido', { name: job.name });
+  },
+  { connection: redisConnection, concurrency: 5 },
+);
+
 const workers = [
   inboundWorker,
   llmWorker,
@@ -197,6 +214,7 @@ const workers = [
   flowRuntimeWorker,
   mediaIngestWorker,
   templateWorker,
+  paymentsWorker,
 ];
 
 for (const w of workers) {

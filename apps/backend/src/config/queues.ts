@@ -51,6 +51,16 @@ export const TEMPLATE_SYNC_SWEEP_JOB = 'sync-sweep';
 export const TEMPLATE_SYNC_TENANT_JOB = 'sync-tenant';
 export const TEMPLATE_SYNC_SCHEDULER_ID = 'template-sync-sweep';
 
+// HT-PAY-02 — eventos del webhook de Wompi. Cola propia: HT-PAY-03 le agregará la conciliación.
+export const PAYMENTS_QUEUE_NAME = 'payments';
+export const PAYMENT_EVENT_JOB = 'wompi-event';
+export const PAYMENT_EVENT_JOB_OPTS = {
+  attempts: 5,
+  backoff: { type: 'exponential', delay: 1000 },
+  removeOnComplete: 1000,
+  removeOnFail: 5000,
+} as const;
+
 const connection = { url: env.REDIS_URL };
 
 export const inboundQueue = new Queue(INBOUND_QUEUE_NAME, { connection });
@@ -60,3 +70,4 @@ export const flowRuntimeQueue = new Queue(FLOW_RUNTIME_QUEUE_NAME, { connection 
 export const campaignQueue = new Queue(CAMPAIGN_QUEUE_NAME, { connection });
 export const mediaIngestQueue = new Queue(MEDIA_INGEST_QUEUE_NAME, { connection });
 export const templateQueue = new Queue(TEMPLATE_QUEUE_NAME, { connection });
+export const paymentsQueue = new Queue(PAYMENTS_QUEUE_NAME, { connection });

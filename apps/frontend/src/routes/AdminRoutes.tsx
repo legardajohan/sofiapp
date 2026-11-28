@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore.js';
 import { AdminTenantsPage } from '../features/admin-tenants/pages/AdminTenantsPage.js';
 import { AdminPlansPage } from '../features/admin-plans/pages/AdminPlansPage.js';
+import { AdminBillingPage } from '../features/admin-billing/pages/AdminBillingPage.js';
 import { Loading } from '../components/Loading.js';
 
 // Diferida: arrastra recharts, que Empresas y Planes no necesitan descargar (HU-SAAS-03).
@@ -23,6 +24,7 @@ export default function AdminRoutes() {
     <Routes>
       <Route path="tenants" element={<AdminTenantsPage />} />
       <Route path="plans" element={<AdminPlansPage />} />
+      <Route path="billing" element={<AdminBillingPage />} />
       <Route
         path="metrics"
         element={

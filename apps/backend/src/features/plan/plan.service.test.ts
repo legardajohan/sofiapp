@@ -25,16 +25,16 @@ async function crearTenant(slug: string, planId?: string) {
 describe('plan.service — HU-SAAS-02', () => {
   describe('createPlan', () => {
     it('crea un plan con límites y precio', async () => {
-      const plan = await createPlan({ nombre: 'Básico', periodicidad: 'mensual', limites, precio: 0 });
+      const plan = await createPlan({ nombre: 'Básico', limites, precio: 0 });
       expect(plan._id).toBeDefined();
       expect(plan.limites.leads).toBe(500);
       expect(plan.activo).toBe(true);
     });
 
     it('lanza AppError 409 si el nombre ya existe', async () => {
-      await createPlan({ nombre: 'Pro', periodicidad: 'mensual', limites, precio: 0 });
+      await createPlan({ nombre: 'Pro', limites, precio: 0 });
       await expect(
-        createPlan({ nombre: 'Pro', periodicidad: 'mensual', limites, precio: 0 }),
+        createPlan({ nombre: 'Pro', limites, precio: 0 }),
       ).rejects.toMatchObject({
         statusCode: 409,
       });
@@ -76,7 +76,7 @@ describe('plan.service — HU-SAAS-02', () => {
     });
 
     it('actualiza un límite sin pisar el resto del subdocumento', async () => {
-      const created = await createPlan({ nombre: 'Estándar', periodicidad: 'mensual', limites, precio: 0 });
+      const created = await createPlan({ nombre: 'Estándar', limites, precio: 0 });
       const updated = await updatePlan(created._id, { limites: { mensajesMes: 9999 } });
       expect(updated.limites.mensajesMes).toBe(9999);
       expect(updated.limites.leads).toBe(500); // intacto
@@ -89,7 +89,7 @@ describe('plan.service — HU-SAAS-02', () => {
       for (const [i, n] of [3, 10, 20].entries()) {
         const plan = await createPlan({
           nombre: `Var${i}`,
-          periodicidad: 'mensual',
+         
           limites: { ...limites, administradores: n },
           precio: 0,
         });
@@ -102,7 +102,7 @@ describe('plan.service — HU-SAAS-02', () => {
       await expect(
         createPlan({
           nombre: 'Excede',
-          periodicidad: 'mensual',
+         
           limites: { ...limites, administradores: 10 },
           precio: 0,
         }),
@@ -118,7 +118,7 @@ describe('plan.service — HU-SAAS-02', () => {
 
     it('AUTH-05: al crear, administradores no puede superar a usuarios (Zod)', () => {
       const body = (u: number, a: number): unknown => ({
-        body: { nombre: 'Rel', periodicidad: 'mensual', limites: { ...limites, usuarios: u, administradores: a }, precio: 0 },
+        body: { nombre: 'Rel', limites: { ...limites, usuarios: u, administradores: a }, precio: 0 },
       });
       expect(createPlanSchema.safeParse(body(5, 6)).success).toBe(false);
       expect(createPlanSchema.safeParse(body(5, 5)).success).toBe(true);
@@ -126,7 +126,7 @@ describe('plan.service — HU-SAAS-02', () => {
 
     it('AUTH-05: al editar, compara contra los límites guardados (400)', async () => {
       await updateSettings({ maxAdministradoresPorPlan: 100 });
-      const plan = await createPlan({ nombre: 'Rel', periodicidad: 'mensual', limites, precio: 0 });
+      const plan = await createPlan({ nombre: 'Rel', limites, precio: 0 });
       await expect(updatePlan(plan._id, { limites: { administradores: 4 } })).rejects.toMatchObject({ statusCode: 400 });
       await expect(updatePlan(plan._id, { limites: { usuarios: 2 } })).rejects.toMatchObject({ statusCode: 400 });
       const ok = await updatePlan(plan._id, { limites: { usuarios: 10, administradores: 4 } });
@@ -138,7 +138,7 @@ describe('plan.service — HU-SAAS-02', () => {
     it('guarda los perfiles base habilitados en el plan', async () => {
       const plan = await createPlan({
         nombre: 'ConPerfiles',
-        periodicidad: 'mensual',
+       
         limites,
         perfilesPermitidos: ['vendedor', 'coordinador'],
         precio: 0,
@@ -149,7 +149,7 @@ describe('plan.service — HU-SAAS-02', () => {
     it('cambiar perfilesPermitidos NO altera limites.administradores', async () => {
       const created = await createPlan({
         nombre: 'PerfilesVsAdmins',
-        periodicidad: 'mensual',
+       
         limites: { ...limites, administradores: 7 },
         perfilesPermitidos: ['vendedor'],
         precio: 0,

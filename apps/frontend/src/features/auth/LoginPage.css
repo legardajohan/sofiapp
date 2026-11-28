@@ -5,6 +5,13 @@
    1000px, usando tokens (hsl(var(--...))) para respetar light y dark.
    ============================================================= */
 
+/* Edge/IE pintan su propio ojo en los input de contraseña: se oculta para que no haya dos
+   (el botón de lucide de LoginPage es el único control de mostrar/ocultar). */
+.sofia-input::-ms-reveal,
+.sofia-input::-ms-clear {
+  display: none;
+}
+
 .sofia-input:-webkit-autofill,
 .sofia-input:-webkit-autofill:hover,
 .sofia-input:-webkit-autofill:focus,

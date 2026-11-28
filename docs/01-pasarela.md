@@ -20,9 +20,9 @@ propios clientes.
 |---|---|
 | D1 | Una sola cuenta Wompi de SofiApp. Los tenants no configuran nada. Las llaves viven en **variables de entorno**, nunca en Mongo ni en la UI. |
 | D2 | Wompi va detrás de `IPaymentProvider` (`integrations/payments/`), con implementaciones `wompi` y `stub`, como `integrations/trm`. |
-| D3 | **El precio lo fija el superadmin** por plan y por periodo (con el descuento que quiera aplicar), y **ese es el monto que se cobra en Wompi**. Cada plan tiene `precios.{trimestral,semestral,anual}` en COP con IVA 19% incluido (string, ADR 0005). El backend lo lee del plan y lo convierte a `amountInCents` (entero) con `decimal.js`. El cliente nunca envía el monto. El costeo de HU-SAAS-02 (`precioSugeridoCop`) queda solo como referencia. |
+| D3 | **El precio lo fija el superadmin** por plan y por periodo (con el descuento que quiera aplicar), y **ese es el monto que se cobra en Wompi**. Cada plan tiene `precios.{mensual,trimestral,semestral,anual}` en COP con IVA 19% incluido (string, ADR 0005), todos **opcionales**: solo se cobran los periodos con precio. `Plan.precio` (USD) se conserva solo como referencia del costeo. El backend lo lee del plan y lo convierte a `amountInCents` (entero) con `decimal.js`. El cliente nunca envía el monto. El costeo de HU-SAAS-02 (`precioSugeridoCop`) queda solo como referencia. |
 | D4 | Un plan solo se activa con un evento cuyo checksum es válido **y** cuyo `amount_in_cents`, `currency` y `reference` coinciden con el intento guardado. La redirección de retorno nunca activa nada: solo consulta. |
-| D5 | Solo hay **tres periodos: trimestral (3 meses), semestral (6) y anual (12)**. No hay periodo mensual. El admin elige plan + periodo al pagar, y la vigencia es la duración del periodo pagado. Si paga antes de vencer, la nueva vigencia se suma desde `vigenciaHasta`, no desde hoy. |
+| D5 | Hay **cuatro periodos: mensual (1 mes), trimestral (3), semestral (6) y anual (12)** (enmendada por ADR 0023). El admin elige plan + periodo al pagar, y la vigencia es la duración del periodo pagado. Si paga antes de vencer, la nueva vigencia se suma desde `vigenciaHasta`, no desde hoy. |
 | D6 | Al vencer sin pago, la suscripción pasa a `vencida` (lo marca el barrido). **No** se suspende el tenant: lo decide el superadmin. |
 | D7 | Paga el **usuario principal** del tenant (AUTH-05). Las rutas de billing **no** usan `requireActiveTenant`, porque un tenant en prueba, suspendido o vencido debe poder pagar. |
 | D8 | La referencia es opaca y aleatoria (`SOFI-<base32 ≥ 20>`), única, y no incluye el `tenantId`. El tenant se resuelve buscando el pago por su referencia. |
@@ -120,25 +120,29 @@ tests de aislamiento en verde.
 - Muestra el entorno, si cada llave está presente y bien formada (sin mostrarla, solo enmascarada),
   una prueba de conectividad con `GET /merchants/info` y la URL de eventos que se configura en
   Wompi.
-- **Precios por periodo (D3, D5):** el formulario de plan del superadmin gana tres precios en COP con
-  IVA incluido: trimestral, semestral y anual. Son obligatorios para que el plan se pueda pagar.
-  Opcionalmente, la UI muestra el descuento implícito frente a 3 × el trimestral mensualizado
+- **Precios por periodo (D3, D5):** el formulario de plan del superadmin gana cuatro precios en COP con
+  IVA incluido: mensual, trimestral, semestral y anual. Son opcionales; un plan activo con al menos
+  uno es **pagable**. La UI muestra el ahorro implícito frente a pagar el mensual los mismos meses
   (solo informativo, no se guarda).
-- **Migración del modelo de planes:** se retira `Plan.precio: Number` y el campo `periodicidad`
-  único (con `mensual`). Ahora el periodo lo elige el admin al pagar. Hace falta un script de
-  migración para los planes existentes y revisar las pantallas de HU-SAAS-02 que leen esos campos.
+- **Migración del modelo de planes:** se retira el campo `periodicidad` único. `Plan.precio` (USD)
+  **se conserva** como referencia del costeo (lo usan la asignación manual y el margen). El periodo
+  lo elige el admin al pagar. Lo cubre el script `migrate:precios-plan`.
 - Cambiar un precio solo afecta a los cobros futuros: el pago guarda un snapshot del precio
   (no retroactividad, CA-24 de HU-SAAS-02).
 
 ### HU-BILL-02 — Selección y pago por el admin
-- Pantalla de planes → aceptación de los **términos de SofiApp y de la política de datos** (Habeas
-  Data, Ley 1581) más los dos tokens de aceptación de Wompi → **datos fiscales** (razón social,
-  NIT/CC + DV, dirección, municipio, correo de facturación, responsabilidad fiscal).
-- `POST /api/billing/intentos` crea el `payment` en `PENDIENTE` y devuelve los parámetros firmados
-  del Widget. El cuerpo **solo lleva `planId` y `periodo`** (`trimestral|semestral|anual`): el
-  monto nunca viene del cliente.
+- **Solo el usuario principal** (AUTH-05) ve y usa la facturación; el menú oculta el ítem a los demás.
+- Pantalla `/settings/billing`: periodo y plan → **datos fiscales** (razón social, NIT/CC + DV
+  validado, dirección, departamento y municipio como texto, correo de facturación, responsabilidad
+  fiscal) → aceptación de los **términos de SofiApp y de la política de datos** (Habeas Data, Ley
+  1581) más los dos tokens de aceptación de Wompi.
+- Los datos fiscales viven en el **tenant** (`fiscalProfile`, reutilizables y editables) y se
+  **congelan** en cada pago (`fiscalData`), igual que el precio.
+- `POST /api/billing/attempts` crea el `payment` en `PENDIENTE` y devuelve los parámetros firmados
+  del Widget. El cuerpo **solo lleva `planId`, `period` y las aceptaciones** (`mensual|trimestral|
+  semestral|anual`): el monto nunca viene del cliente.
 - Un solo intento `PENDIENTE` vigente por tenant: se reutiliza o se expira el anterior.
-- Pantalla de retorno: hace polling a `GET /api/billing/intentos/:reference`, que consulta el estado
+- Pantalla de retorno: hace polling a `GET /api/billing/attempts/:reference`, que consulta el estado
   real y nunca confía en los query params de la redirección.
 - Frontend: skills de diseño + shadcn/ui, light y dark (regla 7).
 
@@ -229,5 +233,6 @@ tests de aislamiento en verde.
 3. **HT-PAY-03:** los valores concretos de N (frecuencia del barrido), X (antigüedad para consultar)
    y la expiración del checkout (sugerido: 5 min, 15 min y 30 min).
 4. **HU-BILL-04:** con cuántos días de anticipación se cobra la renovación (sugerido: 3).
-5. **HU-BILL-01:** qué pasa con los tenants que hoy tienen un plan `mensual` asignado a mano al
-   migrar (sugerido: mantener su vigencia y pasarlos a trimestral en el siguiente pago).
+5. ~~**HU-BILL-01:** qué pasa con los tenants que hoy tienen un plan `mensual` asignado a mano.~~
+   **Resuelta (ADR 0023):** el mensual vuelve a ser un periodo válido; no se tocan, y su próximo pago
+   puede ser mensual.

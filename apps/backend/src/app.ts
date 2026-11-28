@@ -34,11 +34,14 @@ import platformSettingsRoutes from './features/platform-settings/platform-settin
 import exchangeRateRoutes from './features/exchange-rate/exchange-rate.routes.js';
 import costCatalogRoutes from './features/cost-catalog/cost-catalog.routes.js';
 import adminMetricsRoutes from './features/admin-metrics/admin-metrics.routes.js';
+import billingAdminRoutes from './features/billing/billing-admin.routes.js';
+import billingRoutes from './features/billing/billing.routes.js';
 import reportsRoutes from './features/reports/reports.routes.js';
 import activityRoutes from './features/activity/activity.routes.js';
 import channelRoutes from './features/channel/channel.routes.js';
 import messageRoutes from './features/message/message.routes.js';
 import webhookRoutes from './features/webhook/webhook.routes.js';
+import wompiWebhookRoutes from './features/billing/wompi-webhook.routes.js';
 import clienteRoutes from './features/cliente/cliente.routes.js';
 import contactNoteRoutes from './features/contact-note/contact-note.routes.js';
 import contactOptionRoutes from './features/contact-option/contact-option.routes.js';
@@ -82,9 +85,9 @@ app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
 // acto si el orden se rompe.
 app.use('/api/webhooks/whatsapp', webhookRoutes);
 
-// Webhook de Wompi (HT-PAY-02 monta la ruta; aquí solo el límite). También ANTES de
-// `express.json()`: corta el abuso sin leer ni parsear el cuerpo. Falla abierto si Redis cae.
-app.use('/api/webhooks/wompi', crearLimitadorWebhookPagos());
+// Webhook de Wompi (HT-PAY-02): limitador → rutas. También ANTES de `express.json()`: el limitador
+// corta el abuso sin leer el cuerpo (falla abierto si Redis cae) y la ruta trae su propio parser.
+app.use('/api/webhooks/wompi', crearLimitadorWebhookPagos(), wompiWebhookRoutes);
 
 app.use(express.json());
 app.use(cookieParser());
@@ -104,6 +107,7 @@ app.use('/api/admin/platform-settings', platformSettingsRoutes);
 app.use('/api/admin/exchange-rate', exchangeRateRoutes);
 app.use('/api/admin/cost-items', costCatalogRoutes);
 app.use('/api/admin/metrics', adminMetricsRoutes);
+app.use('/api/admin/billing', billingAdminRoutes);
 
 // Rutas tenant-aware (fase 2+)
 app.use('/api/channels/whatsapp', channelRoutes);
@@ -126,6 +130,7 @@ app.use('/api/media', mediaRoutes);
 app.use('/api/tags', tagRoutes);
 // Ajustes de la propia empresa (HU-MARK-07): `/me`, el tenant sale del token.
 app.use('/api/tenants/me', tenantAjustesRoutes);
+app.use('/api/billing', billingRoutes);
 app.use('/api/leads', leadRoutes);
 app.use('/api/estados', estadoRoutes);
 app.use('/api/pipeline', pipelineRoutes);

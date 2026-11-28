@@ -28,6 +28,7 @@ marca al anterior como *Reemplazado*.
 | [0020](0020-recordatorios-por-barrido.md) | Recordatorios del Organizador: estado derivado en la nota y barrido del worker | Aceptada |
 | [0021](0021-modelo-de-cobro-wompi.md) | Modelo de cobro y proveedor de pagos (Wompi) | Aceptada |
 | [0022](0022-tenant-por-referencia-wompi.md) | Tenant resuelto por referencia en el webhook de Wompi | Aceptada |
+| [0023](0023-periodo-mensual.md) | Periodo de cobro mensual (enmienda D5 de ADR 0021) | Aceptada |
 
 ## Convención
 

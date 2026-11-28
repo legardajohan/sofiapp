@@ -20,7 +20,8 @@ el cliente, el webhook y la UI.
    que se cobra. El backend lo lee del plan; **el cliente nunca envía el monto**. (D3)
 4. **Un plan solo se activa con un evento de checksum válido** cuyo monto, moneda y referencia
    coinciden con el intento guardado. La redirección de retorno solo consulta. (D4)
-5. **Tres periodos: trimestral (3 meses), semestral (6) y anual (12).** No hay mensual. Si paga antes
+5. **Cuatro periodos: mensual (1 mes), trimestral (3), semestral (6) y anual (12).** *(Enmendada por
+   [ADR 0023](0023-periodo-mensual.md): el texto original excluía el mensual.)* Si paga antes
    de vencer, la vigencia se suma desde `vigenciaHasta`. (D5)
 6. **Al vencer sin pago, la suscripción pasa a `vencida`**; no se suspende el tenant, lo decide el
    superadmin. (D6)

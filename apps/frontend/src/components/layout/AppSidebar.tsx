@@ -44,7 +44,7 @@ export function AppSidebar(): React.ReactElement | null {
   const location = useLocation();
   if (!user) return null;
 
-  const groups = navGroupsForRole(user.rol, user.rolEmpresa);
+  const groups = navGroupsForRole(user.rol, user.rolEmpresa, user.esPrincipal === true);
 
   function subActive(to: string): boolean {
     const [path, search] = to.split('?');

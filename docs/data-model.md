@@ -47,6 +47,17 @@
   // (rango personalizado de la audiencia «mensajes recientes»). La edita su admin con
   // PATCH /api/tenants/me/ajustes. Ausente en tenants anteriores = default.
   zonaHoraria: String,            // default "America/Bogota"
+  // HU-BILL-02: datos para la factura DIAN, editados por el usuario principal con
+  // PUT /api/billing/fiscal-profile. Opcional hasta que se guarda; con NIT sincroniza `nit`.
+  fiscalProfile: {
+    documentType: "NIT" | "CC" | "CE" | "PP",
+    documentNumber: String,       // solo dígitos para NIT/CC; alfanumérico para CE/PP
+    checkDigit: String | null,    // 1 dígito, solo NIT (módulo 11 DIAN)
+    legalName: String, billingEmail: String, phone: String,
+    address: String, state: String, city: String,   // texto libre (sin DIVIPOLA)
+    taxResponsibilities: ("O-13" | "O-15" | "O-23" | "O-47" | "R-99-PN")[],   // ≥ 1
+    updatedAt: Date
+  }?,
   createdAt, updatedAt
 }
 // Índices: { slug: 1 } unique
@@ -63,7 +74,10 @@
     leads: Number,                // total acumulado de clientes/leads del tenant
     campanasMes: Number           // campañas lanzadas por periodo
   },
-  precio: Number,
+  precio: Number,                 // USD, REFERENCIA del costeo (no es lo que se cobra)
+  precios: {                      // COP con IVA incluido, Decimal128, todos opcionales (ADR 0023)
+    mensual: Decimal128?, trimestral: Decimal128?, semestral: Decimal128?, anual: Decimal128?
+  },                              // `pagable` (activo + algún precio) es derivado, no se persiste
   costoEstimado: Number?,         // para rentabilidad: margen = precio - costoEstimado
   activo: Boolean,                // default true
   createdAt, updatedAt
@@ -127,6 +141,12 @@
     tokenAceptacionWompi, tokenDatosPersonalesWompi, versionTerminosSofi,
     versionPoliticaDatos, aceptadoEn: Date, ip: String
   },
+  // HU-BILL-02: copia del perfil fiscal al crear el intento (para la factura DIAN, HU-BILL-07).
+  // Un cambio posterior del perfil no altera lo que se factura. Ausente en pagos anteriores.
+  fiscalData: {
+    documentType, documentNumber, checkDigit, legalName, billingEmail, phone,
+    address, state, city, taxResponsibilities: [String]
+  }?,
   expiraEn: Date,
   intentadoPor: ObjectId,         // ref User (usuario principal, AUTH-05)
   finalizadoEn: Date | null,

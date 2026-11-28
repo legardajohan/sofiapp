@@ -65,6 +65,7 @@ export async function crearPagoPendiente(
         },
         estado: 'PENDIENTE',
         aceptaciones: dto.aceptaciones,
+        ...(dto.fiscalData ? { fiscalData: dto.fiscalData } : {}),
         expiraEn: dto.expiraEn,
         intentadoPor: new Types.ObjectId(dto.intentadoPor),
       });
@@ -152,4 +153,31 @@ export async function transicionarPago(
     resultado: actual.estado === hacia ? 'sin_cambio' : 'rechazada',
     pago: aPaymentResponse(actual),
   };
+}
+
+/**
+ * PENDING de Wompi (PSE en curso): fija `providerTransactionId` y `metodo` si aún faltaban, sin
+ * cambiar el estado. Condicional: no pisa un pago ya terminal ni un id ya guardado.
+ */
+export async function completarDatosProveedor(
+  tenantId: string,
+  paymentId: string,
+  datos: { providerTransactionId: string; metodo: string | null },
+): Promise<boolean> {
+  if (!Types.ObjectId.isValid(paymentId)) return false;
+  try {
+    const res = await findOneAndUpdateScoped(
+      Payment,
+      tenantId,
+      { _id: paymentId, estado: 'PENDIENTE', providerTransactionId: null },
+      { $set: { providerTransactionId: datos.providerTransactionId, metodo: datos.metodo } },
+      { new: true },
+    )
+      .lean<PagoLean>()
+      .exec();
+    return res !== null;
+  } catch (err) {
+    if (esDuplicado(err, 'providerTransactionId')) return false;
+    throw err;
+  }
 }

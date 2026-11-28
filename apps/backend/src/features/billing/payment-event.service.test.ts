@@ -27,7 +27,7 @@ describe('HT-PAY-04 — payment-event.service', () => {
     const a = await registrarEvento(evento('k1'));
     expect(a.nuevo).toBe(true);
     const b = await registrarEvento(evento('k1'));
-    expect(b).toEqual({ nuevo: false });
+    expect(b).toMatchObject({ nuevo: false, procesado: false, resultado: null });
     expect(await PaymentEvent.countDocuments({})).toBe(1);
   });
 

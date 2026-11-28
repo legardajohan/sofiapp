@@ -3,6 +3,7 @@ import { PaymentEvent } from './payment-event.model.js';
 import type {
   RegistrarEventoDTO,
   RegistrarEventoResult,
+  ResultadoEvento,
   ResultadoProcesoEvento,
 } from './billing.types.js';
 
@@ -24,8 +25,17 @@ export async function registrarEvento(datos: RegistrarEventoDTO): Promise<Regist
     const doc = await PaymentEvent.create({ ...datos, recibidoEn: new Date() });
     return { nuevo: true, eventoId: doc._id.toString() };
   } catch (err) {
-    if (esDuplicado(err)) return { nuevo: false };
-    throw err;
+    if (!esDuplicado(err)) throw err;
+    const previo = await PaymentEvent.findOne({ claveIdempotencia: datos.claveIdempotencia })
+      .select({ procesadoEn: 1, resultado: 1 })
+      .lean<{ _id: Types.ObjectId; procesadoEn: Date | null; resultado: ResultadoEvento | null }>()
+      .exec();
+    return {
+      nuevo: false,
+      eventoId: previo ? previo._id.toString() : null,
+      procesado: !!previo?.procesadoEn,
+      resultado: previo?.resultado ?? null,
+    };
   }
 }
 

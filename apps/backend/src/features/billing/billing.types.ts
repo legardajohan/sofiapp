@@ -6,12 +6,19 @@ import type {
   OrigenSuscripcion,
   PeriodoCobro,
 } from '@sofiapp/shared';
+import type { IFiscalProfile } from '../tenant/tenant.types.js';
+import type {
+  EventoProveedor,
+  TokensAceptacion,
+} from '../../integrations/payments/payment-provider.interface.js';
 
 /**
- * Dominio de la pasarela de pagos (HT-PAY-04, ADR 0021/0022). Este feature **no tiene controller ni
- * routes** a propósito: los endpoints `/api/billing/*` llegan con HU-BILL-02 y el webhook con
- * HT-PAY-02. Aquí solo hay modelos y funciones de dominio.
+ * Payment gateway domain (HT-PAY-04, ADR 0021/0022). The tenant endpoints (`/api/billing/*`) belong
+ * to HU-BILL-02; the webhook belongs to HT-PAY-02.
  */
+
+/** Fiscal profile frozen on the payment (without `updatedAt`). */
+export type IFiscalData = Omit<IFiscalProfile, 'updatedAt'>;
 
 export interface IAceptaciones {
   /** `presigned_acceptance.acceptance_token` de Wompi. */
@@ -66,6 +73,8 @@ export interface IPayment {
   metodo: string | null;
   detalleProveedor: string | null;
   aceptaciones: IAceptaciones;
+  /** Fiscal snapshot for the DIAN invoice (HU-BILL-02). Absent only on earlier payments. */
+  fiscalData?: IFiscalData;
   expiraEn: Date;
   /** userId del usuario principal (AUTH-05). */
   intentadoPor: Types.ObjectId;
@@ -124,6 +133,8 @@ export interface CrearPagoPendienteDTO {
   /** Del plan (HU-BILL-01); nunca del cliente. String COP con IVA incluido. */
   precioTotalCop: string;
   aceptaciones: IAceptaciones;
+  /** Copy of the fiscal profile in force when the attempt is created (HU-BILL-02). */
+  fiscalData?: IFiscalData;
   expiraEn: Date;
   intentadoPor: string;
 }
@@ -150,7 +161,9 @@ export interface RegistrarEventoDTO {
   entorno: 'test' | 'prod' | null;
 }
 
-export type RegistrarEventoResult = { nuevo: true; eventoId: string } | { nuevo: false };
+export type RegistrarEventoResult =
+  | { nuevo: true; eventoId: string }
+  | { nuevo: false; eventoId: string | null; procesado: boolean; resultado: ResultadoEvento | null };
 
 export interface ResultadoProcesoEvento {
   tenantId: string | null;
@@ -189,4 +202,107 @@ export interface ISubscriptionResponse {
   origen: OrigenSuscripcion | null;
   ultimoPagoId: string | null;
   renovacionAutomatica: boolean;
+}
+
+/** HT-PAY-02: lo único que viaja en el job: el evento ya autenticado (sin signature, sin body). */
+export interface WompiEventJobData {
+  claveIdempotencia: string;
+  evento: EventoProveedor;
+}
+
+export type ResultadoAplicacion = Extract<
+  ResultadoEvento,
+  'aplicado' | 'sin_cambio' | 'rechazado_transicion' | 'monto_no_coincide' | 'requiere_revision' | 'error'
+>;
+
+export interface AplicarTransaccionResult {
+  resultado: ResultadoAplicacion;
+  /** Estado final del payment tras aplicar. */
+  estadoPago: EstadoPago;
+}
+
+// ─── HU-BILL-02: /api/billing/* ─────────────────────────────────────────────────────
+
+/** What the client accepted. Mapped to the persisted `IAceptaciones` at the service boundary. */
+export interface IAcceptancesDTO {
+  wompiAcceptanceToken: string;
+  wompiPersonalDataToken: string;
+  sofiTermsVersion: string;
+  dataPolicyVersion: string;
+}
+
+export interface CreateAttemptDTO {
+  planId: string;
+  period: PeriodoCobro;
+  acceptances: IAcceptancesDTO;
+}
+
+export type SaveFiscalProfileDTO = IFiscalData;
+
+export interface IFiscalProfileResponse extends IFiscalData {
+  updatedAt: string | null;
+}
+
+export interface IFiscalProfileState {
+  profile: IFiscalProfileResponse;
+  complete: boolean;
+}
+
+export interface ICatalogPrice {
+  totalCop: string;
+  baseCop: string;
+  vatCop: string;
+  monthlyEquivalentCop: string;
+}
+
+/** Plan visible to the tenant: allow-list of fields, no costing data (HU-SAAS-02). */
+export interface ICatalogPlan {
+  id: string;
+  name: string;
+  description: string | null;
+  limits: { users: number; messagesPerMonth: number; leads: number; campaignsPerMonth: number };
+  prices: Partial<Record<PeriodoCobro, ICatalogPrice>>;
+}
+
+export interface IAttemptStatus {
+  reference: string;
+  status: EstadoPago;
+  period: PeriodoCobro;
+  plan: { id: string; name: string };
+  totalCop: string;
+  finishedAt: string | null;
+}
+
+export interface ILegalDocument {
+  type: 'terms' | 'privacy' | 'data-policy';
+  title: string;
+  url: string;
+  version: string;
+}
+
+export interface ITerms {
+  wompi: TokensAceptacion;
+  sofiapp: ILegalDocument[];
+}
+
+export interface ITenantSubscriptionResponse extends ISubscriptionResponse {
+  planName: string | null;
+}
+
+export interface IPaymentHistoryItem {
+  reference: string;
+  status: EstadoPago;
+  period: PeriodoCobro;
+  plan: { id: string; name: string };
+  totalCop: string;
+  method: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface IPaginatedPayments {
+  data: IPaymentHistoryItem[];
+  page: number;
+  limit: number;
+  total: number;
 }

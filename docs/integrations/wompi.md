@@ -62,6 +62,21 @@ SHA256( valores de signature.properties, en ese orden + timestamp + eventsSecret
 - Campos del evento: `event`, `data`, `environment` (`test`/`prod`), `timestamp`, `sent_at`,
   `signature`.
 
+**Recepción (HT-PAY-02)** — `POST /api/webhooks/wompi`, sin JWT, exento de CSRF y detrás del
+limitador de HT-PAY-05:
+
+1. Verifica el checksum (`verificarEvento`). Si no es válido, o el JSON es malformado → `401` sin
+   detalle y no se encola nada.
+2. **Primero encola y después responde `200`** (cola `payments`, job `wompi-event`). Si Redis falla
+   responde `500` para que Wompi reintente: solo reintenta 3 veces en 24 h, así que un `200` sin
+   encolar perdería la confirmación. (Difiere del webhook de Meta, que responde antes de encolar.)
+3. Clave de idempotencia: `sha256(evento|transaccionId|estadoProveedor)` en hex; `jobId = wompi-<hex>`
+   (sin `:`). El job lleva solo el `EventoProveedor`, nunca el body ni el `signature`.
+4. El worker registra el evento en `payment_events` (un duplicado ya procesado es un no-op), resuelve
+   el tenant por `reference` (ADR 0022), **re-consulta** la transacción (manda la API, no el evento)
+   y aplica el resultado. Un fallo de red o 5xx al consultar relanza y BullMQ reintenta (5 intentos,
+   backoff exponencial); los fallos de negocio quedan como `resultado` del evento.
+
 ## 5. Estados de la transacción y su mapeo
 
 | Wompi (`status`) | `EstadoPago` de SofiApp | Nota |
@@ -87,6 +102,19 @@ Un estado desconocido **no** debe mover el pago: se registra el evento con resul
 - Al crear una transacción o fuente de pago se envían como `acceptance_token` y
   `accept_personal_auth`. SofiApp los guarda en `payments.aceptaciones`, junto con la versión de
   términos propia, la fecha y la IP.
+- **Aceptaciones versionadas (HU-BILL-02).** `GET /api/billing/terms` devuelve los dos tokens de
+  Wompi (caché de 10 min por proceso) y los 3 documentos de SofiApp (términos, privacidad y
+  tratamiento de datos) con su versión. `POST /api/billing/attempts` exige que `versionTerminosSofi` y
+  `versionPoliticaDatos` sean las vigentes (`LEGAL_TERMS_VERSION` / `LEGAL_POLICY_VERSION`) y que
+  los dos tokens sean los que Wompi devuelve hoy; si no, `409 «Los términos cambiaron; acéptalos de
+  nuevo»` (antes de rechazar se refresca una vez la caché, porque los tokens rotan). La IP sale de
+  `req.ip` (confiable por `TRUST_PROXY_HOPS`).
+- **Retorno.** La URL de retorno que se firma es `WOMPI_REDIRECT_URL?ref=<reference>`
+  (`CrearIntentoParams.redirectUrl`). La referencia es opaca y solo sirve como llave de búsqueda
+  *scoped*; el `id` de transacción que agrega Wompi se ignora y ningún query param decide un estado
+  (`GET /api/billing/attempts/:reference` consulta la pasarela, como máximo cada 5 s por pago).
+- **Documentos legales.** `LEGAL_TERMS_URL`, `LEGAL_PRIVACY_URL` y `LEGAL_DATA_POLICY_URL`
+  (default: `https://landing-page-sofiapp-final.vercel.app/#terminos`); cambiar de dominio no toca código.
 
 ## 7. Dónde se aplica en el código
 
@@ -95,7 +123,21 @@ Un estado desconocido **no** debe mover el pago: se registra el evento con resul
 | Modelos, estados, referencia, centavos/IVA, resolución por referencia | HT-PAY-04 |
 | `IPaymentProvider`, firma, cliente HTTP, validación de llaves en `env.ts` | HT-PAY-01 |
 | Webhook, checksum, cola `payments` | HT-PAY-02 |
+| `aplicarTransaccionProveedor` (`payment.aplicacion.ts`): único lugar que convierte una transacción en una transición (D4, mapa de estados, `ANULADO` sobre `APROBADO` → `requiere_revision`). Lo usa `workers/payment-event.processor.ts`; lo reutilizarán BILL-02 y PAY-03 | HT-PAY-02 |
 | Conciliación y expiración | HT-PAY-03 |
+
+## Panel de la integración (HU-BILL-01)
+
+`GET /api/admin/billing/integracion` (solo superadmin) devuelve el proveedor, el entorno, las cuatro
+llaves (`presente`, `formatoValido` según `PREFIJOS_WOMPI`, `mascara`), la URL de eventos y la de
+retorno. De las llaves pública y privada se muestran el prefijo y los últimos 4 caracteres; de los
+secretos, **solo** el prefijo. Nunca se devuelve una llave completa ni se muestra una con el prefijo
+equivocado. `POST /api/admin/billing/integracion/prueba` sondea la conectividad
+(`GET /merchants/info`) y responde `{ ok, latenciaMs, mensaje }` con un mensaje fijo por caso, nunca el
+cuerpo de Wompi.
+
+La URL de eventos sale de `API_PUBLIC_URL` + `/api/webhooks/wompi`; se registra a mano en el panel de
+Wompi. Los periodos de cobro son cuatro (mensual, trimestral, semestral, anual; ADR 0023).
 
 ## 8. Variables de entorno (HT-PAY-01)
 
@@ -109,6 +151,9 @@ Un estado desconocido **no** debe mover el pago: se registra el evento con resul
 | `WOMPI_INTEGRITY_SECRET` | — | `test_integrity_…` / `prod_integrity_…` (firma del checkout). |
 | `WOMPI_REDIRECT_URL` | — | URL absoluta de retorno tras el checkout. |
 | `WOMPI_HTTP_TIMEOUT_MS` | `8000` | Timeout por intento. |
+| `LEGAL_TERMS_URL` · `LEGAL_PRIVACY_URL` · `LEGAL_DATA_POLICY_URL` | landing oficial `…/#terminos` | Documentos que acepta el admin al pagar (HU-BILL-02). |
+| `LEGAL_TERMS_VERSION` · `LEGAL_POLICY_VERSION` | `2026-11` | Versión vigente; cambiarla obliga a reaceptar. |
+| `BILLING_CHECKOUT_TTL_MIN` | `30` | Minutos de vigencia del intento firmado (entero de 5 a 120). |
 
 Con `PAYMENTS_PROVIDER=wompi` el arranque falla si falta cualquiera (salvo timeout) o si un prefijo no
 corresponde a `WOMPI_ENV`; el mensaje nombra la variable pero nunca imprime su valor.
@@ -147,6 +192,12 @@ Propios, no de Wompi: validan la fórmula documentada, no su aceptación por Wom
   secreto `test_events_secretodeprueba`:
   `printf '%s' '1234-1668624786-37890APPROVED119000001668624786test_events_secretodeprueba' | sha256sum`
   → `303b8490301963ee486c72006652759ea5b6d283070d3f97f3f0a21cf9789674`.
+
+**Probar el webhook con el stub** (`PAYMENTS_PROVIDER=stub`): `sembrarTransaccion` + `construirEventoFirmado`
+generan un `{ body, checksum }` válido. Con él:
+`curl -X POST localhost:<port>/api/webhooks/wompi -H 'Content-Type: application/json' -H 'X-Event-Checksum: <checksum>' -d @evento.json`
+→ `200`, y el job se ve procesado en el log del worker. (El stub vive en memoria de cada proceso:
+para un flujo real de extremo a extremo se necesita Wompi sandbox.)
 
 **Prueba de contrato** (`wompi.contract.test.ts`): opcional, con `WOMPI_CONTRACT_TEST=1` y llaves de
 sandbox. Cierra las incógnitas pendientes (mayúsculas del checksum, autenticación de
