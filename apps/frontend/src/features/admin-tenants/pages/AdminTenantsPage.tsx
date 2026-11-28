@@ -191,7 +191,6 @@ export function AdminTenantsPage(): React.ReactElement {
           {tenantEditing && (
             <TenantUsagePanel
               tenantId={tenantEditing._id}
-              currentPlanId={tenantEditing.planId}
               plans={activePlans}
             />
           )}

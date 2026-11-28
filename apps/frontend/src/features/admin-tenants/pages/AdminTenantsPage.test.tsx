@@ -4,10 +4,14 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AdminTenantsPage } from './AdminTenantsPage.js';
 import {
+  assignTenantPlan,
   getAdminTenants,
   getTenantPrincipal,
+  getTenantUsage,
+  updateAdminTenant,
   resetTenantPrincipalPassword,
 } from '../../../api/admin-tenants.js';
+import { getAdminPlans } from '../../../api/admin-plans.js';
 import { useAdminTenantsStore } from '../useAdminTenantsStore.js';
 import type { ITenant, TenantsListResponse } from '../types/index.js';
 
@@ -176,5 +180,73 @@ describe('AdminTenantsPage — buscador de empresas', () => {
     await userEvent.type(screen.getByLabelText('Repite la contraseña nueva'), 'nueva-1234');
     await userEvent.click(screen.getByRole('button', { name: 'Restablecer contraseña' }));
     await waitFor(() => expect(resetTenantPrincipalPassword).toHaveBeenCalledWith('id-acme', 'nueva-1234'));
+  });
+
+  describe('HU-BILL-03 — activación manual con plan y periodo', () => {
+    const mockPlans = vi.mocked(getAdminPlans);
+    const openEdit = async (): Promise<void> => {
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+      await screen.findByRole('button', { name: 'Activar plan' });
+    };
+
+    beforeEach(() => {
+      mockPlans.mockResolvedValue([
+        { _id: 'plan-1', nombre: 'Plan Pro', activo: true },
+      ] as Awaited<ReturnType<typeof getAdminPlans>>);
+      vi.mocked(getTenantUsage).mockReturnValue(new Promise(() => undefined));
+    });
+
+    it('el botón está deshabilitado sin plan o sin periodo y los cuatro periodos aparecen', async () => {
+      await openEdit();
+      const button = screen.getByRole('button', { name: 'Activar plan' });
+      expect(button).toBeDisabled();
+      for (const label of ['Mensual', 'Trimestral', 'Semestral', 'Anual']) {
+        expect(screen.getByRole('radio', { name: label })).toBeInTheDocument();
+      }
+      await userEvent.click(screen.getByRole('radio', { name: 'Anual' }));
+      expect(button).toBeDisabled();
+    });
+
+    it('al confirmar llama a assignTenantPlan con plan y periodo y muestra la vigencia', async () => {
+      vi.mocked(assignTenantPlan).mockResolvedValue({
+        ...makeTenant('Acme Corp', 'acme'),
+        subscription: {
+          estado: 'activa',
+          planId: 'plan-1',
+          periodo: 'anual',
+          vigenciaDesde: '2026-11-28T12:00:00.000Z',
+          vigenciaHasta: '2027-11-28T12:00:00.000Z',
+          origen: 'manual',
+          activatedBy: 'u1',
+          activatedAt: '2026-11-28T12:00:00.000Z',
+        },
+      });
+      await openEdit();
+      await userEvent.click(screen.getByRole('combobox', { name: 'Plan' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Plan Pro' }));
+      expect(assignTenantPlan).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('radio', { name: 'Anual' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Activar plan' }));
+      await waitFor(() =>
+        expect(assignTenantPlan).toHaveBeenCalledWith('id-acme', { planId: 'plan-1', period: 'anual' }),
+      );
+      expect(await screen.findByText(/Vigente del .* al /)).toBeInTheDocument();
+    });
+
+    it('la edición no muestra el selector de plan del formulario ni envía planId', async () => {
+      await openEdit();
+      expect(screen.queryByLabelText('Plan', { selector: '#tenant-plan-id' })).not.toBeInTheDocument();
+      vi.mocked(updateAdminTenant).mockResolvedValue(makeTenant('Acme Corp', 'acme'));
+      await userEvent.click(screen.getByRole('button', { name: /guardar|actualizar/i }));
+      await waitFor(() => expect(updateAdminTenant).toHaveBeenCalled());
+      expect(vi.mocked(updateAdminTenant).mock.calls[0]?.[1]).not.toHaveProperty('planId');
+    });
+
+    it('el alta sí ofrece el selector de plan', async () => {
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: /nueva empresa/i }));
+      expect(await screen.findByLabelText('Plan')).toBeInTheDocument();
+    });
   });
 });

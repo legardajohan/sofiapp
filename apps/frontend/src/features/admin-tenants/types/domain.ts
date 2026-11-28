@@ -1,5 +1,17 @@
 export type EstadoTenant = 'activo' | 'suspendido' | 'prueba';
 
+/** Subscription written by the activation (legacy field names, read as-is). */
+export interface IAdminSubscription {
+  estado: 'sin_plan' | 'activa' | 'vencida';
+  planId: string | null;
+  periodo: 'mensual' | 'trimestral' | 'semestral' | 'anual' | null;
+  vigenciaDesde: string | null;
+  vigenciaHasta: string | null;
+  origen: 'pago' | 'manual' | null;
+  activatedBy: string | null;
+  activatedAt: string | null;
+}
+
 export interface ITenant {
   _id: string;
   nombre: string;

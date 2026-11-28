@@ -106,7 +106,6 @@ export function TenantForm({ tenant, plans, onSuccess, onCancel }: Props): React
         nombre: form.nombre,
         nit: form.nit || undefined,
         contacto: { email: form.contactoEmail, telefono: form.contactoTelefono },
-        planId: form.planId || undefined,
         notasDeVoz: {
           maxDuracionSegundos: Number(form.vozDuracion),
           maxBytes: Number(form.vozMb) * MB,
@@ -182,6 +181,8 @@ export function TenantForm({ tenant, plans, onSuccess, onCancel }: Props): React
         </div>
       </div>
 
+      {/* The plan of an existing company changes only through the activation form (HU-BILL-03). */}
+      {!isEdit && (
       <div>
         <Label htmlFor="tenant-plan-id">Plan</Label>
         {plans ? (
@@ -207,12 +208,8 @@ export function TenantForm({ tenant, plans, onSuccess, onCancel }: Props): React
             placeholder="ObjectId del plan (opcional)"
           />
         )}
-        {isEdit && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            También puedes cambiar el plan desde el panel de consumo.
-          </p>
-        )}
       </div>
+      )}
 
       {/* HU-OMNI-07: solo al editar. Una empresa nueva arranca con los valores por defecto y no
           hace falta decidir esto para darla de alta. */}

@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Clock, Loader2, TriangleAlert, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SLOW_THRESHOLD_MS, useAttemptStatus } from '../hooks/useBilling.js';
+import { PendingReactivationNotice } from '../components/PendingReactivationNotice.js';
 import { PERIOD_LABEL, formatCop } from '../lib/format.js';
 import type { EstadoPago, IAttemptStatus } from '../types/index.js';
 
@@ -16,13 +17,14 @@ interface StatusView {
 
 const ICON = 'size-10';
 
-function viewFor(status: EstadoPago, slow: boolean): StatusView {
+function viewFor(status: EstadoPago, slow: boolean, pendingReactivation: boolean): StatusView {
   switch (status) {
     case 'APROBADO':
       return {
         icon: <CheckCircle2 className={`${ICON} text-success`} aria-hidden="true" />,
-        title: 'Pago aprobado',
-        text: 'Pago aprobado; tu plan se activará en breve.',
+        title: pendingReactivation ? 'Pago recibido' : 'Pago aprobado',
+        // With a suspended tenant the note below says what to do; the line would repeat it.
+        text: pendingReactivation ? '' : 'Tu plan ya está activo.',
       };
     case 'RECHAZADO':
     case 'ERROR':
@@ -118,16 +120,19 @@ export function BillingReturnPage(): React.ReactElement {
       </>
     );
   } else {
-    const view = viewFor(data?.status ?? 'PENDIENTE', slow);
+    const view = viewFor(data?.status ?? 'PENDIENTE', slow, data?.pendingReactivation ?? false);
     const retryable = data?.status === 'RECHAZADO' || data?.status === 'ERROR';
     const terminal = !!data && data.status !== 'PENDIENTE';
     body = (
       <>
         {view.icon}
         <h1 className="text-xl font-semibold text-foreground">{view.title}</h1>
-        <p className="text-sm text-muted-foreground" role="status" aria-live="polite">
-          {view.text}
-        </p>
+        {view.text && (
+          <p className="text-sm text-muted-foreground" role="status" aria-live="polite">
+            {view.text}
+          </p>
+        )}
+        {data?.pendingReactivation && <PendingReactivationNotice />}
         {data && <Details attempt={data} />}
         <div className="flex flex-wrap justify-center gap-2">
           {retryable && <Button onClick={() => navigate('/settings/billing')}>Intentar de nuevo</Button>}

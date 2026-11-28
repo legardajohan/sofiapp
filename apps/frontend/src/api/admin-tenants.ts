@@ -1,6 +1,8 @@
 import { apiClient } from './apiClient.js';
 import type {
   CreateTenantPayload,
+  AssignPlanPayload,
+  IAssignPlanResponse,
   UpdateTenantPayload,
   TenantsListResponse,
   ITenant,
@@ -41,8 +43,11 @@ export const updateAdminTenantStatus = async (
   return res.data;
 };
 
-export const assignTenantPlan = async (id: string, planId: string): Promise<ITenant> => {
-  const res = await apiClient.patch<ITenant>(`/admin/tenants/${id}/plan`, { planId });
+export const assignTenantPlan = async (
+  id: string,
+  payload: AssignPlanPayload
+): Promise<IAssignPlanResponse> => {
+  const res = await apiClient.patch<IAssignPlanResponse>(`/admin/tenants/${id}/plan`, payload);
   return res.data;
 };
 
