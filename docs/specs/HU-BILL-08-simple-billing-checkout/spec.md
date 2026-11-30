@@ -7,7 +7,7 @@
 > `PlanPeriodPicker` (con `disabledReasons`) y `restrictToPeriod` de **HU-SAAS-05**. Rehace la pantalla
 > de **HU-BILL-02** y conserva lo de **HU-BILL-03** (nota de suspensión) y **HU-BILL-07** (facturas).
 
-**Estado:** creado
+**Estado:** implementado
 
 > **Idioma (regla 8 del `CLAUDE.md`).** Todo lo que define esta spec va en inglés (funciones, tipos,
 > claves JSON nuevas `daysRemaining`, `plan`, `profileCount`, `limits.admins`, componentes, tests). Los
