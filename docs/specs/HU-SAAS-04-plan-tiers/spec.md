@@ -4,7 +4,7 @@
 > `tasks.md`. Primera spec de código del plan `docs/plans/04-catalogo-planes-y-checkout-simple.md`
 > (fila 1). Aplica el ADR 0024 (decisiones 1, 2 y 3) y precisa el ADR 0023 sin cambiarlo.
 
-**Estado:** creado
+**Estado:** implementado
 
 ## Objetivo
 
