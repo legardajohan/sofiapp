@@ -29,6 +29,7 @@ marca al anterior como *Reemplazado*.
 | [0021](0021-modelo-de-cobro-wompi.md) | Modelo de cobro y proveedor de pagos (Wompi) | Aceptada |
 | [0022](0022-tenant-por-referencia-wompi.md) | Tenant resuelto por referencia en el webhook de Wompi | Aceptada |
 | [0023](0023-periodo-mensual.md) | Periodo de cobro mensual (enmienda D5 de ADR 0021) | Aceptada |
+| [0024](0024-catalogo-por-niveles-cambio-de-plan-y-aceptaciones.md) | Catálogo por niveles (`tier`/`featured`), cambio de plan y aceptaciones reducidas (enmienda aceptaciones de ADR 0021, precisa ADR 0023) | Aceptada |
 
 ## Convención
 

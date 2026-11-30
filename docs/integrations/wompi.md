@@ -91,7 +91,30 @@ limitador de HT-PAY-05:
 ⚠️ La página de seguimiento solo lista `PENDING` y los cuatro finales; no se confirmó ningún otro.
 Un estado desconocido **no** debe mover el pago: se registra el evento con resultado `error`.
 
-## 6. Tokens de aceptación
+## 6. Aceptaciones y tokens de aceptación
+
+**Desde ADR 0024 (HU-BILL-08).** SofiApp cobra con el **Widget / Web Checkout**, no crea
+transacciones por API. Según la documentación de Wompi, en esos flujos el comercio no envía
+`acceptance_token`: el pagador acepta los términos y la autorización de datos de Wompi **dentro del
+checkout**. Por eso:
+
+- El pago pide **dos** aceptaciones, ambas de SofiApp: Términos y Condiciones, y Privacidad y
+  Tratamiento de Datos (Habeas Data).
+- `POST /api/billing/attempts` valida solo `versionTerminosSofi` y `versionPoliticaDatos` (409 si no
+  son las vigentes); ya no pide ni valida tokens de Wompi.
+- `GET /api/billing/terms` devuelve solo los documentos de SofiApp con su versión y deja de consultar
+  `/merchants/info`.
+- En `payments.aceptaciones` los dos tokens de Wompi son **opcionales**: solo los tienen los pagos
+  anteriores a HU-BILL-08.
+- `obtenerTokensAceptacion()` sigue en `IPaymentProvider` (§9) para el respaldo de abajo.
+- ⚠️ **Por confirmar en sandbox** (HU-BILL-08 / HT-PAY-06): que el Widget muestre y exija la
+  aceptación de Wompi sin tokens del comercio. **Respaldo** si no fuera así (ADR 0024): una línea
+  legal en el resumen («Al pagar aceptas los términos de Wompi», con los `permalink`), el backend
+  obtiene los tokens vigentes de `/merchants/info` y los guarda en `payments.aceptaciones`; las
+  casillas siguen siendo dos.
+
+Lo que sigue describe el endpoint de tokens y el contrato **anterior** (HU-BILL-02), vigente hasta
+HU-BILL-08 y base del respaldo.
 
 - Endpoint vigente: `GET /merchants/info` con el header `x-merchant-public-key: <llave pública>`.
 - ⚠️ **`GET /merchants/{public_key}` está en desuso** y, según la documentación, deja de estar
@@ -102,7 +125,7 @@ Un estado desconocido **no** debe mover el pago: se registra el evento con resul
 - Al crear una transacción o fuente de pago se envían como `acceptance_token` y
   `accept_personal_auth`. SofiApp los guarda en `payments.aceptaciones`, junto con la versión de
   términos propia, la fecha y la IP.
-- **Aceptaciones versionadas (HU-BILL-02).** `GET /api/billing/terms` devuelve los dos tokens de
+- **Aceptaciones versionadas (HU-BILL-02; reemplazado por ADR 0024 en HU-BILL-08).** `GET /api/billing/terms` devuelve los dos tokens de
   Wompi (caché de 10 min por proceso) y los 3 documentos de SofiApp (términos, privacidad y
   tratamiento de datos) con su versión. `POST /api/billing/attempts` exige que `versionTerminosSofi` y
   `versionPoliticaDatos` sean las vigentes (`LEGAL_TERMS_VERSION` / `LEGAL_POLICY_VERSION`) y que

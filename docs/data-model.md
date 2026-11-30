@@ -80,10 +80,18 @@
   },                              // `pagable` (activo + algún precio) es derivado, no se persiste
   costoEstimado: Number?,         // para rentabilidad: margen = precio - costoEstimado
   activo: Boolean,                // default true
+  tier: Number,                   // nivel, entero >= 1 (Starter 1, Pro 2, Enterprise 3); obligatorio
+                                  // en los planes nuevos; ordena el catálogo (ADR 0024, HU-SAAS-04)
+  featured: Boolean,              // default false; plan destacado (borde brillante). Uno solo (ADR 0024)
   createdAt, updatedAt
 }
 // Índices: { nombre: 1 } unique
+//          { featured: 1 } unique parcial { featured: true }  (un solo destacado; red de seguridad
+//          de la transacción que desmarca los demás)
 ```
+> `savingsPct` por periodo (ahorro frente a pagar el mensual los mismos meses) es **derivado**: lo
+> calcula el backend en el catálogo con `decimal.js`, redondeado hacia abajo, `null` en el mensual o
+> sin precio mensual o si no hay ahorro. No se persiste (ADR 0024).
 
 ## tenant_usage  (contadores de consumo por empresa y periodo — HU-SAAS-02)
 ```js
@@ -115,6 +123,8 @@
   renovacionAutomatica: Boolean,  // default false; reservado para HU-BILL-04
   activatedBy: ObjectId | null,   // ref User; superadmin en activación manual, null si fue por pago (HU-BILL-03)
   activatedAt: Date | null,       // cuándo se activó o renovó por última vez
+  planChangedBy: ObjectId | null, // ref User (superadmin) del último «Cambiar plan» (ADR 0024, HU-SAAS-05)
+  planChangedAt: Date | null,     // cuándo; «Cambiar plan» no toca periodo ni vigencia
   createdAt, updatedAt
 }
 // Índices: { tenantId: 1 } unique
@@ -126,7 +136,9 @@
 > transición del pago, idempotente por `ultimoPagoId`) o la activación manual del superadmin
 > (`origen: "manual"`, no toca `ultimoPagoId`). El barrido de HT-PAY-03 (job `reconcile`, cola
 > `payments-reconcile`) pasa `activa` → `vencida` cuando `vigenciaHasta < now`, con escritura condicional,
-> sin cambiar nada más de la suscripción ni el `estado` del tenant.
+> sin cambiar nada más de la suscripción ni el `estado` del tenant. «Cambiar plan» del superadmin
+> (HU-SAAS-05) solo reescribe `planId`, `planVersion` y la fotografía contratada del tenant, y anota
+> `planChangedBy`/`planChangedAt`; sin documento responde 409 (ADR 0024).
 
 ## payments  (intentos de pago — HT-PAY-04, ADR 0021)
 ```js
@@ -145,9 +157,10 @@
   estado: "PENDIENTE" | "APROBADO" | "RECHAZADO" | "ANULADO" | "ERROR" | "EXPIRADO",
   metodo: String | null,          // CARD, PSE, NEQUI…
   detalleProveedor: String | null,        // máx. 500
-  aceptaciones: {                 // Habeas Data y términos de Wompi
-    tokenAceptacionWompi, tokenDatosPersonalesWompi, versionTerminosSofi,
-    versionPoliticaDatos, aceptadoEn: Date, ip: String
+  aceptaciones: {                 // términos y Habeas Data de SofiApp (ADR 0024)
+    versionTerminosSofi, versionPoliticaDatos, aceptadoEn: Date, ip: String,
+    tokenAceptacionWompi?, tokenDatosPersonalesWompi?   // opcionales desde ADR 0024: la aceptación de
+                                  // Wompi la recoge su Widget; solo los traen los pagos anteriores
   },
   // HU-BILL-02: copia del perfil fiscal al crear el intento (para la factura DIAN, HU-BILL-07).
   // Un cambio posterior del perfil no altera lo que se factura. Ausente en pagos anteriores.
