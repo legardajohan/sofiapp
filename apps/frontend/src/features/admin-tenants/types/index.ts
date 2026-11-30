@@ -1,8 +1,10 @@
-export type { EstadoTenant, ITenant } from './domain.js';
+export type { EstadoTenant, ITenant, IAdminSubscription } from './domain.js';
 export type {
   IAdminUserPayload,
   CreateTenantPayload,
   UpdateTenantPayload,
+  AssignPlanPayload,
+  IAssignPlanResponse,
   UpdateTenantStatusPayload,
   TenantsListResponse,
 } from './api.js';

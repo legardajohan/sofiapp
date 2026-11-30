@@ -37,3 +37,4 @@ decisiones consultadas, desviaciones y pendientes. Los genera el orquestador per
 |---|---|
 | `01-pasarela.md` | Pasarela de pagos Wompi: ruta de SPECs |
 | `02-movil.md` | App móvil: reglas de App Store y Google Play |
+| `03-facturacion-activacion-conciliacion-dian.md` | Facturación: activación de suscripción, conciliación y factura DIAN |

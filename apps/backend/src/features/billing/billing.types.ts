@@ -1,4 +1,4 @@
-import type { Document, Types } from 'mongoose';
+import type { ClientSession, Document, Types } from 'mongoose';
 import type {
   EstadoPago,
   EstadoPagoTerminal,
@@ -6,7 +6,7 @@ import type {
   OrigenSuscripcion,
   PeriodoCobro,
 } from '@sofiapp/shared';
-import type { IFiscalProfile } from '../tenant/tenant.types.js';
+import type { EstadoTenant, IFiscalProfile, IPlanAssignment } from '../tenant/tenant.types.js';
 import type {
   EventoProveedor,
   TokensAceptacion,
@@ -45,6 +45,9 @@ export interface ISubscription {
   ultimoPagoId: Types.ObjectId | null;
   /** Reservado para HU-BILL-04. */
   renovacionAutomatica: boolean;
+  /** Superadmin userId for manual activations; null for payment activations. */
+  activatedBy: Types.ObjectId | null;
+  activatedAt: Date | null;
 }
 export interface ISubscriptionDocument extends ISubscription, Document {}
 
@@ -271,6 +274,8 @@ export interface IAttemptStatus {
   plan: { id: string; name: string };
   totalCop: string;
   finishedAt: string | null;
+  /** D5: payment APROBADO + tenant suspended -> contact note. */
+  pendingReactivation: boolean;
 }
 
 export interface ILegalDocument {
@@ -287,6 +292,8 @@ export interface ITerms {
 
 export interface ITenantSubscriptionResponse extends ISubscriptionResponse {
   planName: string | null;
+  /** D5: tenant suspended + subscription active from a payment -> contact note. */
+  pendingReactivation: boolean;
 }
 
 export interface IPaymentHistoryItem {
@@ -305,4 +312,40 @@ export interface IPaginatedPayments {
   page: number;
   limit: number;
   total: number;
+}
+
+// ─── HU-BILL-03: activation ─────────────────────────────────────────────────────────
+
+/** Snapshot of the current subscription that the validity rule needs. */
+export interface IValiditySnapshot {
+  estado: EstadoSuscripcion;
+  vigenciaDesde: Date | null;
+  vigenciaHasta: Date | null;
+}
+
+export interface IValidity {
+  vigenciaDesde: Date;
+  vigenciaHasta: Date;
+}
+
+export type ActivationOutcome = 'activated' | 'already_applied';
+
+export interface IAdminSubscriptionResponse extends ISubscriptionResponse {
+  activatedBy: string | null;
+  activatedAt: string | null;
+}
+
+export interface IActivationResult {
+  outcome: ActivationOutcome;
+  subscription: IAdminSubscriptionResponse;
+  /** Tenant status after the activation ('suspendido' is never lifted, D5). */
+  tenantStatus: EstadoTenant;
+}
+
+export interface ActivationOptions {
+  session: ClientSession;
+  /** Built OUTSIDE the transaction by the caller (TRM and settings reads). */
+  assignment: IPlanAssignment;
+  /** Injectable for tests. */
+  now?: Date;
 }

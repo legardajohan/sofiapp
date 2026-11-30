@@ -1,4 +1,5 @@
 import { Types } from 'mongoose';
+import type { ClientSession } from 'mongoose';
 import { Decimal } from 'decimal.js';
 import type { EstadoPago } from '@sofiapp/shared';
 import {
@@ -109,6 +110,7 @@ export async function transicionarPago(
   paymentId: string,
   hacia: EstadoPago,
   ctx: ContextoTransicion,
+  options: { session?: ClientSession } = {},
 ): Promise<ITransicionResult> {
   if (!esTerminal(hacia)) {
     throw new AppError('El destino de la transición debe ser un estado terminal', 400);
@@ -135,7 +137,7 @@ export async function transicionarPago(
       tenantId,
       { _id: paymentId, estado: 'PENDIENTE' },
       { $set: cambios },
-      { new: true },
+      { new: true, ...(options.session ? { session: options.session } : {}) },
     )
       .lean<PagoLean>()
       .exec();
@@ -147,7 +149,10 @@ export async function transicionarPago(
   }
   if (aplicado) return { resultado: 'aplicada', pago: aPaymentResponse(aplicado) };
 
-  const actual = await findByIdScoped(Payment, tenantId, paymentId).lean<PagoLean>().exec();
+  const actual = await findByIdScoped(Payment, tenantId, paymentId)
+    .session(options.session ?? null)
+    .lean<PagoLean>()
+    .exec();
   if (!actual) throw new AppError('Pago no encontrado', 404);
   return {
     resultado: actual.estado === hacia ? 'sin_cambio' : 'rechazada',

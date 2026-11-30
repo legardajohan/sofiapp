@@ -10,10 +10,11 @@ import { FiscalProfileForm } from './components/FiscalProfileForm.js';
 import { validateProfile } from './lib/validate-profile.js';
 import { LegalAcceptance } from './components/LegalAcceptance.js';
 import { BillingReturnPage } from './pages/BillingReturnPage.js';
+import { SubscriptionSummaryCard } from './components/SubscriptionSummaryCard.js';
 import { calculateNitCheckDigit, isCheckDigitValid } from './lib/nit-check-digit.js';
 import { fetchAttemptStatus } from './api.js';
 import { allAccepted, useCheckoutStore } from './useCheckoutStore.js';
-import type { FiscalProfileForm as ProfileForm, IAttemptStatus, IFiscalProfileState, ITerms } from './types/index.js';
+import type { FiscalProfileForm as ProfileForm, IAttemptStatus, IFiscalProfileState, ISubscription, ITerms } from './types/index.js';
 
 vi.mock('./api.js', () => ({
   fetchAttemptStatus: vi.fn(),
@@ -65,6 +66,7 @@ function attempt(status: IAttemptStatus['status']): IAttemptStatus {
     plan: { id: 'p1', name: 'Plan Pro' },
     totalCop: '321300.00',
     finishedAt: status === 'PENDIENTE' ? null : '2026-11-27T12:00:00.000Z',
+    pendingReactivation: false,
   };
 }
 
@@ -233,12 +235,28 @@ describe('BillingReturnPage', () => {
   };
 
   it.each([
-    ['APROBADO', 'Pago aprobado; tu plan se activará en breve.'],
+    ['APROBADO', 'Tu plan ya está activo.'],
     ['EXPIRADO', 'Pasó el tiempo para completar el pago. Inicia uno nuevo cuando quieras.'],
   ] as const)('%s shows its message', async (status, text) => {
     mockStatus.mockResolvedValue(attempt(status));
     mount();
     expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it('APROBADO with pendingReactivation shows the contact note and not the activation line', async () => {
+    mockStatus.mockResolvedValue({ ...attempt('APROBADO'), pendingReactivation: true });
+    mount();
+    expect(
+      await screen.findByText('Tu pago fue recibido. Ponte en contacto con SofiApp para la activación de tu cuenta'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Tu plan ya está activo.')).not.toBeInTheDocument();
+  });
+
+  it('APROBADO without pendingReactivation does not show the note', async () => {
+    mockStatus.mockResolvedValue(attempt('APROBADO'));
+    mount();
+    await screen.findByText('Tu plan ya está activo.');
+    expect(screen.queryByText(/Ponte en contacto con SofiApp/)).not.toBeInTheDocument();
   });
 
   it.each(['RECHAZADO', 'ERROR'] as const)('%s offers "Intentar de nuevo"', async (status) => {
@@ -265,7 +283,7 @@ describe('BillingReturnPage', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3_100);
     });
-    await waitFor(() => expect(screen.getByText(/Pago aprobado; tu plan se activará/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Tu plan ya está activo.')).toBeInTheDocument());
     const calls = mockStatus.mock.calls.length;
 
     await act(async () => {
@@ -296,5 +314,27 @@ describe('BillingReturnPage', () => {
     render(withProviders(<BillingReturnPage />, '/settings/billing/return?ref=garbage'));
     expect(screen.getByText('No encontramos tu pago')).toBeInTheDocument();
     expect(mockStatus).not.toHaveBeenCalled();
+  });
+});
+
+describe('SubscriptionSummaryCard — HU-BILL-03', () => {
+  const sub = (pendingReactivation: boolean): ISubscription => ({
+    estado: 'activa',
+    planId: 'p1',
+    planName: 'Plan Pro',
+    periodo: 'trimestral',
+    vigenciaDesde: '2026-11-01T12:00:00.000Z',
+    vigenciaHasta: '2027-02-01T12:00:00.000Z',
+    origen: 'pago',
+    pendingReactivation,
+  });
+  const NOTE = 'Tu pago fue recibido. Ponte en contacto con SofiApp para la activación de tu cuenta';
+
+  it('shows the contact note only with pendingReactivation', () => {
+    const { rerender } = render(<SubscriptionSummaryCard subscription={sub(true)} />);
+    expect(screen.getByText(NOTE)).toBeInTheDocument();
+    expect(screen.getByText(/Vigente hasta el/)).toBeInTheDocument();
+    rerender(<SubscriptionSummaryCard subscription={sub(false)} />);
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
   });
 });

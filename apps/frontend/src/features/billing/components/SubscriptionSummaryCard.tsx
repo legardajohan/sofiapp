@@ -1,6 +1,7 @@
 import { CalendarClock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PendingReactivationNotice } from './PendingReactivationNotice.js';
 import { PERIOD_LABEL, formatDate } from '../lib/format.js';
 import type { ISubscription } from '../types/index.js';
 
@@ -38,12 +39,15 @@ export function SubscriptionSummaryCard({
   if (!subscription) return <Skeleton className="h-16 w-full" aria-label="Cargando la suscripción" />;
   const status = STATUS[subscription.estado];
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
-      <div className="space-y-1">
-        <h2 className="text-sm font-medium text-foreground">Tu suscripción</h2>
-        <Details subscription={subscription} />
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
+        <div className="space-y-1">
+          <h2 className="text-sm font-medium text-foreground">Tu suscripción</h2>
+          <Details subscription={subscription} />
+        </div>
+        <Badge variant={status.variant}>{status.text}</Badge>
       </div>
-      <Badge variant={status.variant}>{status.text}</Badge>
+      {subscription.pendingReactivation && <PendingReactivationNotice />}
     </div>
   );
 }

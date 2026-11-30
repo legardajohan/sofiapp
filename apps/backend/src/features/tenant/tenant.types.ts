@@ -1,7 +1,8 @@
 import type { Document, Types } from 'mongoose';
-import type { FiscalDocumentType, TaxResponsibility } from '@sofiapp/shared';
+import type { FiscalDocumentType, PeriodoCobro, TaxResponsibility } from '@sofiapp/shared';
 import { z } from 'zod';
 import type { IFotografiaFinanciera } from '../plan/plan.types.js';
+import type { IAdminSubscriptionResponse } from '../billing/billing.types.js';
 import {
   createTenantSchema,
   updateTenantSchema,
@@ -143,8 +144,22 @@ export interface UpdateTenantDTO {
   nombre?: string;
   nit?: string;
   contacto?: { email?: string; telefono?: string };
-  planId?: string;
   notasDeVoz?: Partial<INotasDeVozConfig>;
+}
+
+/** HU-BILL-03: manual activation always carries a plan and a billing period. */
+export interface AssignPlanDTO {
+  planId: string;
+  period: PeriodoCobro;
+}
+
+export type IAssignPlanResponse = ITenantResponse & { subscription: IAdminSubscriptionResponse };
+
+/** Plan data written to the tenant on activation; built outside any transaction. */
+export interface IPlanAssignment {
+  planId: string;
+  planVersion: number;
+  fotografiaFinancieraContratada: IFotografiaFinanciera | null;
 }
 
 export interface UpdateTenantStatusDTO {

@@ -1,10 +1,16 @@
+import mongoose from 'mongoose';
 import type { EstadoPago } from '@sofiapp/shared';
 import type { TransaccionProveedor } from '../../integrations/payments/payment-provider.interface.js';
 import { logger } from '../../utils/logger.js';
 import { esTerminal } from './payment.estado.js';
+import { buildPlanAssignment } from '../tenant/tenant.service.js';
+import { activateSubscriptionFromPayment } from './subscription.service.js';
 import { completarDatosProveedor, obtenerPago, transicionarPago } from './payment.service.js';
 import type {
   AplicarTransaccionResult,
+  ContextoTransicion,
+  IPaymentResponse,
+  ITransicionResult,
   OrigenTransicion,
   ResultadoAplicacion,
 } from './billing.types.js';
@@ -72,19 +78,61 @@ export async function aplicarTransaccionProveedor(
     return resultado('rechazado_transicion', pago.estado);
   }
 
-  const t = await transicionarPago(tenantId, paymentId, tx.estado, {
+  const ctx: ContextoTransicion = {
     origen,
     providerTransactionId: tx.id,
     ...(tx.metodo !== null ? { metodo: tx.metodo } : {}),
     ...(tx.detalle !== null ? { detalleProveedor: tx.detalle } : {}),
-  });
+  };
 
-  if (t.resultado === 'aplicada') {
-    // HU-BILL-03: aquí se activará la suscripción cuando tx.estado === 'APROBADO'.
-    return resultado('aplicado', t.pago.estado);
+  if (tx.estado === 'APROBADO') {
+    return aplicarAprobado(tenantId, paymentId, pago, ctx);
   }
+  return aResultado(await transicionarPago(tenantId, paymentId, tx.estado, ctx));
+}
+
+function aResultado(t: ITransicionResult): AplicarTransaccionResult {
+  if (t.resultado === 'aplicada') return resultado('aplicado', t.pago.estado);
   return resultado(
     t.resultado === 'sin_cambio' ? 'sin_cambio' : 'rechazado_transicion',
     t.pago.estado,
   );
+}
+
+/**
+ * HU-BILL-03 (D1): the transition to APROBADO and the activation of the subscription happen in ONE
+ * transaction. If the activation fails the payment stays PENDIENTE and the error bubbles up, so the
+ * webhook job, the polling or the reconciliation retry it.
+ */
+async function aplicarAprobado(
+  tenantId: string,
+  paymentId: string,
+  pago: IPaymentResponse,
+  ctx: ContextoTransicion,
+): Promise<AplicarTransaccionResult> {
+  // Built outside the transaction: TRM and settings reads must not run inside it.
+  const assignment = await buildPlanAssignment(pago.planId, {
+    requireActive: false,
+    planVersion: pago.planVersion,
+  });
+
+  const session = await mongoose.startSession();
+  try {
+    let outcome: AplicarTransaccionResult | undefined;
+    await session.withTransaction(async () => {
+      const t = await transicionarPago(tenantId, paymentId, 'APROBADO', ctx, { session });
+      if (t.resultado !== 'aplicada') {
+        outcome = aResultado(t);
+        return;
+      }
+      await activateSubscriptionFromPayment(tenantId, paymentId, { session, assignment });
+      // HU-BILL-07: create the `pending_issue` invoice here, in this same session, only when the
+      // activation outcome is 'activated' (manual activations never invoice).
+      outcome = aResultado(t);
+    });
+    if (!outcome) throw new Error('payments: la transacción de aprobación no produjo resultado');
+    return outcome;
+  } finally {
+    await session.endSession();
+  }
 }

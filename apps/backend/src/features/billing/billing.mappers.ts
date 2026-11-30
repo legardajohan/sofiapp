@@ -1,5 +1,6 @@
 import type { IFiscalProfile } from '../tenant/tenant.types.js';
 import type {
+  IAdminSubscriptionResponse,
   IAttemptStatus,
   ICatalogPlan,
   IFiscalProfileResponse,
@@ -62,6 +63,15 @@ export function aSubscriptionResponse(s: ISubscription): ISubscriptionResponse {
   };
 }
 
+/** Superadmin view: the tenant-facing response plus the activation audit fields. */
+export function toAdminSubscriptionResponse(s: ISubscription): IAdminSubscriptionResponse {
+  return {
+    ...aSubscriptionResponse(s),
+    activatedBy: s.activatedBy ? s.activatedBy.toString() : null,
+    activatedAt: s.activatedAt ? s.activatedAt.toISOString() : null,
+  };
+}
+
 // ─── HU-BILL-02 ──────────────────────────────────────────────────────────────────────
 
 /** Allow-list: the tenant catalog NEVER carries costing, margin or the reference USD price. */
@@ -88,7 +98,11 @@ export interface ICatalogablePlan {
   limites: { usuarios: number; mensajesMes: number; leads: number; campanasMes: number };
 }
 
-export function toAttemptStatus(payment: IPaymentResponse, planName: string): IAttemptStatus {
+export function toAttemptStatus(
+  payment: IPaymentResponse,
+  planName: string,
+  pendingReactivation: boolean,
+): IAttemptStatus {
   return {
     reference: payment.reference,
     status: payment.estado,
@@ -96,6 +110,7 @@ export function toAttemptStatus(payment: IPaymentResponse, planName: string): IA
     plan: { id: payment.planId, name: planName },
     totalCop: payment.precio.totalCop,
     finishedAt: payment.finalizadoEn,
+    pendingReactivation,
   };
 }
 

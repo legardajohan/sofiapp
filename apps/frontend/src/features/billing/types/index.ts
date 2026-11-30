@@ -32,6 +32,9 @@ export interface ISubscription {
   periodo: PeriodoCobro | null;
   vigenciaDesde: string | null;
   vigenciaHasta: string | null;
+  origen: 'pago' | 'manual' | null;
+  /** D5: tenant suspended + payment-origin active subscription -> contact note. */
+  pendingReactivation: boolean;
 }
 
 export interface IFiscalProfile {
@@ -101,6 +104,8 @@ export interface IAttemptStatus {
   plan: { id: string; name: string };
   totalCop: string;
   finishedAt: string | null;
+  /** D5: payment APROBADO + tenant suspended -> contact note. */
+  pendingReactivation: boolean;
 }
 
 export interface IPaymentHistoryItem {

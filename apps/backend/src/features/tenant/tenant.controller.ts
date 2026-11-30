@@ -4,15 +4,18 @@ import {
   createTenant,
   updateTenant,
   updateTenantStatus,
-  assignPlanToTenant,
+  getTenantById,
   deleteTenant,
 } from './tenant.service.js';
+import { activateSubscriptionManually } from '../billing/subscription.service.js';
 import { getPrincipal, resetPrincipalPassword } from '../users/user.service.js';
 import type {
   ListTenantsQuery,
   CreateTenantInput,
   UpdateTenantInput,
   UpdateTenantStatusInput,
+  AssignPlanDTO,
+  IAssignPlanResponse,
 } from './tenant.types.js';
 
 export async function listTenantsController(req: Request, res: Response): Promise<void> {
@@ -39,9 +42,10 @@ export async function updateTenantStatusController(req: Request, res: Response):
 
 export async function assignPlanToTenantController(req: Request, res: Response): Promise<void> {
   const { id } = req.params as { id: string };
-  const { planId } = req.body as { planId: string };
-  const tenant = await assignPlanToTenant(id, planId);
-  res.json(tenant);
+  const { planId, period } = req.body as AssignPlanDTO;
+  const { subscription } = await activateSubscriptionManually(id, planId, period, req.user!.sub);
+  const response: IAssignPlanResponse = { ...(await getTenantById(id)), subscription };
+  res.json(response);
 }
 
 // AUTH-05 — usuario principal (solo superadmin). El `:id` es el tenant: ruta cross-tenant.

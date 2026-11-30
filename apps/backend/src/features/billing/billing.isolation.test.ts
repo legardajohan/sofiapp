@@ -15,7 +15,8 @@ import {
 } from './payment.service.js';
 import { resolverTenantPorReferencia } from './payment.resolver.js';
 import { Subscription } from './subscription.model.js';
-import { obtenerSuscripcion } from './subscription.service.js';
+import { activateSubscriptionManually, obtenerSuscripcion } from './subscription.service.js';
+import { aplicarTransaccionProveedor } from './payment.aplicacion.js';
 import {
   cookie,
   createPayablePlan,
@@ -171,3 +172,48 @@ describe('HU-BILL-02 — HTTP isolation of /api/billing', () => {
     expect(withQuery.body.total).toBe(0);
   });
 });
+
+describe('HU-BILL-03 — activation isolation', () => {
+  beforeEach(async () => {
+    await asegurarIndicesBilling();
+  });
+
+  it('approving the payment of A does not create or touch the subscription or the tenant of B', async () => {
+    const A = await createTenantWithPrincipal('prueba');
+    const B = await createTenantWithPrincipal('prueba');
+    const payment = await crearPagoPendiente(A.tenantId, dtoPago());
+    await aplicarTransaccionProveedor(
+      A.tenantId,
+      payment._id,
+      {
+        id: 'tx-iso',
+        reference: payment.reference,
+        estado: 'APROBADO',
+        estadoProveedor: 'APPROVED',
+        amountInCents: payment.amountInCents,
+        currency: 'COP',
+        metodo: 'CARD',
+        detalle: null,
+      },
+      'webhook',
+    );
+    expect(await Subscription.countDocuments({ tenantId: A.tenantId })).toBe(1);
+    expect(await Subscription.countDocuments({ tenantId: B.tenantId })).toBe(0);
+    expect((await Tenant.findById(B.tenantId).lean())?.estado).toBe('prueba');
+    expect((await Tenant.findById(B.tenantId).lean())?.planId).toBeUndefined();
+    expect((await get('/api/billing/subscription', B.token)).body.pendingReactivation).toBe(false);
+  });
+
+  it('manual activation of A does not touch B', async () => {
+    const A = await createTenantWithPrincipal('prueba');
+    const B = await createTenantWithPrincipal('prueba');
+    const planId = await createPayablePlan();
+    await activateSubscriptionManually(A.tenantId, planId, 'mensual', new Types.ObjectId().toHexString());
+    expect(await Subscription.countDocuments({ tenantId: B.tenantId })).toBe(0);
+    expect((await Tenant.findById(B.tenantId).lean())?.estado).toBe('prueba');
+  });
+});
+
+function get(url: string, token: string): request.Test {
+  return request(app).get(url).set('Cookie', `token=${token}`);
+}

@@ -7,6 +7,7 @@ import { aCentavos } from '../../services/pricing/money.util.js';
 import { AppError } from '../../utils/AppError.js';
 import { logger } from '../../utils/logger.js';
 import { Plan } from '../plan/plan.model.js';
+import { getTenantStatus } from '../tenant/tenant.service.js';
 import { aplicarTransaccionProveedor } from './payment.aplicacion.js';
 import { Payment } from './payment.model.js';
 import { crearPagoPendiente, obtenerPagoPorReferencia, transicionarPago } from './payment.service.js';
@@ -178,7 +179,9 @@ export async function getAttemptStatus(tenantId: string, reference: string): Pro
       });
     }
   }
-  return toAttemptStatus(payment, await planName(payment.planId));
+  const pendingReactivation =
+    payment.estado === 'APROBADO' && (await getTenantStatus(tenantId)) === 'suspendido';
+  return toAttemptStatus(payment, await planName(payment.planId), pendingReactivation);
 }
 
 export async function listPayments(
