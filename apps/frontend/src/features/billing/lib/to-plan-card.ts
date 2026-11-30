@@ -1,0 +1,30 @@
+import type { PlanCardData, PlanCardPrice } from '@/components/billing';
+import { PERIODOS_COBRO } from '@sofiapp/shared';
+import type { ICatalogPlan, PeriodoCobro } from '../types/index.js';
+
+/** Admin catalog plan -> neutral model of the shared `PlanCard` (no admins/profiles in this catalog). */
+export function catalogPlanToCardData(plan: ICatalogPlan): PlanCardData {
+  const prices: Partial<Record<PeriodoCobro, PlanCardPrice>> = {};
+  for (const period of PERIODOS_COBRO) {
+    const price = plan.prices[period];
+    if (!price) continue;
+    prices[period] = {
+      totalCop: price.totalCop,
+      monthlyEquivalentCop: period === 'mensual' ? null : price.monthlyEquivalentCop,
+      savingsPct: price.savingsPct,
+    };
+  }
+  return {
+    id: plan.id,
+    name: plan.name,
+    description: plan.description,
+    featured: plan.featured,
+    prices,
+    capabilities: {
+      users: plan.limits.users,
+      messagesPerMonth: plan.limits.messagesPerMonth,
+      leads: plan.limits.leads,
+      campaignsPerMonth: plan.limits.campaignsPerMonth,
+    },
+  };
+}

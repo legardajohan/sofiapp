@@ -35,28 +35,23 @@ function aCentavos(valor: string): bigint | null {
   return BigInt(m[1] ?? '0') * 100n + BigInt((m[2] ?? '').padEnd(2, '0') || '0');
 }
 
-/**
- * Ahorro implícito de cada periodo frente a pagar el mensual los mismos meses, en % entero.
- * Solo informativo (no se guarda). Sin precio mensual no hay referencia → `{}`. Solo incluye los
- * periodos con ahorro real (> 0 %).
- */
-export function ahorroVsMensual(precios: PreciosPlan): Partial<Record<PeriodoCobro, number>> {
-  const mensual = precios.mensual === null ? null : aCentavos(precios.mensual);
-  if (mensual === null || mensual === 0n) return {};
+/** BigInt cents → '107100.00'. */
+function centsToDecimal(cents: bigint): string {
+  const whole = cents / 100n;
+  const frac = (cents % 100n).toString().padStart(2, '0');
+  return `${whole}.${frac}`;
+}
 
-  const out: Partial<Record<PeriodoCobro, number>> = {};
-  for (const periodo of PERIODOS_COBRO) {
-    if (periodo === 'mensual') continue;
-    const valor = precios[periodo];
-    const centavos = valor === null ? null : aCentavos(valor);
-    if (centavos === null) continue;
-    const base = mensual * BigInt(MESES_POR_PERIODO[periodo]);
-    if (centavos >= base) continue;
-    // Redondeo half-up a entero: (diferencia × 100 + base/2) / base.
-    const pct = Number(((base - centavos) * 100n + base / 2n) / base);
-    if (pct > 0) out[periodo] = pct;
-  }
-  return out;
+/**
+ * Monthly equivalent of a period total: total / months, ROUND_HALF_UP to 2 decimals, computed in
+ * BigInt cents (same rule as the backend billing catalog). The API of the superadmin does not send
+ * it. `null` if `total` is not a valid decimal.
+ */
+export function monthlyEquivalentCop(total: string, period: PeriodoCobro): string | null {
+  const cents = aCentavos(total);
+  if (cents === null) return null;
+  const months = BigInt(MESES_POR_PERIODO[period]);
+  return centsToDecimal((cents * 2n + months) / (months * 2n));
 }
 
 /** Formatea un precio COP guardado como string. "—" si el periodo no se ofrece. */

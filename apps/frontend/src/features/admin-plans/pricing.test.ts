@@ -1,37 +1,23 @@
 import { describe, it, expect } from 'vitest';
-import { ahorroVsMensual, formatPrecioCop, periodosConPrecio } from './pricing.js';
-import type { PreciosPlan } from './types/index.js';
+import { formatPrecioCop, monthlyEquivalentCop, periodosConPrecio } from './pricing.js';
 
-const vacio: PreciosPlan = { mensual: null, trimestral: null, semestral: null, anual: null };
-
-describe('ahorroVsMensual (HU-BILL-01)', () => {
-  it('compara cada periodo con pagar el mensual los mismos meses', () => {
-    const r = ahorroVsMensual({
-      mensual: '100000',
-      trimestral: '270000', // 300000 → −10 %
-      semestral: '540000', // 600000 → −10 %
-      anual: '960000', // 1200000 → −20 %
-    });
-    expect(r).toEqual({ trimestral: 10, semestral: 10, anual: 20 });
+describe('monthlyEquivalentCop', () => {
+  it('matches the backend vectors', () => {
+    expect(monthlyEquivalentCop('321300', 'trimestral')).toBe('107100.00');
+    expect(monthlyEquivalentCop('1142400', 'anual')).toBe('95200.00');
   });
 
-  it('sin precio mensual no hay referencia', () => {
-    expect(ahorroVsMensual({ ...vacio, anual: '960000' })).toEqual({});
+  it('rounds half up to 2 decimals', () => {
+    expect(monthlyEquivalentCop('100000', 'trimestral')).toBe('33333.33');
+    expect(monthlyEquivalentCop('200000', 'trimestral')).toBe('66666.67');
   });
 
-  it('no informa un periodo sin ahorro (igual o más caro) ni uno sin precio', () => {
-    const r = ahorroVsMensual({ ...vacio, mensual: '100000', trimestral: '300000', semestral: '700000' });
-    expect(r).toEqual({});
+  it('returns the total itself for monthly', () => {
+    expect(monthlyEquivalentCop('119000.5', 'mensual')).toBe('119000.50');
   });
 
-  it('usa enteros: no pierde precisión con importes grandes y decimales', () => {
-    // 3 × 99999999999.99 = 299999999999.97; con trimestral 269999999999.97 el ahorro es 10 %.
-    const r = ahorroVsMensual({ ...vacio, mensual: '99999999999.99', trimestral: '269999999999.97' });
-    expect(r).toEqual({ trimestral: 10 });
-  });
-
-  it('ignora valores que no son decimales válidos', () => {
-    expect(ahorroVsMensual({ ...vacio, mensual: 'abc', trimestral: '1' })).toEqual({});
+  it('returns null for an invalid decimal', () => {
+    expect(monthlyEquivalentCop('abc', 'anual')).toBeNull();
   });
 });
 

@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { LayoutGrid, LayoutList, Loader2, Plus, TriangleAlert } from 'lucide-react';
 import { useAdminPlansStore, type PlanViewMode } from '../useAdminPlansStore.js';
@@ -12,6 +13,13 @@ import { PlanCards } from '../components/PlanCards.js';
 import { PlanForm } from '../components/PlanForm.js';
 import { useExchangeRate } from '../hooks/useExchangeRate.js';
 import type { CreatePlanPayload, UpdatePlanPayload, IPlan } from '../types/index.js';
+
+/** Backend message (e.g. the 409 for two featured plans), if the error carries one. */
+function errorMessageOf(error: unknown): string | null {
+  if (!isAxiosError(error)) return null;
+  const message = (error.response?.data as { message?: unknown } | undefined)?.message;
+  return typeof message === 'string' && message !== '' ? message : null;
+}
 
 export function AdminPlansPage(): React.ReactElement {
   const queryClient = useQueryClient();
@@ -47,6 +55,10 @@ export function AdminPlansPage(): React.ReactElement {
       void queryClient.invalidateQueries({ queryKey: ['admin-plans'] });
     },
   });
+
+  const saveError = createMutation.error ?? updateMutation.error;
+  const saveErrorMessage = errorMessageOf(saveError);
+  const currentFeaturedName = data?.find((p) => p.featured && p._id !== planEditing?._id)?.nombre;
 
   const handleFormSuccess = (payload: CreatePlanPayload | UpdatePlanPayload): void => {
     if (planEditing) {
@@ -113,10 +125,15 @@ export function AdminPlansPage(): React.ReactElement {
             <h2 className="mb-4 text-lg font-semibold text-foreground">
               {planEditing ? 'Editar plan' : 'Nuevo plan'}
             </h2>
-            <PlanForm plan={planEditing ?? undefined} onSuccess={handleFormSuccess} onCancel={closeModal} />
+            <PlanForm
+              plan={planEditing ?? undefined}
+              onSuccess={handleFormSuccess}
+              onCancel={closeModal}
+              currentFeaturedName={currentFeaturedName}
+            />
             {(createMutation.isError || updateMutation.isError) && (
-              <p className="mt-2 text-sm text-destructive">
-                Error al guardar. Verifica los datos e intenta de nuevo.
+              <p role="alert" className="mt-2 text-sm text-destructive">
+                {saveErrorMessage ?? 'Error al guardar. Verifica los datos e intenta de nuevo.'}
               </p>
             )}
           </div>

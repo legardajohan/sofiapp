@@ -15,12 +15,16 @@ export interface ICatalogPrice {
   baseCop: string;
   vatCop: string;
   monthlyEquivalentCop: string;
+  /** Savings % vs paying monthly, computed by the backend. Null for monthly or no savings. */
+  savingsPct: number | null;
 }
 
 export interface ICatalogPlan {
   id: string;
   name: string;
   description: string | null;
+  tier: number | null;
+  featured: boolean;
   limits: { users: number; messagesPerMonth: number; leads: number; campaignsPerMonth: number };
   prices: Partial<Record<PeriodoCobro, ICatalogPrice>>;
 }

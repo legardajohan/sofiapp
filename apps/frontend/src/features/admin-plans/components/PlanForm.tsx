@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Calculator, DollarSign, Info, Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { formatCurrency } from '../../../lib/currency.js';
 import { useExchangeRate } from '../hooks/useExchangeRate.js';
 import {
@@ -17,6 +18,8 @@ interface Props {
   plan?: IPlan;
   onSuccess: (payload: CreatePlanPayload | UpdatePlanPayload) => void;
   onCancel: () => void;
+  /** Name of the plan that is featured today, to warn that marking this one replaces it. */
+  currentFeaturedName?: string;
 }
 
 const DESC_MAX = 500;
@@ -44,7 +47,7 @@ function armarPrecios(
   return out;
 }
 
-export function PlanForm({ plan, onSuccess, onCancel }: Props): React.ReactElement {
+export function PlanForm({ plan, onSuccess, onCancel, currentFeaturedName }: Props): React.ReactElement {
   const isEdit = Boolean(plan);
   const [form, setForm] = useState({
     nombre: plan?.nombre ?? '',
@@ -60,6 +63,8 @@ export function PlanForm({ plan, onSuccess, onCancel }: Props): React.ReactEleme
     precio: String(plan?.precio ?? 0),
     costoEstimado: plan?.costoEstimado !== undefined ? String(plan.costoEstimado) : '',
     activo: plan?.activo ?? true,
+    tier: String(plan?.tier ?? ''),
+    featured: plan?.featured ?? false,
   });
 
   const { rate, estado, isLoading: rateLoading, refetch } = useExchangeRate();
@@ -78,6 +83,9 @@ export function PlanForm({ plan, onSuccess, onCancel }: Props): React.ReactEleme
   const copEquivalente =
     effectiveRate !== null && Number.isFinite(debouncedPrecio) ? debouncedPrecio * effectiveRate : null;
 
+  const featuredReplacement =
+    currentFeaturedName && !(plan?.featured ?? false) ? currentFeaturedName : null;
+
   const handleSubmit = (e: React.FormEvent): void => {
     e.preventDefault();
     const payload: CreatePlanPayload = {
@@ -94,6 +102,8 @@ export function PlanForm({ plan, onSuccess, onCancel }: Props): React.ReactEleme
       precios: armarPrecios(form.precios, plan?.precios) as CreatePlanPayload['precios'],
       costoEstimado: form.costoEstimado === '' ? undefined : num(form.costoEstimado),
       activo: form.activo,
+      tier: Number.parseInt(form.tier, 10),
+      featured: form.featured,
     };
     onSuccess(payload);
   };
@@ -238,6 +248,38 @@ export function PlanForm({ plan, onSuccess, onCancel }: Props): React.ReactEleme
             />
           </div>
         </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="plan-tier">Nivel *</Label>
+        <Input
+          id="plan-tier"
+          type="number"
+          min={1}
+          step={1}
+          required
+          value={form.tier}
+          onChange={(e) => setForm((p) => ({ ...p, tier: e.target.value }))}
+          className="w-32"
+        />
+        <p className="text-xs text-muted-foreground">
+          1 = el más básico. Ordena el catálogo y define qué es subir de plan.
+        </p>
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-2">
+          <Switch
+            id="plan-featured"
+            checked={form.featured}
+            onCheckedChange={(checked) => setForm((p) => ({ ...p, featured: checked }))}
+          />
+          <Label htmlFor="plan-featured">Plan destacado</Label>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Lleva el borde brillante y la etiqueta “Recomendado”. Solo puede haber uno
+          {featuredReplacement ? `: al marcarlo, ${featuredReplacement} deja de serlo.` : '.'}
+        </p>
       </div>
 
       <label className="flex items-center gap-2 text-sm text-foreground">
