@@ -5,7 +5,7 @@
 > «HU-SAAS-05», decisiones D6 y D7). Aplica el ADR 0024 §4 y reutiliza la activación manual de
 > **HU-BILL-03** (`activateSubscriptionManually`, `writePlanAssignment`) y la `PlanCard` de **DSN-05**.
 
-**Estado:** creado
+**Estado:** implementado
 
 > **Idioma (regla 8 del `CLAUDE.md`).** Todo lo que define esta spec va en inglés (funciones, tipos,
 > claves JSON nuevas `plan`, `period`, `subscription`, campos nuevos `planChangedBy`/`planChangedAt`).
