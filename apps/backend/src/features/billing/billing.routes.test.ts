@@ -92,8 +92,10 @@ describe('GET /plans — catalog without costing', () => {
       baseCop: '100000.00',
       vatCop: '19000.00',
       monthlyEquivalentCop: '119000.00',
+      savingsPct: null,
     });
     expect(plan.prices.trimestral.monthlyEquivalentCop).toBe('107100.00');
+    expect(plan.prices.trimestral.savingsPct).toBe(10);
     const keys = Object.keys(plan);
     for (const forbidden of ['costoEstimado', 'fotografiaFinanciera', 'precio', 'margen', 'perfilesPermitidos']) {
       expect(keys).not.toContain(forbidden);

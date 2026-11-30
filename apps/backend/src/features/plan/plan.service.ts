@@ -1,9 +1,11 @@
-import type { Types } from 'mongoose';
+import mongoose, { type ClientSession, type Types } from 'mongoose';
 import { PERIODOS_COBRO } from '@sofiapp/shared';
 import { Plan } from './plan.model.js';
 import { AppError } from '../../utils/AppError.js';
 import { getSettings } from '../platform-settings/platform-settings.service.js';
 import { construirFotografiaFinanciera } from '../../services/pricing/plan-costing.service.js';
+import { computePlanSavings } from '../../services/pricing/plan-savings.util.js';
+import { comparePlansByTier } from './plan.sort.js';
 import { Tenant } from '../tenant/tenant.model.js';
 import { ADMINISTRADORES_SUPERAN_USUARIOS } from './plan.validation.js';
 import type {
@@ -48,6 +50,9 @@ export function mapPlanToResponse(doc: IPlanDocument): IPlanResponse {
     activo: doc.activo,
     numeroVersion: doc.numeroVersion ?? 1,
     fotografiaFinanciera: doc.fotografiaFinanciera,
+    tier: doc.tier ?? null,
+    featured: doc.featured ?? false,
+    savingsPct: computePlanSavings(doc.precios),
     createdAt: (doc as unknown as { createdAt: Date }).createdAt.toISOString(),
     updatedAt: (doc as unknown as { updatedAt: Date }).updatedAt.toISOString(),
   };
@@ -55,8 +60,49 @@ export function mapPlanToResponse(doc: IPlanDocument): IPlanResponse {
 
 export async function listPlans(filter: { activo?: boolean } = {}): Promise<IPlanResponse[]> {
   const query = filter.activo === undefined ? {} : { activo: filter.activo };
-  const docs = await Plan.find(query).sort({ precio: 1 }).lean<IPlanDocument[]>();
-  return docs.map(mapPlanToResponse);
+  // Sorted in memory: Mongo would put plans without `tier` first. The catalog is a few documents.
+  const docs = await Plan.find(query).lean<IPlanDocument[]>();
+  return docs.sort(comparePlansByTier).map(mapPlanToResponse);
+}
+
+const FEATURED_COLLISION_MESSAGE =
+  'Otro plan se marcó como destacado al mismo tiempo. Vuelve a intentarlo.';
+
+function isFeaturedIndexCollision(err: unknown): boolean {
+  const e = err as { code?: number; keyPattern?: Record<string, unknown> };
+  return e.code === 11000 && e.keyPattern?.['featured'] !== undefined;
+}
+
+/**
+ * ADR 0024 §2: marking a plan as featured un-features the others in the same transaction.
+ * Without `featured: true` the write runs as is. Two concurrent marks collide on the partial
+ * unique index; the loser gets a 409 instead of a 500.
+ */
+async function withFeaturedExclusive<T>(
+  planId: Types.ObjectId | string,
+  featured: boolean | undefined,
+  write: (session: ClientSession | undefined) => Promise<T>,
+): Promise<T> {
+  if (featured !== true) return write(undefined);
+
+  const session = await mongoose.startSession();
+  try {
+    let result: T | undefined;
+    await session.withTransaction(async () => {
+      await Plan.updateMany(
+        { _id: { $ne: planId }, featured: true },
+        { $set: { featured: false } },
+        { session },
+      );
+      result = await write(session);
+    });
+    return result as T;
+  } catch (err) {
+    if (isFeaturedIndexCollision(err)) throw new AppError(FEATURED_COLLISION_MESSAGE, 409);
+    throw err;
+  } finally {
+    await session.endSession();
+  }
 }
 
 /**
@@ -88,11 +134,21 @@ export async function createPlan(dto: CreatePlanDTO): Promise<IPlanResponse> {
     precioUsd: dto.precio,
   });
 
-  const plan = await Plan.create({
-    ...dto,
-    activo: dto.activo ?? true,
-    numeroVersion: 1,
-    ...(fotografiaFinanciera ? { fotografiaFinanciera } : {}),
+  const planId = new mongoose.Types.ObjectId();
+  const plan = await withFeaturedExclusive(planId, dto.featured, async (session) => {
+    const [created] = await Plan.create(
+      [
+        {
+          ...dto,
+          _id: planId,
+          activo: dto.activo ?? true,
+          numeroVersion: 1,
+          ...(fotografiaFinanciera ? { fotografiaFinanciera } : {}),
+        },
+      ],
+      session ? { session } : {},
+    );
+    return created as IPlanDocument;
   });
   return mapPlanToResponse(plan);
 }
@@ -149,6 +205,8 @@ export async function updatePlan(id: string, dto: UpdatePlanDTO): Promise<IPlanR
   if (dto.precio !== undefined) update['precio'] = dto.precio;
   if (dto.costoEstimado !== undefined) update['costoEstimado'] = dto.costoEstimado;
   if (dto.activo !== undefined) update['activo'] = dto.activo;
+  if (dto.tier !== undefined) update['tier'] = dto.tier;
+  if (dto.featured !== undefined) update['featured'] = dto.featured;
   if (dto.limites) {
     for (const [key, value] of Object.entries(dto.limites)) {
       if (value !== undefined) update[`limites.${key}`] = value;
@@ -165,11 +223,13 @@ export async function updatePlan(id: string, dto: UpdatePlanDTO): Promise<IPlanR
     }
   }
 
-  const plan = await Plan.findByIdAndUpdate(
-    id,
-    { $set: update, ...(Object.keys(unset).length > 0 ? { $unset: unset } : {}) },
-    { new: true, runValidators: true },
-  ).lean<IPlanDocument>();
+  const plan = await withFeaturedExclusive(id, dto.featured, (session) =>
+    Plan.findByIdAndUpdate(
+      id,
+      { $set: update, ...(Object.keys(unset).length > 0 ? { $unset: unset } : {}) },
+      { new: true, runValidators: true, ...(session ? { session } : {}) },
+    ).lean<IPlanDocument>(),
+  );
 
   if (!plan) throw new AppError('Plan no encontrado.', 404);
   return mapPlanToResponse(plan);
