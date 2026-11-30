@@ -36,6 +36,9 @@ usuario decidió reincorporar el periodo mensual.
   `subscriptions` lo resuelve HU-BILL-03.
 - Cambiar un precio **no versiona** el plan: la no-retroactividad la dan el snapshot del precio de
   cada `payment` (HT-PAY-04) y la fotografía contratada del tenant (CA-24).
+- [ADR 0024](0024-catalogo-por-niveles-cambio-de-plan-y-aceptaciones.md) precisa este ADR: el
+  descuento por periodo (`savingsPct`) es informativo, lo deriva el backend frente al precio mensual
+  y no cambia la libertad del superadmin para fijar cada precio.
 - Pendiente de negocio: la landing dice que los precios "no incluyen impuestos aplicables", mientras
   que D3 fija que el precio en COP **incluye** el IVA. Hay que alinear el texto antes de cobrar en
   producción (HT-PAY-06).

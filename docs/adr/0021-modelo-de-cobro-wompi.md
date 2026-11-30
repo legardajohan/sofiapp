@@ -68,3 +68,6 @@ Decisiones de modelo (HT-PAY-04):
 - (+) El snapshot protege contra cambios de precio posteriores (no retroactividad).
 - (−) `VOIDED` tras `APROBADO` queda como tarea manual del superadmin.
 - Detalle de entornos, firmas y estados en `docs/integrations/wompi.md`.
+- Las aceptaciones del pago (derivadas en HT-PAY-04 / HU-BILL-02) quedan enmendadas por
+  [ADR 0024](0024-catalogo-por-niveles-cambio-de-plan-y-aceptaciones.md): dos de SofiApp; la de Wompi
+  la recoge su Widget y sus tokens pasan a ser opcionales.
