@@ -5,7 +5,7 @@
 > «DSN-05», decisiones D4 y D5). Consume el contrato de **HU-SAAS-04** (`tier`, `featured`,
 > `savingsPct`) y el ADR 0024. Solo frontend.
 
-**Estado:** creado
+**Estado:** implementado
 
 ## Objetivo
 
