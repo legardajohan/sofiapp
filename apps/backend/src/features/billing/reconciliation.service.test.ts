@@ -11,6 +11,7 @@ import { createTenantWithPrincipal, stub, transaction } from './billing.test-hel
 import { crearPagoPendiente, transicionarPago } from './payment.service.js';
 import { Payment } from './payment.model.js';
 import { Subscription } from './subscription.model.js';
+import { addCalendarMonthsUtc } from './subscription.validity.js';
 import {
   markLapsedSubscriptions,
   reconcilePendingPayments,
@@ -179,9 +180,7 @@ describe('HT-PAY-03 — reconcilePendingPayments', () => {
     expect(await Subscription.countDocuments({ tenantId })).toBe(1);
     const sub = await Subscription.findOne({ tenantId }).lean();
     const from = sub?.vigenciaDesde as Date;
-    const expected = new Date(from);
-    expected.setUTCMonth(expected.getUTCMonth() + 3);
-    expect(sub?.vigenciaHasta?.toISOString()).toBe(expected.toISOString());
+    expect(sub?.vigenciaHasta?.toISOString()).toBe(addCalendarMonthsUtc(from, 3).toISOString());
     expect(sub?.ultimoPagoId?.toString()).toBe(payment._id);
   });
 
