@@ -258,6 +258,8 @@ export interface ICatalogPrice {
   baseCop: string;
   vatCop: string;
   monthlyEquivalentCop: string;
+  /** Savings vs paying monthly, whole percent (ADR 0024 §3); null when none. */
+  savingsPct: number | null;
 }
 
 /** Plan visible to the tenant: allow-list of fields, no costing data (HU-SAAS-02). */
@@ -267,6 +269,8 @@ export interface ICatalogPlan {
   description: string | null;
   limits: { users: number; messagesPerMonth: number; leads: number; campaignsPerMonth: number };
   prices: Partial<Record<PeriodoCobro, ICatalogPrice>>;
+  tier: number | null;
+  featured: boolean;
 }
 
 export interface IAttemptStatus {

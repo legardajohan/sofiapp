@@ -88,6 +88,8 @@ export function toCatalogPlan(plan: ICatalogablePlan, prices: ICatalogPlan['pric
       campaignsPerMonth: plan.limites.campanasMes,
     },
     prices,
+    tier: plan.tier ?? null,
+    featured: plan.featured ?? false,
   };
 }
 
@@ -97,6 +99,8 @@ export interface ICatalogablePlan {
   nombre: string;
   descripcion?: string | undefined;
   limites: { usuarios: number; mensajesMes: number; leads: number; campanasMes: number };
+  tier?: number | undefined;
+  featured?: boolean | undefined;
 }
 
 export function toAttemptStatus(
