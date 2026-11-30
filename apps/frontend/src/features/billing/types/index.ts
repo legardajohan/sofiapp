@@ -25,7 +25,9 @@ export interface ICatalogPlan {
   description: string | null;
   tier: number | null;
   featured: boolean;
-  limits: { users: number; messagesPerMonth: number; leads: number; campaignsPerMonth: number };
+  limits: { users: number; admins: number; messagesPerMonth: number; leads: number; campaignsPerMonth: number };
+  /** Number of allowed base profiles (never the list). */
+  profileCount: number;
   prices: Partial<Record<PeriodoCobro, ICatalogPrice>>;
 }
 
@@ -39,6 +41,10 @@ export interface ISubscription {
   origen: 'pago' | 'manual' | null;
   /** D5: tenant suspended + payment-origin active subscription -> contact note. */
   pendingReactivation: boolean;
+  /** Card data of the contracted plan (same shape as the catalog); null without plan. */
+  plan: ICatalogPlan | null;
+  /** Whole days left while `activa`; 0 when already past; null otherwise. */
+  daysRemaining: number | null;
 }
 
 export interface IFiscalProfile {
@@ -70,17 +76,11 @@ export interface ILegalDocument {
 }
 
 export interface ITerms {
-  /** Wompi tokens and links keep the gateway-client (HT-PAY-01) field names. */
-  wompi: {
-    aceptacion: { token: string; urlTerminos: string };
-    datosPersonales: { token: string; urlPolitica: string };
-  };
   sofiapp: ILegalDocument[];
 }
 
+/** What the client accepted: only SofiApp's two documents (ADR 0024 §6). */
 export interface IAcceptancesPayload {
-  wompiAcceptanceToken: string;
-  wompiPersonalDataToken: string;
   sofiTermsVersion: string;
   dataPolicyVersion: string;
 }
