@@ -71,8 +71,14 @@ const PlanSchema = new Schema<IPlanDocument>(
     activo: { type: Boolean, default: true },
     numeroVersion: { type: Number, required: true, default: 1, min: 1 },
     fotografiaFinanciera: { type: FotografiaFinancieraSchema },
+    // Not `required`: legacy plans lack it until `migrate:plan-catalog`; Zod enforces it on create.
+    tier: { type: Number, min: 1, validate: Number.isInteger },
+    featured: { type: Boolean, default: false },
   },
   { timestamps: true },
 );
+
+// Safety net for "only one featured plan" (ADR 0024 §2).
+PlanSchema.index({ featured: 1 }, { unique: true, partialFilterExpression: { featured: true } });
 
 export const Plan = model<IPlanDocument>('Plan', PlanSchema);

@@ -20,6 +20,7 @@ describe('HU-BILL-01 — precios COP por periodo del plan', () => {
   it('crea con precios, responde los 4 periodos (string o null) y es pagable', async () => {
     const plan = await createPlan({
       nombre: 'Con precios',
+      tier: 1,
       limites,
       precio: 10,
       precios: { mensual: '119000', anual: '1190000.50' },
@@ -35,9 +36,10 @@ describe('HU-BILL-01 — precios COP por periodo del plan', () => {
   });
 
   it('activo sin precios → pagable false; inactivo con precios → pagable false', async () => {
-    const sin = await createPlan({ nombre: 'Sin precios', limites, precio: 0 });
+    const sin = await createPlan({ nombre: 'Sin precios', limites, precio: 0, tier: 1 });
     const inactivo = await createPlan({
       nombre: 'Inactivo',
+      tier: 1,
       limites,
       precio: 0,
       activo: false,
@@ -49,7 +51,7 @@ describe('HU-BILL-01 — precios COP por periodo del plan', () => {
   });
 
   it('update fija un precio y null lo borra', async () => {
-    const plan = await createPlan({ nombre: 'Editable', limites, precio: 0, precios: { mensual: '1000' } });
+    const plan = await createPlan({ nombre: 'Editable', limites, precio: 0, tier: 1, precios: { mensual: '1000' } });
     const a = await updatePlan(plan._id, { precios: { trimestral: '2500', mensual: null } });
     expect(a.precios.mensual).toBeNull();
     expect(a.precios.trimestral).toBe('2500');
@@ -58,7 +60,7 @@ describe('HU-BILL-01 — precios COP por periodo del plan', () => {
   });
 
   describe('validación (ADR 0005)', () => {
-    const base = { nombre: 'Plan', limites, precio: 0 };
+    const base = { nombre: "Plan", limites, precio: 0, tier: 1 };
     const ok = (precios: unknown) => createPlanSchema.safeParse({ body: { ...base, precios } }).success;
 
     it('acepta decimales válidos', () => {
@@ -81,7 +83,7 @@ describe('HU-BILL-01 — precios COP por periodo del plan', () => {
     const res = await request(app)
       .post('/api/admin/plans')
       .set(mut(superadmin()))
-      .send({ nombre: 'Malo', limites, precio: 1, precios: { mensual: -1 } });
+      .send({ nombre: 'Malo', limites, precio: 1, tier: 1, precios: { mensual: -1 } });
     expect(res.status).toBe(400);
   });
 });

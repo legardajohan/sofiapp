@@ -46,6 +46,9 @@ export type PreciosPlanDTO = Partial<Record<PeriodoCobro, string>>;
 /** Salida: los 4 periodos siempre presentes, string o `null`. */
 export type PreciosPlanResponse = Record<PeriodoCobro, string | null>;
 
+/** Derived, not persisted (ADR 0024 §3). Always the 4 periods; `mensual` is always null. */
+export type PlanSavingsResponse = Record<PeriodoCobro, number | null>;
+
 export interface IPlan {
   nombre: string;
   descripcion?: string; // texto comercial breve (máx. 500)
@@ -61,6 +64,10 @@ export interface IPlan {
   activo: boolean;
   numeroVersion?: number; // versión del plan (default 1); se incrementa con "nueva versión"
   fotografiaFinanciera?: IFotografiaFinanciera; // snapshot de referencia del superadmin
+  /** Catalog level (ADR 0024 §1). Absent on legacy plans until `migrate:plan-catalog` runs. */
+  tier?: number;
+  /** At most one plan is featured (ADR 0024 §2). */
+  featured?: boolean;
 }
 
 export interface IPlanDocument extends IPlan, Document {}
@@ -79,6 +86,9 @@ export interface IPlanResponse {
   activo: boolean;
   numeroVersion: number;
   fotografiaFinanciera?: IFotografiaFinanciera;
+  tier: number | null;
+  featured: boolean;
+  savingsPct: PlanSavingsResponse;
   createdAt: string;
   updatedAt: string;
 }

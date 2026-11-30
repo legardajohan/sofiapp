@@ -40,7 +40,7 @@ describe('/api/admin/plans — HU-SAAS-02', () => {
     const res = await request(app)
       .post('/api/admin/plans')
       .set(mutHeaders(superadminToken()))
-      .send({ nombre: 'Pro', limites, precio: 199 });
+      .send({ nombre: 'Pro', limites, precio: 199, tier: 1 });
 
     expect(res.status).toBe(201);
     expect(res.body._id).toBeDefined();
@@ -109,5 +109,56 @@ describe('/api/admin/tenants/:id/plan y /usage — HU-SAAS-02', () => {
     expect(res.status).toBe(200);
     expect(res.body.plan.nombre).toBe('Básico');
     expect(res.body.metrics.mensajesMes.limite).toBe(1000);
+  });
+});
+
+describe('/api/admin/plans — HU-SAAS-04 tier, featured and global catalog', () => {
+  const post = (body: Record<string, unknown>) =>
+    request(app).post('/api/admin/plans').set(mutHeaders(superadminToken())).send(body);
+
+  it('POST without tier, tier 0, tier 1.5 or featured "true" -> 400', async () => {
+    const base = { nombre: 'TierQA', limites, precio: 1 };
+    expect((await post(base)).status).toBe(400);
+    expect((await post({ ...base, tier: 0 })).status).toBe(400);
+    expect((await post({ ...base, tier: 1.5 })).status).toBe(400);
+    expect((await post({ ...base, tier: 1, featured: 'true' })).status).toBe(400);
+  });
+
+  it('POST with tier returns tier, featured and savingsPct', async () => {
+    const res = await post({ nombre: 'TierOk', limites, precio: 1, tier: 2 });
+    expect(res.status).toBe(201);
+    expect(res.body.tier).toBe(2);
+    expect(res.body.featured).toBe(false);
+    expect(res.body.savingsPct).toEqual({ mensual: null, trimestral: null, semestral: null, anual: null });
+  });
+
+  it('PATCH with tier null -> 400', async () => {
+    const plan = await Plan.create({ nombre: 'PatchNull', limites, precio: 0, tier: 1 });
+    const res = await request(app)
+      .patch(`/api/admin/plans/${plan._id.toString()}`)
+      .set(mutHeaders(superadminToken()))
+      .send({ tier: null });
+    expect(res.status).toBe(400);
+  });
+
+  it('a company admin gets 403 on POST, PATCH and DELETE and the plan does not change', async () => {
+    const plan = await Plan.create({ nombre: 'Global', limites, precio: 0, tier: 1, featured: false });
+    const id = plan._id.toString();
+
+    const created = await request(app)
+      .post('/api/admin/plans')
+      .set(mutHeaders(adminToken()))
+      .send({ nombre: 'Intruso', limites, precio: 1, tier: 1 });
+    const patched = await request(app)
+      .patch(`/api/admin/plans/${id}`)
+      .set(mutHeaders(adminToken()))
+      .send({ featured: true, tier: 9 });
+    const deleted = await request(app).delete(`/api/admin/plans/${id}`).set(mutHeaders(adminToken()));
+
+    expect([created.status, patched.status, deleted.status]).toEqual([403, 403, 403]);
+    const after = await Plan.findById(id).lean();
+    expect(after?.tier).toBe(1);
+    expect(after?.featured).toBe(false);
+    expect(await Plan.countDocuments({ nombre: 'Intruso' })).toBe(0);
   });
 });

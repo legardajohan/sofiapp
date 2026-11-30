@@ -47,6 +47,9 @@ const limitesSchema = z.object({
   campanasMes: z.coerce.number().int().min(0),
 });
 
+// ADR 0024 §1: integer level >= 1. `featured` is a strict boolean (no "true" coercion).
+const tierSchema = z.coerce.number().int().min(1);
+
 export const listPlansSchema = z.object({
   query: z.object({
     // 'true' | 'false' → boolean (z.coerce.boolean trata "false" como true; evitamos esa trampa)
@@ -67,6 +70,8 @@ export const createPlanSchema = z.object({
     precios: preciosCreateSchema.optional(),
     costoEstimado: z.coerce.number().min(0).optional(),
     activo: z.boolean().optional(),
+    tier: tierSchema,
+    featured: z.boolean().optional(),
   })
     // AUTH-05: los administradores son un subconjunto de los usuarios del plan.
     .refine((b) => b.limites.administradores <= b.limites.usuarios, {
@@ -90,5 +95,7 @@ export const updatePlanSchema = z.object({
     precios: preciosUpdateSchema.optional(),
     costoEstimado: z.coerce.number().min(0).optional(),
     activo: z.boolean().optional(),
+    tier: tierSchema.optional(),
+    featured: z.boolean().optional(),
   }),
 });
