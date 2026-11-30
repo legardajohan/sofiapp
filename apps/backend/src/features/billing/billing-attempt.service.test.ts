@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '../../config/env.js';
 import { aCentavos } from '../../services/pricing/money.util.js';
 import { Plan } from '../plan/plan.model.js';
+import { Subscription } from './subscription.model.js';
+import { Types } from 'mongoose';
 import { Payment } from './payment.model.js';
 import {
   createPayablePlan,
@@ -14,7 +16,6 @@ import {
 import { createAttempt, getAttemptStatus, listPayments } from './billing-attempt.service.js';
 import { resetThrottleForTests } from './billing-status-poll.throttle.js';
 import { saveFiscalProfile } from './billing-fiscal-profile.service.js';
-import { resetTokenCacheForTests } from './billing-terms.service.js';
 import { asegurarIndicesBilling } from './billing.fixtures.js';
 import type { CreateAttemptDTO } from './billing.types.js';
 
@@ -33,7 +34,6 @@ async function readyTenant(): Promise<string> {
 beforeEach(async () => {
   await asegurarIndicesBilling();
   resetThrottleForTests();
-  resetTokenCacheForTests();
   vi.restoreAllMocks();
 });
 
@@ -110,15 +110,90 @@ describe('createAttempt — HU-BILL-02', () => {
       }
     });
 
-    it('Wompi token different from the current one', async () => {
+  });
+
+  it('stores only the two SofiApp versions (no Wompi tokens) and never asks the provider for tokens', async () => {
+    const tenantId = await readyTenant();
+    const planId = await createPayablePlan('P7');
+    const spy = vi.spyOn(stub(), 'obtenerTokensAceptacion');
+    const r = await createAttempt(tenantId, ACTOR, await dto(planId));
+    const payment = await Payment.findOne({ reference: r.reference }).lean();
+    expect(payment?.aceptaciones).toMatchObject({
+      versionTerminosSofi: env.LEGAL_TERMS_VERSION,
+      versionPoliticaDatos: env.LEGAL_POLICY_VERSION,
+      ip: ACTOR.ip,
+    });
+    expect(payment?.aceptaciones).not.toHaveProperty('tokenAceptacionWompi');
+    expect(payment?.aceptaciones).not.toHaveProperty('tokenDatosPersonalesWompi');
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  describe('upgrade-only rule (ADR 0024 §5)', () => {
+    const DAY = 86_400_000;
+
+    async function tenantWithPlan(
+      tier: number | undefined,
+      state: { estado: 'activa' | 'vencida'; msLeft: number } = { estado: 'activa', msLeft: 10 * DAY },
+    ): Promise<{ tenantId: string; currentPlanId: string }> {
       const tenantId = await readyTenant();
-      const planId = await createPayablePlan('P7');
-      const base = await dto(planId);
-      for (const field of ['wompiAcceptanceToken', 'wompiPersonalDataToken'] as const) {
-        const bad = { ...base, acceptances: { ...base.acceptances, [field]: 'stale_token' } };
-        await expect(createAttempt(tenantId, ACTOR, bad)).rejects.toMatchObject({ statusCode: 409 });
-      }
-      expect(await Payment.countDocuments({})).toBe(0);
+      const currentPlanId = await createPayablePlan(
+        `Cur-${new Types.ObjectId().toHexString()}`,
+        { mensual: '119000' },
+        tier === undefined ? {} : { tier },
+      );
+      await Subscription.create({
+        tenantId,
+        estado: state.estado,
+        planId: currentPlanId,
+        planVersion: 1,
+        periodo: 'mensual',
+        origen: 'pago',
+        vigenciaDesde: new Date(Date.now() - DAY),
+        vigenciaHasta: new Date(Date.now() + state.msLeft),
+      });
+      return { tenantId, currentPlanId };
+    }
+
+    const planOfTier = (tier?: number): Promise<string> =>
+      createPayablePlan(`T-${new Types.ObjectId().toHexString()}`, { mensual: '119000' }, tier === undefined ? {} : { tier });
+
+    it('lower tier with a current subscription → 409 and no payment', async () => {
+      const { tenantId } = await tenantWithPlan(2);
+      const lower = await planOfTier(1);
+      await expect(createAttempt(tenantId, ACTOR, await dto(lower))).rejects.toMatchObject({
+        statusCode: 409,
+        message: 'Para bajar de plan, contáctanos',
+      });
+      expect(await Payment.countDocuments({ tenantId })).toBe(0);
+    });
+
+    it('same plan, same tier and higher tier → allowed', async () => {
+      const { tenantId, currentPlanId } = await tenantWithPlan(2);
+      const sameTier = await planOfTier(2);
+      const higher = await planOfTier(3);
+      await expect(createAttempt(tenantId, ACTOR, await dto(currentPlanId))).resolves.toBeDefined();
+      await expect(createAttempt(tenantId, ACTOR, await dto(sameTier))).resolves.toBeDefined();
+      await expect(createAttempt(tenantId, ACTOR, await dto(higher))).resolves.toBeDefined();
+    });
+
+    it('no restriction without a subscription, when expired, or when a tier is missing', async () => {
+      const lower = await planOfTier(1);
+      const noTier = await planOfTier();
+
+      const none = await readyTenant();
+      await expect(createAttempt(none, ACTOR, await dto(lower))).resolves.toBeDefined();
+
+      const overdue = await tenantWithPlan(2, { estado: 'vencida', msLeft: -DAY });
+      await expect(createAttempt(overdue.tenantId, ACTOR, await dto(lower))).resolves.toBeDefined();
+
+      const stale = await tenantWithPlan(2, { estado: 'activa', msLeft: -1000 });
+      await expect(createAttempt(stale.tenantId, ACTOR, await dto(lower))).resolves.toBeDefined();
+
+      const legacy = await tenantWithPlan(undefined);
+      await expect(createAttempt(legacy.tenantId, ACTOR, await dto(lower))).resolves.toBeDefined();
+
+      const withTier = await tenantWithPlan(2);
+      await expect(createAttempt(withTier.tenantId, ACTOR, await dto(noTier))).resolves.toBeDefined();
     });
   });
 

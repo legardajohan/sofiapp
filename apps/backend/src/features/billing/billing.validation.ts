@@ -89,12 +89,10 @@ export const createAttemptSchema = z.object({
       period: z.enum(PERIODOS_COBRO),
       acceptances: z
         .object({
-          wompiAcceptanceToken: z.string().min(1),
-          wompiPersonalDataToken: z.string().min(1),
           sofiTermsVersion: z.string().min(1),
           dataPolicyVersion: z.string().min(1),
         })
-        .strict(),
+        .strict(), // a Wompi token here is a 400 (ADR 0024 §6)
     })
     .strict(),
 });

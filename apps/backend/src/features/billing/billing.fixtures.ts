@@ -14,12 +14,19 @@ export async function asegurarIndicesBilling(): Promise<void> {
 
 export function aceptacionesFalsas(): IAceptaciones {
   return {
-    tokenAceptacionWompi: 'acc_test_falso',
-    tokenDatosPersonalesWompi: 'pda_test_falso',
     versionTerminosSofi: 'v1',
     versionPoliticaDatos: 'v1',
     aceptadoEn: new Date('2026-11-19T12:00:00Z'),
     ip: '203.0.113.7',
+  };
+}
+
+/** Acceptances of a payment created before HU-BILL-08 (with the Wompi tokens). */
+export function legacyAcceptances(): IAceptaciones {
+  return {
+    ...aceptacionesFalsas(),
+    tokenAceptacionWompi: 'acc_test_falso',
+    tokenDatosPersonalesWompi: 'pda_test_falso',
   };
 }
 

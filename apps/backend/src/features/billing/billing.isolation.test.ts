@@ -15,6 +15,8 @@ import {
 } from './payment.service.js';
 import { resolverTenantPorReferencia } from './payment.resolver.js';
 import { Subscription } from './subscription.model.js';
+import { createAttempt } from './billing-attempt.service.js';
+import { saveFiscalProfile } from './billing-fiscal-profile.service.js';
 import {
   activateSubscriptionManually,
   changeSubscriptionPlan,
@@ -30,7 +32,6 @@ import {
   currentAcceptances,
   validProfile,
 } from './billing.test-helpers.js';
-import { resetTokenCacheForTests } from './billing-terms.service.js';
 
 /** CA-15 — aislamiento multi-tenant de la pasarela (HT-PAY-04). */
 describe('HT-PAY-04 — aislamiento de billing', () => {
@@ -110,7 +111,6 @@ describe('HU-BILL-02 — HTTP isolation of /api/billing', () => {
 
   beforeEach(async () => {
     await asegurarIndicesBilling();
-    resetTokenCacheForTests();
   });
 
   it('GET /attempts/<ref of B> with A token → 404; with B token → 200', async () => {
@@ -267,3 +267,66 @@ describe('HU-SAAS-05 — plan change and create-with-plan isolation', () => {
 function get(url: string, token: string): request.Test {
   return request(app).get(url).set('Cookie', `token=${token}`);
 }
+
+describe('HU-BILL-08 — subscription and upgrade rule isolation', () => {
+  const DAY = 86_400_000;
+  const ACTOR = { userId: '507f1f77bcf86cd799439012', ip: '203.0.113.9' };
+
+  beforeEach(async () => {
+    await asegurarIndicesBilling();
+  });
+
+  async function activeIn(tenantId: string, tier: number): Promise<string> {
+    const planId = await createPayablePlan(`Iso-${new Types.ObjectId().toHexString()}`, { mensual: '119000' }, { tier });
+    await Subscription.create({
+      tenantId,
+      estado: 'activa',
+      planId,
+      planVersion: 1,
+      periodo: 'mensual',
+      origen: 'pago',
+      vigenciaDesde: new Date(),
+      vigenciaHasta: new Date(Date.now() + 10 * DAY),
+    });
+    return planId;
+  }
+
+  it('A does not see the subscription plan or payments of B', async () => {
+    const A = await createTenantWithPrincipal();
+    const B = await createTenantWithPrincipal();
+    const planB = await activeIn(B.tenantId, 3);
+    const res = await get('/api/billing/subscription', A.token);
+    expect(res.body).toMatchObject({ estado: 'sin_plan', plan: null, daysRemaining: null });
+    expect(JSON.stringify(res.body)).not.toContain(planB);
+    // tenantId in the query changes nothing
+    const spoof = await get(`/api/billing/subscription?tenantId=${B.tenantId}`, A.token);
+    expect(spoof.body.plan).toBeNull();
+  });
+
+  it('the upgrade rule of A only uses the subscription of A', async () => {
+    const A = await createTenantWithPrincipal();
+    const B = await createTenantWithPrincipal();
+    await saveFiscalProfile(A.tenantId, validProfile());
+    await saveFiscalProfile(B.tenantId, validProfile());
+    const tier1 = await createPayablePlan('Iso-T1', { mensual: '119000' }, { tier: 1 });
+    const accept = currentAcceptances();
+
+    // B on tier 3 does not block A (no plan) from paying tier 1.
+    await activeIn(B.tenantId, 3);
+    await expect(
+      createAttempt(A.tenantId, ACTOR, { planId: tier1, period: 'mensual', acceptances: accept }),
+    ).resolves.toBeDefined();
+
+    // A on tier 2 is blocked from tier 1 while a tenant without plan is not.
+    const C = await createTenantWithPrincipal();
+    await saveFiscalProfile(C.tenantId, validProfile());
+    await Subscription.deleteMany({ tenantId: A.tenantId });
+    await activeIn(A.tenantId, 2);
+    await expect(
+      createAttempt(A.tenantId, ACTOR, { planId: tier1, period: 'mensual', acceptances: accept }),
+    ).rejects.toMatchObject({ statusCode: 409, message: 'Para bajar de plan, contáctanos' });
+    await expect(
+      createAttempt(C.tenantId, ACTOR, { planId: tier1, period: 'mensual', acceptances: accept }),
+    ).resolves.toBeDefined();
+  });
+});

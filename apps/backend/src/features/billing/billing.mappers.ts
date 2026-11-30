@@ -94,10 +94,13 @@ export function toCatalogPlan(plan: ICatalogablePlan, prices: ICatalogPlan['pric
     description: plan.descripcion ?? null,
     limits: {
       users: plan.limites.usuarios,
+      admins: plan.limites.administradores,
       messagesPerMonth: plan.limites.mensajesMes,
       leads: plan.limites.leads,
       campaignsPerMonth: plan.limites.campanasMes,
     },
+    // Only counted: the list of profiles is never copied to the response.
+    profileCount: plan.perfilesPermitidos?.length ?? 0,
     prices,
     tier: plan.tier ?? null,
     featured: plan.featured ?? false,
@@ -109,7 +112,14 @@ export interface ICatalogablePlan {
   _id: { toString(): string };
   nombre: string;
   descripcion?: string | undefined;
-  limites: { usuarios: number; mensajesMes: number; leads: number; campanasMes: number };
+  limites: {
+    usuarios: number;
+    administradores: number;
+    mensajesMes: number;
+    leads: number;
+    campanasMes: number;
+  };
+  perfilesPermitidos?: readonly unknown[] | undefined;
   tier?: number | undefined;
   featured?: boolean | undefined;
 }
