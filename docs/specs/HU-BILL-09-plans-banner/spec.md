@@ -6,7 +6,7 @@
 > `planName`) y la URL `/settings/billing?plans=open` de **HU-BILL-08**. Rama `feat/HU-BILL-09`,
 > apilada sobre `feat/HU-BILL-08`.
 
-**Estado:** creado
+**Estado:** implementado
 
 > **Idioma (regla 8 del `CLAUDE.md`).** Componentes, funciones, tipos, claves de `sessionStorage`,
 > comentarios y nombres de tests en inglés. Los valores legados de la respuesta (`estado`, `activa`,
@@ -127,9 +127,9 @@ La regla es una función pura sobre la respuesta de `/subscription` (`ISubscript
 
 ## Tasks (ejecutar con /sdd-implement)
 
-- [ ] Regla 7: invocar `emil-design-eng`, `impeccable:impeccable` y `frontend-design:frontend-design`
+- [x] Regla 7: invocar `emil-design-eng`, `impeccable:impeccable` y `frontend-design:frontend-design`
       **antes** de escribir el componente; aplicar sus criterios.
-- [ ] `apps/frontend/src/features/billing/lib/billing-notice.ts` (NUEVO):
+- [x] `apps/frontend/src/features/billing/lib/billing-notice.ts` (NUEVO):
       `BILLING_NOTICE_THRESHOLD_DAYS = 7`;
       `type BillingNoticeKind = 'no-plan' | 'expired' | 'expiring'`;
       `interface BillingNotice { kind; planName: string | null; validUntil: string | null; daysRemaining: number | null }`;
@@ -137,22 +137,22 @@ La regla es una función pura sobre la respuesta de `/subscription` (`ISubscript
       explícito); `isBillingRoute(pathname: string): boolean` (`/settings/billing` y subrutas);
       `dismissKey(userId, kind)` y helpers `readDismissed()`/`writeDismissed()` con `try/catch` sobre
       `sessionStorage`.
-- [ ] `billing-notice.test.ts` (NUEVO): vectores de CA 11 e `isBillingRoute`.
-- [ ] `features/billing/hooks/useBilling.ts` (TOCAR): `useSubscription(options?: { enabled?: boolean })`
+- [x] `billing-notice.test.ts` (NUEVO): vectores de CA 11 e `isBillingRoute`.
+- [x] `features/billing/hooks/useBilling.ts` (TOCAR): `useSubscription(options?: { enabled?: boolean })`
       que pasa `enabled` a `useQuery` (por defecto `true`; los usos actuales no cambian).
-- [ ] `features/billing/components/BillingNoticeBanner.tsx` (NUEVO): lee `useAuthStore`, calcula
+- [x] `features/billing/components/BillingNoticeBanner.tsx` (NUEVO): lee `useAuthStore`, calcula
       `enabled = rol === 'admin' && esPrincipal === true`, `useSubscription({ enabled })`,
       `useLocation()` para ocultarse en rutas de facturación, `getBillingNotice`, el descarte por
       `sessionStorage` y pinta la franja (textos de la tabla; `daysRemainingText`/`formatDate` de
       `lib/format.ts`), «Ver planes» (`Link` a `/settings/billing?plans=open`) y «Ocultar aviso».
-- [ ] `components/layout/AppLayout.tsx` (TOCAR): montar `<BillingNoticeBanner />` dentro de
+- [x] `components/layout/AppLayout.tsx` (TOCAR): montar `<BillingNoticeBanner />` dentro de
       `SidebarInset`, antes de `<main>`.
-- [ ] `features/billing/components/BillingNoticeBanner.test.tsx` (NUEVO): CA 1–10 con
+- [x] `features/billing/components/BillingNoticeBanner.test.tsx` (NUEVO): CA 1–10 con
       `MemoryRouter`, `QueryClientProvider` y el `apiClient` mockeado (CA 5: cero llamadas a
       `/billing/subscription`; CA 6: ruta `/settings/billing` con `BillingPage` y sus mocks de
       HU-BILL-08, se ve el `dialog` del paso 1; limpiar `sessionStorage` en `beforeEach`).
-- [ ] `apps/frontend/CLAUDE.md` (TOCAR, una línea en «App Shell»): el aviso de facturación vive en
+- [x] `apps/frontend/CLAUDE.md` (TOCAR, una línea en «App Shell»): el aviso de facturación vive en
       `AppLayout`, solo para el principal, descartable por pestaña.
-- [ ] `pnpm --filter @sofiapp/web build && pnpm --filter @sofiapp/web lint` y
+- [x] `pnpm --filter @sofiapp/web build && pnpm --filter @sofiapp/web lint` y
       `pnpm --filter @sofiapp/web test` en verde; `pnpm --filter @sofiapp/api typecheck` sigue en verde.
-- [ ] Sin Playwright: Johan verifica en el navegador (light y dark, móvil y escritorio, los tres casos).
+- [x] Sin Playwright: Johan verifica en el navegador (light y dark, móvil y escritorio, los tres casos).
