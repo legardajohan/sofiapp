@@ -7,6 +7,7 @@ import { asegurarIndicesBilling, dtoPago } from './billing.fixtures.js';
 import { crearPagoPendiente, obtenerPago } from './payment.service.js';
 import { aplicarTransaccionProveedor } from './payment.aplicacion.js';
 import { Subscription } from './subscription.model.js';
+import { addCalendarMonthsUtc } from './subscription.validity.js';
 import { logger } from '../../utils/logger.js';
 import type { TransaccionProveedor } from '../../integrations/payments/payment-provider.interface.js';
 import type { IPaymentResponse } from './billing.types.js';
@@ -195,9 +196,8 @@ describe('HU-BILL-03 — activation on APROBADO', () => {
     expect(results.map((r) => r.resultado).sort()).toEqual(['aplicado', 'sin_cambio']);
     expect(await Subscription.countDocuments({ tenantId: tenant })).toBe(1);
     const sub = await Subscription.findOne({ tenantId: tenant }).lean();
-    const expected = new Date(sub?.vigenciaDesde ?? 0);
-    expected.setUTCMonth(expected.getUTCMonth() + 3);
-    expect(sub?.vigenciaHasta?.getUTCMonth()).toBe(expected.getUTCMonth());
+    // Same clamping as production (D3), so the expectation does not depend on today's day-of-month.
+    expect(sub?.vigenciaHasta).toEqual(addCalendarMonthsUtc(sub?.vigenciaDesde ?? new Date(0), 3));
     expect((await obtenerPago(tenant, pago._id)).estado).toBe('APROBADO');
   });
 
