@@ -244,11 +244,15 @@ describe('HU-BILL-03 — pendingReactivation and audit', () => {
       vigenciaHasta: new Date(Date.now() + 86_400_000),
       activatedBy: new Types.ObjectId(),
       activatedAt: new Date(),
+      planChangedBy: new Types.ObjectId(),
+      planChangedAt: new Date(),
     });
     const res = await get('/api/billing/subscription', token);
     expect(res.status).toBe(200);
     expect(res.body.pendingReactivation).toBe(true);
     expect(res.body).not.toHaveProperty('activatedBy');
+    expect(res.body).not.toHaveProperty('planChangedBy');
+    expect(res.body).not.toHaveProperty('planChangedAt');
   });
 
   it('GET /subscription: active tenant or sin_plan -> false', async () => {

@@ -1,30 +1,20 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { PERIODOS_COBRO } from '@sofiapp/shared';
-import type { PeriodoCobro } from '@sofiapp/shared';
+import { PlanPeriodPicker, type PlanPeriodSelection } from '@/components/billing';
 import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { assignTenantPlan } from '../../../api/admin-tenants.js';
-import { PeriodToggle } from '../../billing/components/PeriodToggle.js';
 import { formatDate } from '../../billing/lib/format.js';
-import type { IAssignPlanResponse } from '../types/index.js';
-
-interface PlanOption {
-  _id: string;
-  nombre: string;
-}
+import { adminPlanToCardData } from '../../admin-plans/lib/to-plan-card.js';
+import type { IPlan } from '../../admin-plans/types/index.js';
+import { TENANT_SUBSCRIPTION_KEY } from '../hooks/useTenantSubscription.js';
+import type { IAdminSubscription, IAssignPlanResponse } from '../types/index.js';
 
 interface Props {
   tenantId: string;
-  plans: PlanOption[];
+  plans: IPlan[];
+  subscription: IAdminSubscription | undefined;
 }
 
 function errorMessage(err: unknown): string {
@@ -33,65 +23,65 @@ function errorMessage(err: unknown): string {
 }
 
 /**
- * Manual activation: plan and period are both required and nothing is sent until the superadmin
- * confirms (an accidental change would add months to a vigente subscription).
+ * «Activar o renovar»: plan + period are picked on the cards and nothing is sent until the superadmin
+ * confirms (an accidental click would add months to a vigente subscription).
  */
-export function AssignPlanForm({ tenantId, plans }: Props): React.ReactElement {
+export function AssignPlanForm({ tenantId, plans, subscription }: Props): React.ReactElement {
   const queryClient = useQueryClient();
-  const [planId, setPlanId] = useState('');
-  const [period, setPeriod] = useState<PeriodoCobro | null>(null);
+  const [selection, setSelection] = useState<PlanPeriodSelection | null>(null);
+  const cards = useMemo(() => plans.map(adminPlanToCardData), [plans]);
 
-  const mutation = useMutation<IAssignPlanResponse, unknown, { planId: string; period: PeriodoCobro }>({
+  const mutation = useMutation<IAssignPlanResponse, unknown, PlanPeriodSelection>({
     mutationFn: (payload) => assignTenantPlan(tenantId, payload),
     onSuccess: () => {
       toast.success('Plan activado');
       void queryClient.invalidateQueries({ queryKey: ['tenant-usage', tenantId] });
       void queryClient.invalidateQueries({ queryKey: ['admin-tenants'] });
+      void queryClient.invalidateQueries({ queryKey: [TENANT_SUBSCRIPTION_KEY, tenantId] });
     },
   });
 
-  const subscription = mutation.data?.subscription;
-  const canSubmit = planId !== '' && period !== null && !mutation.isPending;
+  const isActive = subscription?.estado === 'activa';
+  const stillValid =
+    isActive && subscription?.vigenciaHasta ? new Date(subscription.vigenciaHasta) > new Date() : false;
+  const defaultPeriods =
+    subscription?.planId && subscription.periodo ? { [subscription.planId]: subscription.periodo } : undefined;
+  const result = mutation.data?.subscription;
 
   return (
     <div className="space-y-3">
-      <h3 className="text-sm font-semibold text-foreground">Activar plan</h3>
-      <div className="space-y-1.5">
-        <Select value={planId} onValueChange={setPlanId} disabled={mutation.isPending}>
-          <SelectTrigger aria-label="Plan">
-            <SelectValue placeholder="Elige un plan" />
-          </SelectTrigger>
-          <SelectContent>
-            {plans.map((p) => (
-              <SelectItem key={p._id} value={p._id}>
-                {p.nombre}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <PeriodToggle available={[...PERIODOS_COBRO]} value={period} onChange={setPeriod} />
-        <p className="text-xs text-muted-foreground">
-          Si la suscripción está vigente, el periodo se suma a la vigencia actual.
-        </p>
-      </div>
+      <h3 className="text-sm font-semibold text-foreground">Activar o renovar</h3>
+      <PlanPeriodPicker
+        plans={cards}
+        value={selection}
+        onChange={setSelection}
+        label="Plan y periodo a activar"
+        defaultPeriods={defaultPeriods}
+        disabled={mutation.isPending}
+      />
+      <p className="text-xs text-muted-foreground">
+        {stillValid && subscription?.vigenciaHasta
+          ? `El periodo se suma a la vigencia actual (hasta el ${formatDate(subscription.vigenciaHasta)}).`
+          : 'La vigencia empieza hoy.'}
+      </p>
       <Button
         type="button"
         size="sm"
-        disabled={!canSubmit}
-        onClick={() => period && mutation.mutate({ planId, period })}
+        disabled={selection === null || mutation.isPending}
+        onClick={() => selection && mutation.mutate(selection)}
       >
         {mutation.isPending && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-        Activar plan
+        {isActive ? 'Renovar plan' : 'Activar plan'}
       </Button>
       {mutation.isError && (
         <p role="alert" className="text-sm text-destructive">
           {errorMessage(mutation.error)}
         </p>
       )}
-      {subscription?.vigenciaDesde && subscription.vigenciaHasta && (
+      {result?.vigenciaDesde && result.vigenciaHasta && (
         <p className="flex items-center gap-1.5 text-sm text-foreground">
           <CalendarCheck className="size-4 text-success" aria-hidden="true" />
-          Vigente del {formatDate(subscription.vigenciaDesde)} al {formatDate(subscription.vigenciaHasta)}
+          Vigente del {formatDate(result.vigenciaDesde)} al {formatDate(result.vigenciaHasta)}
         </p>
       )}
     </div>

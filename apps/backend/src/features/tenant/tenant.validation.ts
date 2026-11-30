@@ -22,8 +22,13 @@ export const listTenantsSchema = z.object({
   }),
 });
 
+const planSelectionSchema = z
+  .object({ planId: objectIdSchema, period: z.enum(PERIODOS_COBRO) })
+  .strict();
+
 export const createTenantSchema = z.object({
-  body: z.object({
+  body: z
+    .object({
     nombre: z.string().min(2).max(100),
     slug: z
       .string()
@@ -35,7 +40,8 @@ export const createTenantSchema = z.object({
       email: z.string().email(),
       telefono: z.string().min(7),
     }),
-    planId: objectIdSchema.optional(),
+    // HU-SAAS-05 (D6): creating with a plan = activating it, so the period is mandatory.
+    plan: planSelectionSchema.optional(),
     adminUser: z
       .object({
         nombre: z.string().min(2),
@@ -43,7 +49,9 @@ export const createTenantSchema = z.object({
         password: z.string().min(8),
       })
       .optional(),
-  }),
+    })
+    // A stray top-level planId is a 400, never silently dropped.
+    .strict(),
 });
 
 export const updateTenantSchema = z.object({
@@ -89,6 +97,12 @@ export const updateTenantStatusSchema = z.object({
 export const assignPlanSchema = z.object({
   params: z.object({ id: objectIdSchema }),
   body: z.object({ planId: objectIdSchema, period: z.enum(PERIODOS_COBRO) }).strict(),
+});
+
+// HU-SAAS-05 «Cambiar plan»: only the plan travels; a `period` key is a 400.
+export const changePlanSchema = z.object({
+  params: z.object({ id: objectIdSchema }),
+  body: z.object({ planId: objectIdSchema }).strict(),
 });
 
 export const tenantIdParamSchema = z.object({

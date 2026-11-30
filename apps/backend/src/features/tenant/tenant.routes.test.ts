@@ -206,7 +206,7 @@ describe('PATCH /api/admin/tenants/:id — one way to change the plan (HU-BILL-0
     expect(res.body.nombre).toBe('Renombrada');
   });
 
-  it('POST with planId still answers 201', async () => {
+  it('POST with a root planId answers 400 (HU-SAAS-05: the plan travels as { plan: { planId, period } })', async () => {
     const planId = await createPayablePlan();
     const res = await request(app)
       .post('/api/admin/tenants')
@@ -218,6 +218,6 @@ describe('PATCH /api/admin/tenants/:id — one way to change the plan (HU-BILL-0
         contacto: { email: 'cp@empresa.com', telefono: '3001234569' },
         planId,
       });
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(400);
   });
 });

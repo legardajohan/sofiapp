@@ -1,17 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { PlanPeriodPicker, type PlanPeriodSelection } from '@/components/billing';
+import { PERIOD_LABEL } from '../../billing/lib/format.js';
+import { adminPlanToCardData } from '../../admin-plans/lib/to-plan-card.js';
+import type { IPlan } from '../../admin-plans/types/index.js';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { CreateTenantPayload, UpdateTenantPayload, ITenant } from '../types/index.js';
 
-interface PlanOption {
-  _id: string;
-  nombre: string;
-}
-
 interface Props {
   tenant?: ITenant;
-  plans: PlanOption[];
+  /** Active plans offered when creating a company. */
+  plans: IPlan[];
   onSuccess: (payload: CreateTenantPayload | UpdateTenantPayload) => void;
   onCancel: () => void;
 }
@@ -30,6 +30,9 @@ export function TenantForm({ tenant, plans, onSuccess, onCancel }: Props): React
   const isEdit = Boolean(tenant);
   const [showAdmin, setShowAdmin] = useState(false);
   const [adminError, setAdminError] = useState<string | null>(null);
+  // «Sin plan» (null) is preselected: the company starts in trial unless a plan + period is chosen.
+  const [plan, setPlan] = useState<PlanPeriodSelection | null>(null);
+  const planCards = useMemo(() => plans.map(adminPlanToCardData), [plans]);
 
   const [form, setForm] = useState({
     nombre: tenant?.nombre ?? '',
@@ -37,7 +40,6 @@ export function TenantForm({ tenant, plans, onSuccess, onCancel }: Props): React
     nit: tenant?.nit ?? '',
     contactoEmail: tenant?.contacto.email ?? '',
     contactoTelefono: tenant?.contacto.telefono ?? '',
-    planId: tenant?.planId ?? '',
     vozDuracion: String(tenant?.notasDeVoz?.maxDuracionSegundos ?? NOTAS_DE_VOZ_DEFAULT.maxDuracionSegundos),
     vozMb: String(Math.round((tenant?.notasDeVoz?.maxBytes ?? NOTAS_DE_VOZ_DEFAULT.maxBytes) / MB)),
     adminNombre: '',
@@ -61,7 +63,6 @@ export function TenantForm({ tenant, plans, onSuccess, onCancel }: Props): React
         nit: tenant.nit ?? '',
         contactoEmail: tenant.contacto.email,
         contactoTelefono: tenant.contacto.telefono,
-        planId: tenant.planId ?? '',
         vozDuracion: String(tenant.notasDeVoz?.maxDuracionSegundos ?? NOTAS_DE_VOZ_DEFAULT.maxDuracionSegundos),
         vozMb: String(Math.round((tenant.notasDeVoz?.maxBytes ?? NOTAS_DE_VOZ_DEFAULT.maxBytes) / MB)),
         adminNombre: '',
@@ -91,7 +92,7 @@ export function TenantForm({ tenant, plans, onSuccess, onCancel }: Props): React
         slug: form.slug,
         nit: form.nit || undefined,
         contacto: { email: form.contactoEmail, telefono: form.contactoTelefono },
-        planId: form.planId || undefined,
+        plan: plan ?? undefined,
         adminUser: showAdmin
           ? {
               nombre: form.adminNombre,
@@ -181,34 +182,23 @@ export function TenantForm({ tenant, plans, onSuccess, onCancel }: Props): React
         </div>
       </div>
 
-      {/* The plan of an existing company changes only through the activation form (HU-BILL-03). */}
+      {/* The plan of an existing company changes only through «Activar o renovar» / «Cambiar plan». */}
       {!isEdit && (
-      <div>
-        <Label htmlFor="tenant-plan-id">Plan</Label>
-        {plans ? (
-          <select
-            id="tenant-plan-id"
-            className="mt-1 flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
-            value={form.planId}
-            onChange={(e) => setForm((p) => ({ ...p, planId: e.target.value }))}
-          >
-            <option value="">Sin plan</option>
-            {plans.map((p) => (
-              <option key={p._id} value={p._id}>
-                {p.nombre}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <Input
-            id="tenant-plan-id"
-            className="mt-1"
-            value={form.planId}
-            onChange={(e) => setForm((p) => ({ ...p, planId: e.target.value }))}
-            placeholder="ObjectId del plan (opcional)"
+        <div className="space-y-2">
+          <Label>Plan</Label>
+          <PlanPeriodPicker
+            plans={planCards}
+            value={plan}
+            onChange={setPlan}
+            label="Plan de la empresa"
+            noneOption={{ label: 'Sin plan', description: 'La empresa empieza en prueba, sin vigencia.' }}
           />
-        )}
-      </div>
+          {plan && (
+            <p className="text-xs text-muted-foreground">
+              Se activa hoy con el periodo {PERIOD_LABEL[plan.period].toLowerCase()}.
+            </p>
+          )}
+        </div>
       )}
 
       {/* HU-OMNI-07: solo al editar. Una empresa nueva arranca con los valores por defecto y no

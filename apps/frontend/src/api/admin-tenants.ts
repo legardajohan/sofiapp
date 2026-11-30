@@ -3,6 +3,10 @@ import type {
   CreateTenantPayload,
   AssignPlanPayload,
   IAssignPlanResponse,
+  IAdminSubscription,
+  ICreateTenantResponse,
+  ChangePlanPayload,
+  IChangePlanResponse,
   UpdateTenantPayload,
   TenantsListResponse,
   ITenant,
@@ -18,8 +22,10 @@ export const getAdminTenants = async (params: {
   return res.data;
 };
 
-export const createAdminTenant = async (payload: CreateTenantPayload): Promise<ITenant> => {
-  const res = await apiClient.post<ITenant>('/admin/tenants', payload);
+export const createAdminTenant = async (
+  payload: CreateTenantPayload
+): Promise<ICreateTenantResponse> => {
+  const res = await apiClient.post<ICreateTenantResponse>('/admin/tenants', payload);
   return res.data;
 };
 
@@ -48,6 +54,20 @@ export const assignTenantPlan = async (
   payload: AssignPlanPayload
 ): Promise<IAssignPlanResponse> => {
   const res = await apiClient.patch<IAssignPlanResponse>(`/admin/tenants/${id}/plan`, payload);
+  return res.data;
+};
+
+/** «Cambiar plan»: swaps the plan keeping period and validity (HU-SAAS-05). */
+export const changeTenantPlan = async (
+  id: string,
+  payload: ChangePlanPayload
+): Promise<IChangePlanResponse> => {
+  const res = await apiClient.patch<IChangePlanResponse>(`/admin/tenants/${id}/plan/change`, payload);
+  return res.data;
+};
+
+export const getTenantSubscription = async (id: string): Promise<IAdminSubscription> => {
+  const res = await apiClient.get<IAdminSubscription>(`/admin/tenants/${id}/subscription`);
   return res.data;
 };
 

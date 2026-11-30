@@ -16,6 +16,8 @@ const SubscriptionSchema = new Schema<ISubscriptionDocument>(
     renovacionAutomatica: { type: Boolean, default: false },
     activatedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     activatedAt: { type: Date, default: null },
+    planChangedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    planChangedAt: { type: Date, default: null },
   },
   { timestamps: true, collection: 'subscriptions' },
 );

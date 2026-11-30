@@ -4,12 +4,15 @@ export type EstadoTenant = 'activo' | 'suspendido' | 'prueba';
 export interface IAdminSubscription {
   estado: 'sin_plan' | 'activa' | 'vencida';
   planId: string | null;
+  planVersion: number | null;
   periodo: 'mensual' | 'trimestral' | 'semestral' | 'anual' | null;
   vigenciaDesde: string | null;
   vigenciaHasta: string | null;
   origen: 'pago' | 'manual' | null;
   activatedBy: string | null;
   activatedAt: string | null;
+  planChangedBy: string | null;
+  planChangedAt: string | null;
 }
 
 export interface ITenant {

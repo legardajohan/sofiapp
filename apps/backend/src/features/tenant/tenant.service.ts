@@ -1,22 +1,11 @@
 import mongoose from 'mongoose';
 import type { ClientSession } from 'mongoose';
-import bcrypt from 'bcrypt';
 import { Tenant } from './tenant.model.js';
-import { UserModel } from '../users/user.model.js';
-import { createScoped } from '../../repositories/base.repository.js';
 import { Plan } from '../plan/plan.model.js';
-import { assertWithinQuota } from '../usage/usage.service.js';
 import { construirFotografiaFinanciera } from '../../services/pricing/plan-costing.service.js';
-import { seedSemaforoTags } from '../../seed/seed-semaforo-tags.js';
-import { seedContactOptions } from '../../seed/seed-contact-options.js';
-import { seedEstados } from '../../seed/seed-estados.js';
-import { seedSemaforos } from '../../seed/seed-semaforos.js';
 import { AppError } from '../../utils/AppError.js';
-import { logger } from '../../utils/logger.js';
-import { seedPresetDocuments } from '../kb/kb.service.js';
 import type { IPlanDocument } from '../plan/plan.types.js';
 import type {
-  CreateTenantDTO,
   UpdateTenantDTO,
   UpdateTenantStatusDTO,
   UpdateReminderDTO,
@@ -83,100 +72,6 @@ export async function listTenants(query: ListTenantsQuery): Promise<TenantsListR
     page,
     limit,
   };
-}
-
-export async function createTenant(dto: CreateTenantDTO): Promise<ITenantResponse> {
-  const existing = await Tenant.findOne({ slug: dto.slug }).lean();
-  if (existing) {
-    throw new AppError('El slug ya está en uso.', 409);
-  }
-
-  let createdTenant: ITenantDocument | null = null;
-
-  const session = await mongoose.startSession();
-  try {
-    await session.withTransaction(async () => {
-      const [tenant] = await Tenant.create(
-        [
-          {
-            nombre: dto.nombre,
-            slug: dto.slug,
-            nit: dto.nit,
-            contacto: dto.contacto,
-            planId: dto.planId,
-            estado: 'prueba',
-          },
-        ],
-        { session }
-      );
-
-      if (!tenant) throw new AppError('Error al crear la empresa.', 500);
-
-      if (dto.adminUser) {
-        // Cuotas de puestos: el adminUser inicial (rol 'admin') ocupa un asiento y suma a 'usuarios'.
-        // Ambos son no-op si la empresa aún no tiene plan asignado.
-        // `session` es necesaria: el tenant recién creado aún no está confirmado fuera de esta
-        // transacción, y sin ella la lectura de su plan no lo vería (quedaría como no-op siempre).
-        await assertWithinQuota(tenant._id.toString(), 'usuarios', session);
-        await assertWithinQuota(tenant._id.toString(), 'administradores', session);
-        const passwordHash = await bcrypt.hash(dto.adminUser.password, 10);
-        // AUTH-04: el usuario inicial nace Administrador, y por el repositorio scoped (con la
-        // `session` de la transacción del alta).
-        await createScoped(
-          UserModel,
-          tenant._id,
-          {
-            nombre: dto.adminUser.nombre,
-            email: dto.adminUser.email,
-            passwordHash,
-            rol: 'admin',
-            rolEmpresa: 'administrador',
-            coordinadorId: null,
-            activo: true,
-            // AUTH-05: el usuario que crea el superadmin es el principal de la empresa.
-            esPrincipal: true,
-          },
-          { session },
-        );
-      }
-
-      createdTenant = tenant;
-    });
-  } finally {
-    await session.endSession();
-  }
-
-  if (!createdTenant) throw new AppError('Error al crear la empresa.', 500);
-  const tenant: ITenantDocument = createdTenant;
-
-  // Siembra la KB con documentos base. Nunca debe tumbar la creación del tenant: el tenant ya
-  // quedó creado; si el seeding falla, se registra y se sigue (se puede resembrar aparte).
-  try {
-    await seedPresetDocuments(tenant._id);
-  } catch (err) {
-    logger.error('seedPresetDocuments falló tras crear el tenant', {
-      tenantId: tenant._id.toString(),
-      error: err instanceof Error ? err.message : String(err),
-    });
-  }
-
-  // Etiquetas de semaforización (HU-OMNI-04). Fuera de la transacción a propósito: no debe
-  // impedir el alta de la empresa si falla, y `backfillSemaforoTags()` del arranque lo corrige.
-  await seedSemaforoTags(tenant._id.toString());
-
-  // Catálogos de interés / objeción / rol de la ficha del contacto (HU-CRM-02). Mismo criterio:
-  // fuera de la transacción, y `backfillContactOptions()` del arranque lo corrige si falla.
-  await seedContactOptions(tenant._id.toString());
-
-  // Pipeline de leads (HU-CRM-03). Mismo criterio: fuera de la transacción, y `backfillEstados()`
-  // del arranque lo corrige si falla.
-  await seedEstados(tenant._id.toString());
-
-  // Semaforizacion comercial de los leads (HU-CRM-04). Mismo criterio: fuera de la transaccion,
-  // y `backfillSemaforos()` del arranque lo corrige si falla.
-  await seedSemaforos(tenant._id.toString());
-
-  return mapTenantToResponse(tenant);
 }
 
 export async function updateTenant(id: string, dto: UpdateTenantDTO): Promise<ITenantResponse> {

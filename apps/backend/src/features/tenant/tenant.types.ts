@@ -131,12 +131,18 @@ export interface IAdminUserDTO {
   password: string;
 }
 
+/** HU-SAAS-05: creating with a plan always carries its billing period (create = activate). */
+export interface PlanSelectionDTO {
+  planId: string;
+  period: PeriodoCobro;
+}
+
 export interface CreateTenantDTO {
   nombre: string;
   slug: string;
   nit?: string;
   contacto: { email: string; telefono: string };
-  planId?: string;
+  plan?: PlanSelectionDTO;
   adminUser?: IAdminUserDTO;
 }
 
@@ -154,6 +160,17 @@ export interface AssignPlanDTO {
 }
 
 export type IAssignPlanResponse = ITenantResponse & { subscription: IAdminSubscriptionResponse };
+
+export type ICreateTenantResponse = ITenantResponse & {
+  subscription: IAdminSubscriptionResponse | null;
+};
+
+/** HU-SAAS-05 «Cambiar plan» (ADR 0024 §4): only the plan; period and validity are untouched. */
+export interface ChangePlanDTO {
+  planId: string;
+}
+
+export type IChangePlanResponse = IAssignPlanResponse;
 
 /** Plan data written to the tenant on activation; built outside any transaction. */
 export interface IPlanAssignment {

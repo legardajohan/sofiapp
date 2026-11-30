@@ -18,6 +18,7 @@ import { Payment } from './payment.model.js';
 import { Subscription } from './subscription.model.js';
 import { computeValidity } from './subscription.validity.js';
 import {
+  ADMIN_SUBSCRIPTION_NONE,
   SUSCRIPCION_SIN_PLAN,
   aSubscriptionResponse,
   toAdminSubscriptionResponse,
@@ -25,6 +26,8 @@ import {
 import type {
   ActivationOptions,
   IActivationResult,
+  IAdminSubscriptionResponse,
+  IManualActivationInput,
   IPayment,
   ISubscription,
   ISubscriptionDocument,
@@ -32,6 +35,8 @@ import type {
 } from './billing.types.js';
 
 const MAX_WRITE_ATTEMPTS = 3;
+const CHANGED_WHILE_CHANGING_PLAN =
+  'La suscripción cambió mientras se cambiaba el plan; intenta de nuevo.';
 const CHANGED_WHILE_ACTIVATING = 'La suscripción cambió mientras se activaba; intenta de nuevo.';
 
 type SubscriptionFields = Partial<ISubscription>;
@@ -161,9 +166,39 @@ export async function activateSubscriptionFromPayment(
 }
 
 /**
- * Manual activation by the superadmin: plan + period, same validity rule as a payment, no invoice.
- * The period needs no price (it is not a charge, D4). Opens its own transaction. `tenantId` is the
- * `:id` of the superadmin route (documented cross-tenant exception).
+ * Manual-activation core: plan + period, same validity rule as a payment, no invoice. Runs inside the
+ * caller's session (the superadmin activation and the tenant creation share it, HU-SAAS-05 D6) and
+ * reads no TRM/settings: `input.assignment` is built OUTSIDE the transaction. The period needs no
+ * price (it is not a charge, D4). The «Cambiar plan» audit keys are left as they were.
+ */
+export async function applyManualActivation(
+  tenantId: string,
+  input: IManualActivationInput,
+  session: ClientSession,
+): Promise<IActivationResult> {
+  const { planId, period, actorId, assignment, now } = input;
+  const write = await writeSubscriptionActivation(tenantId, session, (current) => ({
+    estado: 'activa',
+    planId: new mongoose.Types.ObjectId(planId),
+    planVersion: assignment.planVersion,
+    periodo: period,
+    ...computeValidity(current, period, now),
+    origen: 'manual',
+    activatedBy: new mongoose.Types.ObjectId(actorId),
+    activatedAt: now,
+  }));
+  await writePlanAssignment(tenantId, assignment, { session });
+  const tenantStatus = await promoteTrialTenant(tenantId, { session });
+  return {
+    outcome: write.outcome,
+    subscription: toAdminSubscriptionResponse(write.subscription),
+    tenantStatus,
+  };
+}
+
+/**
+ * Manual activation by the superadmin. Opens its own transaction. `tenantId` is the `:id` of the
+ * superadmin route (documented cross-tenant exception).
  */
 export async function activateSubscriptionManually(
   tenantId: string,
@@ -179,23 +214,11 @@ export async function activateSubscriptionManually(
   try {
     let result: IActivationResult | undefined;
     await session.withTransaction(async () => {
-      const write = await writeSubscriptionActivation(tenantId, session, (current) => ({
-        estado: 'activa',
-        planId: new mongoose.Types.ObjectId(planId),
-        planVersion: assignment.planVersion,
-        periodo: period,
-        ...computeValidity(current, period, now),
-        origen: 'manual',
-        activatedBy: new mongoose.Types.ObjectId(actorId),
-        activatedAt: now,
-      }));
-      await writePlanAssignment(tenantId, assignment, { session });
-      const tenantStatus = await promoteTrialTenant(tenantId, { session });
-      result = {
-        outcome: write.outcome,
-        subscription: toAdminSubscriptionResponse(write.subscription),
-        tenantStatus,
-      };
+      result = await applyManualActivation(
+        tenantId,
+        { planId, period, actorId, assignment, now },
+        session,
+      );
     });
     if (!result) throw new AppError('No se pudo activar la suscripción.', 500);
     logger.info('billing: subscription activated', { tenantId, origin: 'manual', actorId });
@@ -203,4 +226,76 @@ export async function activateSubscriptionManually(
   } finally {
     await session.endSession();
   }
+}
+
+/**
+ * «Cambiar plan» (HU-SAAS-05 D7, ADR 0024 §4): swaps plan and version on the subscription and the
+ * tenant's contracted snapshot, keeping period, validity, status and origin. No payment, no invoice.
+ * Compare-and-set on what was read; never upserts. `tenantId` is the superadmin route's `:id`.
+ */
+export async function changeSubscriptionPlan(
+  tenantId: string,
+  planId: string,
+  actorId: string,
+): Promise<IAdminSubscriptionResponse> {
+  await getTenantStatus(tenantId);
+  const assignment = await buildPlanAssignment(planId, { requireActive: true });
+  const now = new Date();
+
+  const session = await mongoose.startSession();
+  try {
+    let written: ISubscription | undefined;
+    await session.withTransaction(async () => {
+      written = undefined;
+      for (let attempt = 1; attempt <= MAX_WRITE_ATTEMPTS && !written; attempt += 1) {
+        const current = await findOneScoped(Subscription, tenantId)
+          .session(session)
+          .lean<ISubscription>()
+          .exec();
+        if (!current || current.estado === 'sin_plan' || !current.planId) {
+          throw new AppError('La empresa no tiene un plan activo. Actívalo primero.', 409);
+        }
+        if (current.planId.toString() === planId) {
+          throw new AppError('La empresa ya tiene ese plan.', 409);
+        }
+        const filter: FilterQuery<ISubscriptionDocument> = {
+          estado: current.estado,
+          vigenciaHasta: current.vigenciaHasta,
+          ultimoPagoId: current.ultimoPagoId,
+          planId: current.planId,
+        };
+        const updated = await findOneAndUpdateScoped<ISubscriptionDocument>(
+          Subscription,
+          tenantId,
+          filter,
+          {
+            $set: {
+              planId: new mongoose.Types.ObjectId(planId),
+              planVersion: assignment.planVersion,
+              planChangedBy: new mongoose.Types.ObjectId(actorId),
+              planChangedAt: now,
+            },
+          },
+          { new: true, session },
+        )
+          .lean<ISubscription>()
+          .exec();
+        if (updated) written = updated;
+      }
+      if (!written) throw new AppError(CHANGED_WHILE_CHANGING_PLAN, 409);
+      await writePlanAssignment(tenantId, assignment, { session });
+    });
+    if (!written) throw new AppError(CHANGED_WHILE_CHANGING_PLAN, 409);
+    logger.info('billing: subscription plan changed', { tenantId, actorId, planId });
+    return toAdminSubscriptionResponse(written);
+  } finally {
+    await session.endSession();
+  }
+}
+
+/** Superadmin read for the panel; lazy (no document = `sin_plan`, nothing is written). */
+export async function getAdminSubscription(tenantId: string): Promise<IAdminSubscriptionResponse> {
+  await getTenantStatus(tenantId);
+  const doc = await findOneScoped(Subscription, tenantId).lean<ISubscription>().exec();
+  return doc ? toAdminSubscriptionResponse(doc) : { ...ADMIN_SUBSCRIPTION_NONE };
 }
