@@ -4,6 +4,7 @@ import type { TransaccionProveedor } from '../../integrations/payments/payment-p
 import { logger } from '../../utils/logger.js';
 import { esTerminal } from './payment.estado.js';
 import { buildPlanAssignment } from '../tenant/tenant.service.js';
+import { createPendingInvoice, requestInvoiceIssue } from '../invoicing/invoice.service.js';
 import { activateSubscriptionFromPayment } from './subscription.service.js';
 import { completarDatosProveedor, obtenerPago, transicionarPago } from './payment.service.js';
 import type {
@@ -119,18 +120,29 @@ async function aplicarAprobado(
   const session = await mongoose.startSession();
   try {
     let outcome: AplicarTransaccionResult | undefined;
+    let createdInvoiceId: string | null = null;
     await session.withTransaction(async () => {
+      createdInvoiceId = null; // reset on `withTransaction` retries
       const t = await transicionarPago(tenantId, paymentId, 'APROBADO', ctx, { session });
       if (t.resultado !== 'aplicada') {
         outcome = aResultado(t);
         return;
       }
-      await activateSubscriptionFromPayment(tenantId, paymentId, { session, assignment });
-      // HU-BILL-07: create the `pending_issue` invoice here, in this same session, only when the
-      // activation outcome is 'activated' (manual activations never invoice).
+      const activation = await activateSubscriptionFromPayment(tenantId, paymentId, {
+        session,
+        assignment,
+      });
+      // HU-BILL-07: the invoice is born in this same session, only when the activation really
+      // happened (manual activations never go through here, so they never invoice).
+      if (activation.outcome === 'activated') {
+        const invoice = await createPendingInvoice(tenantId, paymentId, { session });
+        if (invoice.created) createdInvoiceId = invoice.invoiceId;
+      }
       outcome = aResultado(t);
     });
     if (!outcome) throw new Error('payments: la transacción de aprobación no produjo resultado');
+    // After the commit, never inside the transaction (an API provider would call out / enqueue).
+    if (createdInvoiceId !== null) await requestInvoiceIssue(tenantId, createdInvoiceId);
     return outcome;
   } finally {
     await session.endSession();

@@ -107,6 +107,14 @@ propio código:
    `Campaign` sin `*Scoped`, pero **solo devuelve conteos agrupados por `tenantId`** (nunca
    documentos, contactos ni textos). Es el único archivo de la feature con lecturas directas.
    Test de aislamiento: `admin-metrics.isolation.test.ts`.
+   Segunda lectura cross-tenant (HU-BILL-07): `invoice-admin.service.ts:listPendingInvoices` lista la
+   cola de facturas `pending_issue` de **todos** los tenants para el superadmin, de la más antigua a
+   la más nueva. Solo lee `invoices` con `status: 'pending_issue'` y proyecta lo mínimo para la cola
+   (`tenantId`, `createdAt`, `totalAmount`, `buyer.legalName`): nunca NIT, correo, teléfono ni
+   dirección. El detalle y la emisión **vuelven a `*Scoped`** con el `tenantId` de la ruta
+   (`/api/admin/invoices/:tenantId/:invoiceId`), igual que la asignación de plan. Su índice
+   `{ status, createdAt }` no empieza por `tenantId` a propósito. Test de aislamiento:
+   `invoice.isolation.test.ts`.
 4. **Barrido de recordatorios de inactividad (HU-FLOW-02)** — `flow.reminder.service.ts:buscarCandidatos`
    consulta `Cliente.find({...})` sin `tenantId` en el filtro: el barrido periódico (job `sweep` de
    la cola `flow-runtime`) es cross-tenant por naturaleza, una sola pasada para toda la plataforma.

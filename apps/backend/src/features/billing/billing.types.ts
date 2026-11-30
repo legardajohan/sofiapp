@@ -6,6 +6,7 @@ import type {
   OrigenSuscripcion,
   PeriodoCobro,
 } from '@sofiapp/shared';
+import type { IInvoiceSummary } from '../invoicing/invoice.types.js';
 import type { EstadoTenant, IFiscalProfile, IPlanAssignment } from '../tenant/tenant.types.js';
 import type {
   EventoProveedor,
@@ -306,6 +307,8 @@ export interface IPaymentHistoryItem {
   method: string | null;
   createdAt: string;
   finishedAt: string | null;
+  /** HU-BILL-07: invoice of this payment, or null (no invoice yet / pre-invoicing payment). */
+  invoice: IInvoiceSummary | null;
 }
 
 export interface IPaginatedPayments {

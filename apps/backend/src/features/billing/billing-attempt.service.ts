@@ -7,6 +7,7 @@ import { aCentavos } from '../../services/pricing/money.util.js';
 import { AppError } from '../../utils/AppError.js';
 import { logger } from '../../utils/logger.js';
 import { Plan } from '../plan/plan.model.js';
+import { getInvoiceSummariesByPayment } from '../invoicing/invoice.service.js';
 import { getTenantStatus } from '../tenant/tenant.service.js';
 import { aplicarTransaccionProveedor } from './payment.aplicacion.js';
 import { Payment } from './payment.model.js';
@@ -207,9 +208,19 @@ export async function listPayments(
         .exec()
     : [];
   const names = new Map(plans.map((p) => [p._id.toString(), p.nombre]));
+  const invoices = await getInvoiceSummariesByPayment(
+    tenantId,
+    docs.map((d) => d._id),
+  );
 
   return {
-    data: docs.map((d) => toPaymentHistoryItem(aPaymentResponse(d), names.get(d.planId.toString()) ?? '—')),
+    data: docs.map((d) =>
+      toPaymentHistoryItem(
+        aPaymentResponse(d),
+        names.get(d.planId.toString()) ?? '—',
+        invoices.get(d._id.toString()) ?? null,
+      ),
+    ),
     page,
     limit,
     total,

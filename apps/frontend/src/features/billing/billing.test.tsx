@@ -13,8 +13,10 @@ import { BillingReturnPage } from './pages/BillingReturnPage.js';
 import { SubscriptionSummaryCard } from './components/SubscriptionSummaryCard.js';
 import { calculateNitCheckDigit, isCheckDigitValid } from './lib/nit-check-digit.js';
 import { fetchAttemptStatus } from './api.js';
+import { apiUrl } from '../../api/apiClient.js';
+import { PaymentHistoryTable } from './components/PaymentHistoryTable.js';
 import { allAccepted, useCheckoutStore } from './useCheckoutStore.js';
-import type { FiscalProfileForm as ProfileForm, IAttemptStatus, IFiscalProfileState, ISubscription, ITerms } from './types/index.js';
+import type { FiscalProfileForm as ProfileForm, IAttemptStatus, IPaymentHistoryItem, IFiscalProfileState, ISubscription, ITerms } from './types/index.js';
 
 vi.mock('./api.js', () => ({
   fetchAttemptStatus: vi.fn(),
@@ -336,5 +338,50 @@ describe('SubscriptionSummaryCard — HU-BILL-03', () => {
     expect(screen.getByText(/Vigente hasta el/)).toBeInTheDocument();
     rerender(<SubscriptionSummaryCard subscription={sub(false)} />);
     expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+  });
+});
+
+describe('PaymentHistoryTable — invoice column (HU-BILL-07)', () => {
+  const item = (reference: string, invoice: IPaymentHistoryItem['invoice']): IPaymentHistoryItem => ({
+    reference,
+    status: 'APROBADO',
+    period: 'trimestral',
+    plan: { id: 'p1', name: 'Plan Pro' },
+    totalCop: '119000.00',
+    method: 'CARD',
+    createdAt: '2026-11-20T15:00:00.000Z',
+    finishedAt: '2026-11-20T15:01:00.000Z',
+    invoice,
+  });
+
+  it('shows «En emisión», the number with PDF/XML downloads, and a dash', () => {
+    render(
+      <PaymentHistoryTable
+        loading={false}
+        page={1}
+        onPage={() => undefined}
+        data={{
+          page: 1,
+          limit: 20,
+          total: 3,
+          data: [
+            item('R1', { id: 'inv1', status: 'pending_issue', number: null, issuedAt: null }),
+            item('R2', { id: 'inv2', status: 'issued', number: 'FE-1001', issuedAt: '2026-11-21T10:00:00.000Z' }),
+            item('R3', null),
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByText('En emisión')).toBeInTheDocument();
+    expect(screen.getByText('FE-1001')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Descargar PDF/ })).toHaveAttribute(
+      'href',
+      apiUrl('/billing/invoices/inv2/files/pdf'),
+    );
+    expect(screen.getByRole('link', { name: /Descargar XML/ })).toHaveAttribute(
+      'href',
+      apiUrl('/billing/invoices/inv2/files/xml'),
+    );
+    expect(screen.getByText('—')).toBeInTheDocument();
   });
 });

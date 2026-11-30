@@ -1,9 +1,11 @@
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PERIOD_LABEL, formatCop, formatDate } from '../lib/format.js';
-import type { EstadoPago, IPaginatedPayments } from '../types/index.js';
+import { invoiceFileUrl } from '../lib/invoice-download.js';
+import type { EstadoPago, IInvoiceSummary, IPaginatedPayments } from '../types/index.js';
 
 // Keys are the legacy payment states (HT-PAY-04); values are the user-facing labels.
 const STATUS: Record<EstadoPago, { text: string; variant: 'success' | 'destructive' | 'secondary' | 'outline' }> = {
@@ -14,6 +16,41 @@ const STATUS: Record<EstadoPago, { text: string; variant: 'success' | 'destructi
   ERROR: { text: 'Con error', variant: 'destructive' },
   EXPIRADO: { text: 'Expirado', variant: 'secondary' },
 };
+
+/** Invoice cell (HU-BILL-07): waiting, ready to download, or nothing. */
+function InvoiceCell({ invoice }: { invoice: IInvoiceSummary | null }): React.ReactElement {
+  if (!invoice) return <span className="text-muted-foreground">—</span>;
+  if (invoice.status === 'pending_issue') {
+    return (
+      <TooltipProvider delayDuration={150}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Badge variant="outline" tabIndex={0}>
+              En emisión
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent>La emitimos en el portal de la DIAN; aparecerá aquí cuando esté lista.</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <span className="font-medium tabular-nums">{invoice.number}</span>
+      {(['pdf', 'xml'] as const).map((kind) => (
+        <Button key={kind} variant="outline" size="sm" asChild>
+          <a
+            href={invoiceFileUrl(invoice.id, kind)}
+            download
+            aria-label={`Descargar ${kind.toUpperCase()} de la factura ${invoice.number ?? ''}`}
+          >
+            {kind.toUpperCase()}
+          </a>
+        </Button>
+      ))}
+    </div>
+  );
+}
 
 interface Props {
   data: IPaginatedPayments | undefined;
@@ -40,6 +77,7 @@ export function PaymentHistoryTable({ data, loading, page, onPage }: Props): Rea
               <TableHead>Periodo</TableHead>
               <TableHead className="text-right">Total</TableHead>
               <TableHead>Estado</TableHead>
+              <TableHead>Factura</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -53,6 +91,9 @@ export function PaymentHistoryTable({ data, loading, page, onPage }: Props): Rea
                   <TableCell className="text-right tabular-nums">{formatCop(p.totalCop)}</TableCell>
                   <TableCell>
                     <Badge variant={status.variant}>{status.text}</Badge>
+                  </TableCell>
+                  <TableCell>
+                    <InvoiceCell invoice={p.invoice} />
                   </TableCell>
                 </TableRow>
               );

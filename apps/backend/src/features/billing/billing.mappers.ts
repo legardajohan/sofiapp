@@ -1,3 +1,4 @@
+import type { IInvoiceSummary } from '../invoicing/invoice.types.js';
 import type { IFiscalProfile } from '../tenant/tenant.types.js';
 import type {
   IAdminSubscriptionResponse,
@@ -114,7 +115,11 @@ export function toAttemptStatus(
   };
 }
 
-export function toPaymentHistoryItem(payment: IPaymentResponse, planName: string): IPaymentHistoryItem {
+export function toPaymentHistoryItem(
+  payment: IPaymentResponse,
+  planName: string,
+  invoice: IInvoiceSummary | null,
+): IPaymentHistoryItem {
   return {
     reference: payment.reference,
     status: payment.estado,
@@ -124,6 +129,7 @@ export function toPaymentHistoryItem(payment: IPaymentResponse, planName: string
     method: payment.metodo,
     createdAt: payment.createdAt,
     finishedAt: payment.finalizadoEn,
+    invoice,
   };
 }
 

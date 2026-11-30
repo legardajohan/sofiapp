@@ -108,6 +108,16 @@ export interface IAttemptStatus {
   pendingReactivation: boolean;
 }
 
+export type InvoiceStatus = 'pending_issue' | 'issued';
+
+/** HU-BILL-07: invoice of a payment (no CUFE, no storage keys). */
+export interface IInvoiceSummary {
+  id: string;
+  status: InvoiceStatus;
+  number: string | null;
+  issuedAt: string | null;
+}
+
 export interface IPaymentHistoryItem {
   reference: string;
   status: EstadoPago;
@@ -117,6 +127,7 @@ export interface IPaymentHistoryItem {
   method: string | null;
   createdAt: string;
   finishedAt: string | null;
+  invoice: IInvoiceSummary | null;
 }
 
 export interface IPaginatedPayments {

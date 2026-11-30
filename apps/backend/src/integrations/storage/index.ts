@@ -59,6 +59,8 @@ const EXTENSION_POR_MIME: Readonly<Record<string, string>> = {
   'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
   'text/plain': 'txt',
   'text/csv': 'csv',
+  'application/xml': 'xml',
+  'text/xml': 'xml',
 };
 
 /**
@@ -109,4 +111,17 @@ export function construirSubidaMediaKey(
   const ext = EXTENSION_POR_MIME[mimeType.toLowerCase()] ?? 'bin';
   const carpeta = proposito === 'muestra-plantilla' ? 'templates' : 'uploads';
   return `${tenantId}/${carpeta}/${randomUUID()}.${ext}`;
+}
+
+/**
+ * Key of a DIAN invoice file (HU-BILL-07): `<tenantId>/invoices/<invoiceId>/<uuid>.<pdf|xml>`.
+ *
+ * The extension comes from the already validated `kind`, never from the client mime or file name.
+ */
+export function buildInvoiceFileKey(
+  tenantId: string,
+  invoiceId: string,
+  kind: 'pdf' | 'xml',
+): MediaKey {
+  return `${tenantId}/invoices/${invoiceId}/${randomUUID()}.${kind}`;
 }
