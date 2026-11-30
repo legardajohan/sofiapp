@@ -86,7 +86,7 @@ limitador de HT-PAY-05:
 | `DECLINED` | `RECHAZADO` | |
 | `VOIDED` (solo tarjeta) | `ANULADO` si el pago estaba `PENDIENTE`; si ya estaba `APROBADO`, el estado **no cambia** y el evento queda `requiere_revision` | Estados terminales inmutables (ADR 0021). |
 | `ERROR` | `ERROR` | |
-| — | `EXPIRADO` | Nuestro: checkout sin completar antes de `expiraEn` (HT-PAY-03). |
+| — | `EXPIRADO` | Nuestro: lo marca el barrido de HT-PAY-03 cuando `expiraEn` ya pasó y Wompi no tiene ninguna transacción para la referencia. Un `PENDING` de Wompi (PSE en curso) **no** se expira. |
 
 ⚠️ La página de seguimiento solo lista `PENDING` y los cuatro finales; no se confirmó ningún otro.
 Un estado desconocido **no** debe mover el pago: se registra el evento con resultado `error`.
@@ -124,7 +124,7 @@ Un estado desconocido **no** debe mover el pago: se registra el evento con resul
 | `IPaymentProvider`, firma, cliente HTTP, validación de llaves en `env.ts` | HT-PAY-01 |
 | Webhook, checksum, cola `payments` | HT-PAY-02 |
 | `aplicarTransaccionProveedor` (`payment.aplicacion.ts`): único lugar que convierte una transacción en una transición (D4, mapa de estados, `ANULADO` sobre `APROBADO` → `requiere_revision`). Lo usa `workers/payment-event.processor.ts`; lo reutilizarán BILL-02 y PAY-03 | HT-PAY-02 |
-| Conciliación y expiración | HT-PAY-03 |
+| Conciliación y expiración: `reconciliation.service.ts` (consulta por referencia los `PENDIENTE` de más de `PAYMENTS_RECONCILE_PENDING_AFTER_MINUTES`, aplica con `aplicarTransaccionProveedor(..., 'conciliacion')`, expira los vencidos sin transacción y marca `vencida` las suscripciones sin renovar); job `reconcile` de la cola `payments-reconcile` | HT-PAY-03 |
 
 ## Panel de la integración (HU-BILL-01)
 

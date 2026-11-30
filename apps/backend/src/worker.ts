@@ -25,6 +25,10 @@ import {
   MEDIA_INGEST_QUEUE_NAME,
   PAYMENTS_QUEUE_NAME,
   PAYMENT_EVENT_JOB,
+  PAYMENTS_RECONCILE_QUEUE_NAME,
+  PAYMENTS_RECONCILE_JOB,
+  PAYMENTS_RECONCILE_SCHEDULER_ID,
+  paymentsReconcileQueue,
   TEMPLATE_QUEUE_NAME,
   TEMPLATE_STATUS_JOB,
   TEMPLATE_SYNC_SCHEDULER_ID,
@@ -43,6 +47,7 @@ import type {
   TemplateStatusJobData,
   TemplateSyncTenantJobData,
 } from './features/whatsapp-template/whatsapp-template.types.js';
+import { processPaymentsReconcileJob } from './workers/payments-reconcile.processor.js';
 import { processPaymentEventJob } from './workers/payment-event.processor.js';
 import type { WompiEventJobData } from './features/billing/billing.types.js';
 import { processInboundJob, type InboundJobData } from './workers/inbound-message.processor.js';
@@ -191,7 +196,7 @@ const templateWorker = new Worker<
   { connection: redisConnection, concurrency: 2 },
 );
 
-// Eventos del webhook de Wompi (HT-PAY-02). La cola queda lista para la conciliación (HT-PAY-03).
+// Eventos del webhook de Wompi (HT-PAY-02).
 const paymentsWorker = new Worker(
   PAYMENTS_QUEUE_NAME,
   async (job) => {
@@ -202,6 +207,19 @@ const paymentsWorker = new Worker(
     logger.warn('payments: job desconocido', { name: job.name });
   },
   { connection: redisConnection, concurrency: 5 },
+);
+
+// Conciliación periódica de pagos (HT-PAY-03). `concurrency: 1`: dos barridos nunca se solapan.
+const paymentsReconcileWorker = new Worker(
+  PAYMENTS_RECONCILE_QUEUE_NAME,
+  async (job) => {
+    if (job.name === PAYMENTS_RECONCILE_JOB) {
+      await processPaymentsReconcileJob();
+      return;
+    }
+    logger.warn('payments-reconcile: unknown job', { name: job.name });
+  },
+  { connection: redisConnection, concurrency: 1 },
 );
 
 const workers = [
@@ -215,6 +233,7 @@ const workers = [
   mediaIngestWorker,
   templateWorker,
   paymentsWorker,
+  paymentsReconcileWorker,
 ];
 
 for (const w of workers) {
@@ -275,6 +294,13 @@ mongoose
       TEMPLATE_SYNC_SCHEDULER_ID,
       { every: env.TEMPLATE_SYNC_INTERVAL_MS },
       { name: TEMPLATE_SYNC_SWEEP_JOB, opts: { removeOnComplete: 100 } },
+    );
+
+    // Conciliación de pagos (HT-PAY-03): mismo patrón idempotente.
+    await paymentsReconcileQueue.upsertJobScheduler(
+      PAYMENTS_RECONCILE_SCHEDULER_ID,
+      { every: env.PAYMENTS_RECONCILE_EVERY_MINUTES * 60_000 },
+      { name: PAYMENTS_RECONCILE_JOB, opts: { removeOnComplete: 100, removeOnFail: 100 } },
     );
 
     logger.info('Proceso WORKER iniciado y escuchando colas BullMQ');

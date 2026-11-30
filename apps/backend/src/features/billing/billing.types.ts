@@ -9,6 +9,7 @@ import type {
 import type { EstadoTenant, IFiscalProfile, IPlanAssignment } from '../tenant/tenant.types.js';
 import type {
   EventoProveedor,
+  IPaymentProvider,
   TokensAceptacion,
 } from '../../integrations/payments/payment-provider.interface.js';
 
@@ -348,4 +349,46 @@ export interface ActivationOptions {
   assignment: IPlanAssignment;
   /** Injectable for tests. */
   now?: Date;
+}
+
+/** The ONLY shape the cross-tenant reconciliation reads return (multi-tenancy.md §5). */
+export interface IReconcileCandidate {
+  _id: Types.ObjectId;
+  tenantId: Types.ObjectId;
+}
+
+export type PendingReconcileOutcome =
+  | 'applied' // a provider transaction moved the payment (APROBADO/RECHAZADO/ERROR/ANULADO)
+  | 'expired' // no transaction on Wompi and expiraEn passed → EXPIRADO
+  | 'still_pending' // Wompi PENDING (PSE) or not expired yet
+  | 'unchanged' // provider result that does not move it (amount mismatch, review, lost race)
+  | 'skipped'; // no longer PENDIENTE when re-read (webhook/polling won)
+
+export interface IPendingReconcileSummary {
+  checked: number;
+  applied: number;
+  expired: number;
+  stillPending: number;
+  unchanged: number;
+  skipped: number;
+  failed: number;
+}
+
+export interface ILapsedSummary {
+  checked: number;
+  lapsed: number;
+  failed: number;
+}
+
+export interface IReconcileSummary {
+  pending: IPendingReconcileSummary;
+  subscriptions: ILapsedSummary;
+}
+
+export interface ReconcileDeps {
+  provider: IPaymentProvider;
+  /** Sweep start: read ONCE, before any Wompi call. */
+  now: Date;
+  pendingAfterMinutes: number;
+  batchSize: number;
 }
