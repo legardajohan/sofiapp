@@ -8,6 +8,8 @@ import { useOrganizadorRealtime } from '@/features/organizador/hooks/useOrganiza
 import { RecordatoriosStack } from '@/features/organizador/components/RecordatoriosStack';
 import { GestionPendienteDialogs } from '@/features/organizador/components/GestionPendienteDialogs';
 
+import { BillingNoticeBanner } from '@/features/billing/components/BillingNoticeBanner';
+
 export function AppLayout(): React.ReactElement {
   // Dueño de la conexión Socket.IO a nivel de sesión (HU-NOTIF-01): se monta una vez aquí, no en
   // `/inbox`, para que las notificaciones lleguen desde cualquier pantalla.
@@ -30,6 +32,8 @@ export function AppLayout(): React.ReactElement {
         <header className="flex h-14 shrink-0 items-center border-b px-4 md:hidden">
           <SidebarTrigger />
         </header>
+        {/* Billing strip for the principal user (HU-BILL-09): outside <main> so it never scrolls. */}
+        <BillingNoticeBanner />
         <main className="min-w-0 flex-1 overflow-auto p-6">
           <Outlet />
         </main>

@@ -46,8 +46,13 @@ export const SLOW_POLL_MS = 15_000;
 /** After 2 minutes polling stops being aggressive and the page says we keep verifying. */
 export const SLOW_THRESHOLD_MS = 120_000;
 
-export function useSubscription(): UseQueryResult<ISubscription> {
-  return useQuery({ queryKey: BILLING_KEYS.subscription, queryFn: fetchSubscription, staleTime: 30_000 });
+export function useSubscription(options: { enabled?: boolean } = {}): UseQueryResult<ISubscription> {
+  return useQuery({
+    queryKey: BILLING_KEYS.subscription,
+    queryFn: fetchSubscription,
+    staleTime: 30_000,
+    enabled: options.enabled ?? true,
+  });
 }
 
 export function usePayablePlans(): UseQueryResult<ICatalogPlan[]> {
