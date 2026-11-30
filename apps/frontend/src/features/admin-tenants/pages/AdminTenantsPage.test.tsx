@@ -5,7 +5,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AdminTenantsPage } from './AdminTenantsPage.js';
 import {
   assignTenantPlan,
+  createAdminTenant,
   getAdminTenants,
+  getTenantSubscription,
   getTenantPrincipal,
   getTenantUsage,
   updateAdminTenant,
@@ -23,6 +25,8 @@ vi.mock('../../../api/admin-tenants.js', () => ({
   updateAdminTenantStatus: vi.fn(),
   deleteAdminTenant: vi.fn(),
   assignTenantPlan: vi.fn(),
+  changeTenantPlan: vi.fn(),
+  getTenantSubscription: vi.fn(),
   getTenantUsage: vi.fn(),
   getTenantPrincipal: vi.fn(),
   resetTenantPrincipalPassword: vi.fn(),
@@ -181,72 +185,119 @@ describe('AdminTenantsPage — buscador de empresas', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Restablecer contraseña' }));
     await waitFor(() => expect(resetTenantPrincipalPassword).toHaveBeenCalledWith('id-acme', 'nueva-1234'));
   });
+});
 
-  describe('HU-BILL-03 — activación manual con plan y periodo', () => {
-    const mockPlans = vi.mocked(getAdminPlans);
-    const openEdit = async (): Promise<void> => {
-      renderPage();
-      await userEvent.click(await screen.findByRole('button', { name: 'Editar' }));
-      await screen.findByRole('button', { name: 'Activar plan' });
-    };
+const PLAN_PRO = {
+  _id: 'plan-1',
+  nombre: 'Plan Pro',
+  descripcion: null,
+  activo: true,
+  featured: false,
+  precios: { mensual: '119000', trimestral: null, semestral: null, anual: '1190000' },
+  limites: { usuarios: 5, administradores: 1, mensajesMes: 1000, leads: 500, campanasMes: 2 },
+} as unknown as Awaited<ReturnType<typeof getAdminPlans>>[number];
 
-    beforeEach(() => {
-      mockPlans.mockResolvedValue([
-        { _id: 'plan-1', nombre: 'Plan Pro', activo: true },
-      ] as Awaited<ReturnType<typeof getAdminPlans>>);
-      vi.mocked(getTenantUsage).mockReturnValue(new Promise(() => undefined));
+const NO_SUBSCRIPTION = {
+  estado: 'sin_plan',
+  planId: null,
+  planVersion: null,
+  periodo: null,
+  vigenciaDesde: null,
+  vigenciaHasta: null,
+  origen: null,
+  activatedBy: null,
+  activatedAt: null,
+  planChangedBy: null,
+  planChangedAt: null,
+} as const;
+
+describe('HU-SAAS-05 — activar o renovar y alta con plan', () => {
+  const mockPlans = vi.mocked(getAdminPlans);
+  const openEdit = async (): Promise<void> => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    await screen.findByRole('button', { name: 'Activar plan' });
+  };
+
+  beforeEach(() => {
+    mockPlans.mockResolvedValue([PLAN_PRO]);
+    vi.mocked(getTenantUsage).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(getTenantSubscription).mockResolvedValue({ ...NO_SUBSCRIPTION });
+  });
+
+  it('el botón está deshabilitado hasta elegir una card y no se envía nada antes de confirmar', async () => {
+    await openEdit();
+    expect(screen.getByRole('button', { name: 'Activar plan' })).toBeDisabled();
+    expect(screen.queryByRole('combobox', { name: 'Plan' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: 'Plan Pro' }));
+    expect(assignTenantPlan).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Activar plan' })).toBeEnabled();
+  });
+
+  it('al confirmar envía el periodo de la card elegida y muestra la vigencia', async () => {
+    vi.mocked(assignTenantPlan).mockResolvedValue({
+      ...makeTenant('Acme Corp', 'acme'),
+      subscription: {
+        ...NO_SUBSCRIPTION,
+        estado: 'activa',
+        planId: 'plan-1',
+        periodo: 'mensual',
+        vigenciaDesde: '2026-11-28T12:00:00.000Z',
+        vigenciaHasta: '2026-12-28T12:00:00.000Z',
+        origen: 'manual',
+      },
     });
+    await openEdit();
+    await userEvent.click(screen.getByRole('radio', { name: 'Plan Pro' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Activar plan' }));
+    await waitFor(() =>
+      expect(assignTenantPlan).toHaveBeenCalledWith('id-acme', { planId: 'plan-1', period: 'mensual' }),
+    );
+    expect(await screen.findByText(/Vigente del .* al /)).toBeInTheDocument();
+  });
 
-    it('el botón está deshabilitado sin plan o sin periodo y los cuatro periodos aparecen', async () => {
-      await openEdit();
-      const button = screen.getByRole('button', { name: 'Activar plan' });
-      expect(button).toBeDisabled();
-      for (const label of ['Mensual', 'Trimestral', 'Semestral', 'Anual']) {
-        expect(screen.getByRole('radio', { name: label })).toBeInTheDocument();
-      }
-      await userEvent.click(screen.getByRole('radio', { name: 'Anual' }));
-      expect(button).toBeDisabled();
+  it('con suscripción activa el botón dice Renovar plan y muestra la vigencia actual', async () => {
+    vi.mocked(getTenantSubscription).mockResolvedValue({
+      ...NO_SUBSCRIPTION,
+      estado: 'activa',
+      planId: 'plan-1',
+      periodo: 'anual',
+      vigenciaDesde: '2026-01-01T12:00:00.000Z',
+      vigenciaHasta: '2099-01-01T12:00:00.000Z',
+      origen: 'manual',
     });
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    expect(await screen.findByRole('button', { name: 'Renovar plan' })).toBeInTheDocument();
+    expect(await screen.findByText(/El periodo se suma a la vigencia actual/)).toBeInTheDocument();
+  });
 
-    it('al confirmar llama a assignTenantPlan con plan y periodo y muestra la vigencia', async () => {
-      vi.mocked(assignTenantPlan).mockResolvedValue({
-        ...makeTenant('Acme Corp', 'acme'),
-        subscription: {
-          estado: 'activa',
-          planId: 'plan-1',
-          periodo: 'anual',
-          vigenciaDesde: '2026-11-28T12:00:00.000Z',
-          vigenciaHasta: '2027-11-28T12:00:00.000Z',
-          origen: 'manual',
-          activatedBy: 'u1',
-          activatedAt: '2026-11-28T12:00:00.000Z',
-        },
-      });
-      await openEdit();
-      await userEvent.click(screen.getByRole('combobox', { name: 'Plan' }));
-      await userEvent.click(await screen.findByRole('option', { name: 'Plan Pro' }));
-      expect(assignTenantPlan).not.toHaveBeenCalled();
-      await userEvent.click(screen.getByRole('radio', { name: 'Anual' }));
-      await userEvent.click(screen.getByRole('button', { name: 'Activar plan' }));
-      await waitFor(() =>
-        expect(assignTenantPlan).toHaveBeenCalledWith('id-acme', { planId: 'plan-1', period: 'anual' }),
-      );
-      expect(await screen.findByText(/Vigente del .* al /)).toBeInTheDocument();
-    });
+  it('la edición no envía planId', async () => {
+    await openEdit();
+    vi.mocked(updateAdminTenant).mockResolvedValue(makeTenant('Acme Corp', 'acme'));
+    await userEvent.click(screen.getByRole('button', { name: /guardar|actualizar/i }));
+    await waitFor(() => expect(updateAdminTenant).toHaveBeenCalled());
+    expect(vi.mocked(updateAdminTenant).mock.calls[0]?.[1]).not.toHaveProperty('planId');
+  });
 
-    it('la edición no muestra el selector de plan del formulario ni envía planId', async () => {
-      await openEdit();
-      expect(screen.queryByLabelText('Plan', { selector: '#tenant-plan-id' })).not.toBeInTheDocument();
-      vi.mocked(updateAdminTenant).mockResolvedValue(makeTenant('Acme Corp', 'acme'));
-      await userEvent.click(screen.getByRole('button', { name: /guardar|actualizar/i }));
-      await waitFor(() => expect(updateAdminTenant).toHaveBeenCalled());
-      expect(vi.mocked(updateAdminTenant).mock.calls[0]?.[1]).not.toHaveProperty('planId');
-    });
-
-    it('el alta sí ofrece el selector de plan', async () => {
-      renderPage();
-      await userEvent.click(await screen.findByRole('button', { name: /nueva empresa/i }));
-      expect(await screen.findByLabelText('Plan')).toBeInTheDocument();
-    });
+  it('el alta con plan envía plan { planId, period } y muestra el mensaje del backend si falla', async () => {
+    vi.mocked(createAdminTenant).mockRejectedValueOnce(
+      Object.assign(new Error('x'), {
+        isAxiosError: true,
+        response: { data: { message: 'Plan no disponible.' } },
+      }),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: /nueva empresa/i }));
+    await userEvent.type(await screen.findByLabelText('Nombre *'), 'Nueva SA');
+    await userEvent.type(screen.getByLabelText('Email contacto *'), 'n@n.com');
+    await userEvent.type(screen.getByLabelText('Teléfono *'), '3001234567');
+    await userEvent.click(await screen.findByRole('radio', { name: 'Plan Pro' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Crear empresa' }));
+    await waitFor(() => expect(createAdminTenant).toHaveBeenCalled());
+    const sent = vi.mocked(createAdminTenant).mock.calls[0]?.[0];
+    expect(sent?.plan).toEqual({ planId: 'plan-1', period: 'mensual' });
+    expect(sent).not.toHaveProperty('planId');
+    expect(await screen.findByText('Plan no disponible.')).toBeInTheDocument();
   });
 });

@@ -1,16 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { getTenantUsage } from '../../../api/admin-tenants.js';
+import type { IPlan } from '../../admin-plans/types/index.js';
+import { useTenantSubscription } from '../hooks/useTenantSubscription.js';
 import { AssignPlanForm } from './AssignPlanForm.js';
+import { ChangePlanDialog } from './ChangePlanDialog.js';
+import { SubscriptionSummary } from './SubscriptionSummary.js';
 import type { QuotaMetric } from '../types/index.js';
-
-interface PlanOption {
-  _id: string;
-  nombre: string;
-}
 
 interface Props {
   tenantId: string;
-  plans: PlanOption[];
+  tenantName: string;
+  plans: IPlan[];
 }
 
 const METRIC_LABELS: Record<QuotaMetric, string> = {
@@ -35,7 +35,9 @@ function barColor(porcentaje: number): string {
   return 'bg-primary';
 }
 
-export function TenantUsagePanel({ tenantId, plans }: Props) {
+export function TenantUsagePanel({ tenantId, tenantName, plans }: Props): React.ReactElement {
+  const { data: subscription } = useTenantSubscription(tenantId);
+  const currentPlanName = plans.find((p) => p._id === subscription?.planId)?.nombre ?? null;
   const { data, isLoading, isError } = useQuery({
     queryKey: ['tenant-usage', tenantId],
     queryFn: () => getTenantUsage(tenantId),
@@ -43,7 +45,20 @@ export function TenantUsagePanel({ tenantId, plans }: Props) {
 
   return (
     <div className="mt-4 border-t border-border pt-4">
-      <AssignPlanForm tenantId={tenantId} plans={plans} />
+      <section className="space-y-3">
+        <h3 className="text-sm font-semibold text-foreground">Plan</h3>
+        <SubscriptionSummary subscription={subscription} planName={currentPlanName} />
+        <ChangePlanDialog
+          tenantId={tenantId}
+          tenantName={tenantName}
+          plans={plans}
+          subscription={subscription}
+        />
+      </section>
+
+      <div className="mt-5">
+        <AssignPlanForm tenantId={tenantId} plans={plans} subscription={subscription} />
+      </div>
 
       <h3 className="mb-3 mt-5 text-sm font-semibold text-foreground">Consumo del periodo</h3>
 

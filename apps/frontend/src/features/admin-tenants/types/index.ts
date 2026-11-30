@@ -5,6 +5,9 @@ export type {
   UpdateTenantPayload,
   AssignPlanPayload,
   IAssignPlanResponse,
+  ICreateTenantResponse,
+  ChangePlanPayload,
+  IChangePlanResponse,
   UpdateTenantStatusPayload,
   TenantsListResponse,
 } from './api.js';

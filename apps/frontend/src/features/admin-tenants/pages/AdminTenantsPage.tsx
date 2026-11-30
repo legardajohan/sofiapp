@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { isAxiosError } from 'axios';
+import { toast } from 'sonner';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { Plus, Search, X } from 'lucide-react';
 import { useAdminTenantsStore } from '../useAdminTenantsStore.js';
@@ -15,7 +17,15 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TenantUsagePanel } from '../components/TenantUsagePanel.js';
 import { getAdminPlans } from '../../../api/admin-plans.js';
+import { formatDate } from '../../billing/lib/format.js';
 import type { CreateTenantPayload, UpdateTenantPayload, ITenant } from '../types/index.js';
+
+/** Backend message of a failed request, if the error carries one. */
+function backendMessage(error: unknown): string | null {
+  if (!isAxiosError(error)) return null;
+  const message = (error.response?.data as { message?: unknown } | undefined)?.message;
+  return typeof message === 'string' && message !== '' ? message : null;
+}
 
 export function AdminTenantsPage(): React.ReactElement {
   const queryClient = useQueryClient();
@@ -61,14 +71,18 @@ export function AdminTenantsPage(): React.ReactElement {
   });
 
   const { data: plans } = useQuery({ queryKey: ['admin-plans'], queryFn: getAdminPlans });
-  const activePlans = (plans ?? []).filter((p) => p.activo).map((p) => ({ _id: p._id, nombre: p.nombre }));
+  const activePlans = (plans ?? []).filter((p) => p.activo);
   // Mapa completo (incluye inactivos) para mostrar el nombre del plan asignado en la tabla.
   const planNameById = new Map((plans ?? []).map((p) => [p._id, p.nombre]));
 
   const createMutation = useMutation({
     mutationFn: createAdminTenant,
-    onSuccess: () => {
+    onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: ['admin-tenants'] });
+      const until = created.subscription?.vigenciaHasta;
+      toast.success(
+        until ? `Empresa creada con plan vigente hasta el ${formatDate(until)}` : 'Empresa creada en prueba',
+      );
       closeModal();
     },
   });
@@ -175,7 +189,7 @@ export function AdminTenantsPage(): React.ReactElement {
       )}
 
       <Dialog open={isModalOpen} onOpenChange={(open) => !open && closeModal()}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{tenantEditing ? 'Editar empresa' : 'Nueva empresa'}</DialogTitle>
           </DialogHeader>
@@ -186,11 +200,15 @@ export function AdminTenantsPage(): React.ReactElement {
             onCancel={closeModal}
           />
           {(createMutation.isError || updateMutation.isError) && (
-            <p className="text-sm text-destructive">Error al guardar. Verifica los datos e intenta de nuevo.</p>
+            <p role="alert" className="text-sm text-destructive">
+              {backendMessage(createMutation.error ?? updateMutation.error) ??
+                'Error al guardar. Verifica los datos e intenta de nuevo.'}
+            </p>
           )}
           {tenantEditing && (
             <TenantUsagePanel
               tenantId={tenantEditing._id}
+              tenantName={tenantEditing.nombre}
               plans={activePlans}
             />
           )}
