@@ -15,6 +15,9 @@ export const PERIODO_LABELS: Record<PeriodoCobro, string> = {
 /** Precio COP (IVA incluido) por periodo, como string decimal (ADR 0005). `null` = no se ofrece. */
 export type PreciosPlan = Record<PeriodoCobro, string | null>;
 
+/** Savings % of each period vs paying monthly, derived by the backend (ADR 0024 §3). `mensual` is always null. */
+export type PlanSavings = Record<PeriodoCobro, number | null>;
+
 export interface IPlanLimites {
   usuarios: number;
   // `administradores` se agregó en la ampliación HU-SAAS-02 v2: los planes creados ANTES pueden no
@@ -76,6 +79,11 @@ export interface IPlan {
   /** Precio de REFERENCIA en USD (costeo); lo que se cobra está en `precios`. */
   precio: number;
   precios: PreciosPlan;
+  /** Level in the catalog (1 = most basic). Null on legacy plans without one. */
+  tier: number | null;
+  /** Only one plan can be featured at a time (ADR 0024 §2). */
+  featured: boolean;
+  savingsPct: PlanSavings;
   /** Activo y con al menos un precio: se puede pagar desde la app. */
   pagable: boolean;
   costoEstimado?: number;

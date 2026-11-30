@@ -3,6 +3,7 @@ export type {
   IPlanLimites,
   PeriodoCobro,
   PreciosPlan,
+  PlanSavings,
   IFotografiaFinanciera,
   ICostoSnapshot,
   EstadoTasa,

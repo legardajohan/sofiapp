@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { formatCurrency, formatNumber } from '../../../lib/currency.js';
 import { Badge } from '@/components/ui/badge';
-import { ahorroVsMensual, formatPrecioCop, margenUsd, periodosConPrecio, precioEnCop } from '../pricing.js';
+import { formatPrecioCop, margenUsd, periodosConPrecio, precioEnCop } from '../pricing.js';
 import { PERIODO_LABELS, type IPlan } from '../types/index.js';
 
 interface Props {
@@ -159,15 +159,14 @@ export function PlanTable({ plans, copRate, onEdit, onDelete }: Props): React.Re
 function PreciosCobro({ plan }: { plan: IPlan }): React.ReactElement {
   const periodos = periodosConPrecio(plan.precios);
   if (periodos.length === 0) return <span className="text-muted-foreground">—</span>;
-  const ahorro = ahorroVsMensual(plan.precios);
   return (
     <ul className="space-y-0.5">
       {periodos.map((periodo) => (
         <li key={periodo} className="flex items-baseline gap-2 whitespace-nowrap">
           <span className="w-20 text-xs text-muted-foreground">{PERIODO_LABELS[periodo]}</span>
           <span className="tabular-nums text-foreground">{formatPrecioCop(plan.precios[periodo])}</span>
-          {ahorro[periodo] !== undefined && (
-            <span className="text-xs font-medium text-success">−{ahorro[periodo]} %</span>
+          {plan.savingsPct?.[periodo] != null && (
+            <span className="text-xs font-medium text-success">−{plan.savingsPct[periodo]} %</span>
           )}
         </li>
       ))}

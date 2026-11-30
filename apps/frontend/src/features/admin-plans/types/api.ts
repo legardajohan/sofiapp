@@ -9,6 +9,8 @@ export interface CreatePlanPayload {
   precios?: Partial<Record<PeriodoCobro, string>>;
   costoEstimado?: number; // en USD
   activo?: boolean;
+  tier: number;
+  featured?: boolean;
 }
 
 export interface UpdatePlanPayload {
@@ -20,4 +22,6 @@ export interface UpdatePlanPayload {
   precios?: Partial<Record<PeriodoCobro, string | null>>;
   costoEstimado?: number;
   activo?: boolean;
+  tier?: number;
+  featured?: boolean;
 }
