@@ -4,8 +4,15 @@ import { UserModel } from '../users/user.model.js';
 import { TenantUsage } from '../usage/usage.model.js';
 import { AdminProfile } from '../admin-profile/admin-profile.model.js';
 import { Cliente } from '../cliente/cliente.model.js';
-import { createTenant, deleteTenant } from './tenant.service.js';
+import { deleteTenant } from './tenant.service.js';
+import { createTenant as createTenantAs } from './tenant-create.service.js';
+import type { CreateTenantDTO, ICreateTenantResponse } from './tenant.types.js';
+
 import { getCurrentPeriodo } from '../usage/usage.service.js';
+
+const ACTOR_ID = '507f1f77bcf86cd7994390aa';
+const createTenant = (dto: CreateTenantDTO): Promise<ICreateTenantResponse> =>
+  createTenantAs(dto, ACTOR_ID);
 
 // Siembra datos tenant-scoped variados para una empresa.
 async function sembrarDatos(tenantId: string): Promise<void> {

@@ -9,6 +9,7 @@ import {
   updateTenantSchema,
   updateTenantStatusSchema,
   assignPlanSchema,
+  changePlanSchema,
   tenantIdParamSchema,
   resetPrincipalPasswordSchema,
 } from './tenant.validation.js';
@@ -18,6 +19,8 @@ import {
   updateTenantController,
   updateTenantStatusController,
   assignPlanToTenantController,
+  changeTenantPlanController,
+  getTenantSubscriptionController,
   deleteTenantController,
   getPrincipalController,
   resetPrincipalPasswordController,
@@ -76,6 +79,23 @@ router.patch(
   authorize(['superadmin']),
   validate(assignPlanSchema),
   asyncHandler(assignPlanToTenantController)
+);
+
+// HU-SAAS-05 — «Cambiar plan» sin tocar la vigencia, y lectura de la suscripción para el panel.
+router.patch(
+  '/:id/plan/change',
+  authenticateJWT,
+  authorize(['superadmin']),
+  validate(changePlanSchema),
+  asyncHandler(changeTenantPlanController)
+);
+
+router.get(
+  '/:id/subscription',
+  authenticateJWT,
+  authorize(['superadmin']),
+  validate(tenantIdParamSchema),
+  asyncHandler(getTenantSubscriptionController)
 );
 
 router.get(

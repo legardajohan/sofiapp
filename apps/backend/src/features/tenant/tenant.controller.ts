@@ -1,13 +1,18 @@
 import type { Request, Response } from 'express';
 import {
   listTenants,
-  createTenant,
   updateTenant,
   updateTenantStatus,
   getTenantById,
   deleteTenant,
 } from './tenant.service.js';
-import { activateSubscriptionManually } from '../billing/subscription.service.js';
+import { createTenant } from './tenant-create.service.js';
+import {
+  activateSubscriptionManually,
+  changeSubscriptionPlan,
+  getAdminSubscription,
+} from '../billing/subscription.service.js';
+import type { IAdminSubscriptionResponse } from '../billing/billing.types.js';
 import { getPrincipal, resetPrincipalPassword } from '../users/user.service.js';
 import type {
   ListTenantsQuery,
@@ -16,6 +21,8 @@ import type {
   UpdateTenantStatusInput,
   AssignPlanDTO,
   IAssignPlanResponse,
+  ChangePlanDTO,
+  IChangePlanResponse,
 } from './tenant.types.js';
 
 export async function listTenantsController(req: Request, res: Response): Promise<void> {
@@ -24,7 +31,7 @@ export async function listTenantsController(req: Request, res: Response): Promis
 }
 
 export async function createTenantController(req: Request, res: Response): Promise<void> {
-  const tenant = await createTenant(req.body as CreateTenantInput);
+  const tenant = await createTenant(req.body as CreateTenantInput, req.user!.sub);
   res.status(201).json(tenant);
 }
 
@@ -46,6 +53,21 @@ export async function assignPlanToTenantController(req: Request, res: Response):
   const { subscription } = await activateSubscriptionManually(id, planId, period, req.user!.sub);
   const response: IAssignPlanResponse = { ...(await getTenantById(id)), subscription };
   res.json(response);
+}
+
+// HU-SAAS-05 — «Cambiar plan»: conserva periodo y vigencia. El `:id` es el tenant (ruta cross-tenant).
+export async function changeTenantPlanController(req: Request, res: Response): Promise<void> {
+  const { id } = req.params as { id: string };
+  const { planId } = req.body as ChangePlanDTO;
+  const subscription = await changeSubscriptionPlan(id, planId, req.user!.sub);
+  const response: IChangePlanResponse = { ...(await getTenantById(id)), subscription };
+  res.json(response);
+}
+
+export async function getTenantSubscriptionController(req: Request, res: Response): Promise<void> {
+  const { id } = req.params as { id: string };
+  const subscription: IAdminSubscriptionResponse = await getAdminSubscription(id);
+  res.json(subscription);
 }
 
 // AUTH-05 — usuario principal (solo superadmin). El `:id` es el tenant: ruta cross-tenant.

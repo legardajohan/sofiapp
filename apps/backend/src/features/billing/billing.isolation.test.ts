@@ -15,7 +15,13 @@ import {
 } from './payment.service.js';
 import { resolverTenantPorReferencia } from './payment.resolver.js';
 import { Subscription } from './subscription.model.js';
-import { activateSubscriptionManually, obtenerSuscripcion } from './subscription.service.js';
+import {
+  activateSubscriptionManually,
+  changeSubscriptionPlan,
+  getAdminSubscription,
+  obtenerSuscripcion,
+} from './subscription.service.js';
+import { createTenant } from '../tenant/tenant-create.service.js';
 import { aplicarTransaccionProveedor } from './payment.aplicacion.js';
 import {
   cookie,
@@ -211,6 +217,50 @@ describe('HU-BILL-03 — activation isolation', () => {
     await activateSubscriptionManually(A.tenantId, planId, 'mensual', new Types.ObjectId().toHexString());
     expect(await Subscription.countDocuments({ tenantId: B.tenantId })).toBe(0);
     expect((await Tenant.findById(B.tenantId).lean())?.estado).toBe('prueba');
+  });
+});
+
+describe('HU-SAAS-05 — plan change and create-with-plan isolation', () => {
+  beforeEach(async () => {
+    await asegurarIndicesBilling();
+  });
+
+  it('changing the plan of A leaves the subscription and the tenant of B untouched', async () => {
+    const A = await createTenantWithPrincipal('prueba');
+    const B = await createTenantWithPrincipal('prueba');
+    const planA = await createPayablePlan('A');
+    const planB = await createPayablePlan('B');
+    const actor = new Types.ObjectId().toHexString();
+    await activateSubscriptionManually(A.tenantId, planA, 'mensual', actor);
+    await activateSubscriptionManually(B.tenantId, planA, 'anual', actor);
+    const subBefore = await Subscription.findOne({ tenantId: B.tenantId }).lean();
+    const tenantBefore = await Tenant.findById(B.tenantId).lean();
+
+    await changeSubscriptionPlan(A.tenantId, planB, actor);
+
+    expect(await Subscription.findOne({ tenantId: B.tenantId }).lean()).toEqual(subBefore);
+    expect(await Tenant.findById(B.tenantId).lean()).toEqual(tenantBefore);
+    expect((await getAdminSubscription(A.tenantId)).planId).toBe(planB);
+    expect((await getAdminSubscription(B.tenantId)).planId).toBe(planA);
+  });
+
+  it('creating a tenant with a plan does not create or touch the subscription of another', async () => {
+    const A = await createTenantWithPrincipal('prueba');
+    const plan = await createPayablePlan('A');
+    const actor = new Types.ObjectId().toHexString();
+    const created = await createTenant(
+      {
+        nombre: 'Nueva',
+        slug: 'nueva-iso',
+        contacto: { email: 'n@t.com', telefono: '3000000009' },
+        plan: { planId: plan, period: 'mensual' },
+      },
+      actor,
+    );
+    expect(await Subscription.countDocuments({})).toBe(1);
+    expect(await Subscription.countDocuments({ tenantId: created._id })).toBe(1);
+    expect(await Subscription.countDocuments({ tenantId: A.tenantId })).toBe(0);
+    expect((await getAdminSubscription(A.tenantId)).estado).toBe('sin_plan');
   });
 });
 

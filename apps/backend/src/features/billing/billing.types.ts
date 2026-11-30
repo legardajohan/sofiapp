@@ -50,6 +50,9 @@ export interface ISubscription {
   /** Superadmin userId for manual activations; null for payment activations. */
   activatedBy: Types.ObjectId | null;
   activatedAt: Date | null;
+  /** Superadmin of the last «Cambiar plan» (ADR 0024 §4); null when the plan never changed. */
+  planChangedBy: Types.ObjectId | null;
+  planChangedAt: Date | null;
 }
 export interface ISubscriptionDocument extends ISubscription, Document {}
 
@@ -341,6 +344,17 @@ export type ActivationOutcome = 'activated' | 'already_applied';
 export interface IAdminSubscriptionResponse extends ISubscriptionResponse {
   activatedBy: string | null;
   activatedAt: string | null;
+  planChangedBy: string | null;
+  planChangedAt: string | null;
+}
+
+/** Input of the manual-activation core; `assignment` is built OUTSIDE the transaction. */
+export interface IManualActivationInput {
+  planId: string;
+  period: PeriodoCobro;
+  actorId: string;
+  assignment: IPlanAssignment;
+  now: Date;
 }
 
 export interface IActivationResult {

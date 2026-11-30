@@ -5,6 +5,7 @@ import type { PeriodoCobro } from '@sofiapp/shared';
 import { createScoped } from '../../repositories/base.repository.js';
 import { crearTenant } from '../pendiente/pendiente.fixtures.js';
 import { Plan } from '../plan/plan.model.js';
+import { Payment } from './payment.model.js';
 import { Tenant } from '../tenant/tenant.model.js';
 import { buildPlanAssignment } from '../tenant/tenant.service.js';
 import { asegurarIndicesBilling, dtoPago } from './billing.fixtures.js';
@@ -14,6 +15,8 @@ import { Subscription } from './subscription.model.js';
 import {
   activateSubscriptionFromPayment,
   activateSubscriptionManually,
+  changeSubscriptionPlan,
+  getAdminSubscription,
   obtenerSuscripcion,
 } from './subscription.service.js';
 import type { IActivationResult } from './billing.types.js';
@@ -272,5 +275,152 @@ describe('HU-BILL-03 — subscription activation', () => {
     await expect(
       activateSubscriptionManually(new Types.ObjectId().toHexString(), planId, 'mensual', actor),
     ).rejects.toMatchObject({ statusCode: 404 });
+  });
+});
+
+describe('HU-SAAS-05 — changeSubscriptionPlan / getAdminSubscription', () => {
+  beforeEach(async () => {
+    await asegurarIndicesBilling();
+  });
+
+  const SINCE = new Date('2026-11-01T00:00:00Z');
+  const UNTIL = new Date('2099-01-15T00:00:00Z');
+
+  async function activeSubscription(
+    tenantId: string,
+    planId: string,
+    estado: 'activa' | 'vencida' = 'activa',
+  ): Promise<Types.ObjectId> {
+    const lastPayment = new Types.ObjectId();
+    await createScoped(Subscription, tenantId, {
+      estado,
+      planId: new Types.ObjectId(planId),
+      planVersion: 1,
+      periodo: 'trimestral',
+      vigenciaDesde: SINCE,
+      vigenciaHasta: UNTIL,
+      origen: 'manual',
+      ultimoPagoId: lastPayment,
+      activatedBy: new Types.ObjectId(),
+      activatedAt: SINCE,
+    });
+    return lastPayment;
+  }
+
+  it('changes only plan, version and audit; period, validity, status, origin and activation stay', async () => {
+    const { tenantId } = await createTenantWithPrincipal('activo');
+    const planA = await createPayablePlan('A');
+    const planB = await createPayablePlan('B');
+    await activeSubscription(tenantId, planA);
+    const before = await Subscription.findOne({ tenantId }).lean();
+    const actor = new Types.ObjectId().toHexString();
+
+    const result = await changeSubscriptionPlan(tenantId, planB, actor);
+
+    const after = await Subscription.findOne({ tenantId }).lean();
+    expect(result.planId).toBe(planB);
+    expect(result.planChangedBy).toBe(actor);
+    expect(result.planChangedAt).not.toBeNull();
+    expect(after?.planId?.toString()).toBe(planB);
+    for (const key of [
+      'periodo',
+      'vigenciaDesde',
+      'vigenciaHasta',
+      'estado',
+      'origen',
+      'ultimoPagoId',
+      'activatedBy',
+      'activatedAt',
+    ] as const) {
+      expect(after?.[key]).toEqual(before?.[key]);
+    }
+    const tenant = await Tenant.findById(tenantId).lean();
+    expect(tenant?.planId?.toString()).toBe(planB);
+    expect(tenant?.estado).toBe('activo');
+    expect(await Payment.countDocuments({})).toBe(0);
+  });
+
+  it('a vencida subscription changes plan and stays vencida with the same validity', async () => {
+    const { tenantId } = await createTenantWithPrincipal('activo');
+    const planA = await createPayablePlan('A');
+    const planB = await createPayablePlan('B');
+    await activeSubscription(tenantId, planA, 'vencida');
+
+    const result = await changeSubscriptionPlan(tenantId, planB, new Types.ObjectId().toHexString());
+
+    expect(result.estado).toBe('vencida');
+    expect(result.vigenciaHasta).toBe(UNTIL.toISOString());
+  });
+
+  it('rejects without subscription, same plan, inactive plan and unknown tenant; writes nothing', async () => {
+    const { tenantId } = await createTenantWithPrincipal('activo');
+    const planA = await createPayablePlan('A');
+    const planB = await createPayablePlan('B');
+    const actor = new Types.ObjectId().toHexString();
+
+    await expect(changeSubscriptionPlan(tenantId, planB, actor)).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'La empresa no tiene un plan activo. Actívalo primero.',
+    });
+    expect(await Subscription.countDocuments({})).toBe(0);
+
+    await activeSubscription(tenantId, planA);
+    await expect(changeSubscriptionPlan(tenantId, planA, actor)).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'La empresa ya tiene ese plan.',
+    });
+
+    await Plan.updateOne({ _id: planB }, { $set: { activo: false } });
+    await expect(changeSubscriptionPlan(tenantId, planB, actor)).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'Plan no disponible.',
+    });
+    await expect(
+      changeSubscriptionPlan(new Types.ObjectId().toHexString(), planA, actor),
+    ).rejects.toMatchObject({ statusCode: 404 });
+
+    const sub = await Subscription.findOne({ tenantId }).lean();
+    expect(sub?.planId?.toString()).toBe(planA);
+    expect(sub?.planChangedAt).toBeNull();
+  });
+
+  it('a simultaneous activation and plan change both land: validity summed once, no torn write', async () => {
+    const { tenantId } = await createTenantWithPrincipal('activo');
+    const planA = await createPayablePlan('A');
+    const planB = await createPayablePlan('B');
+    await activeSubscription(tenantId, planA);
+    const actor = new Types.ObjectId().toHexString();
+
+    await Promise.all([
+      activateSubscriptionManually(tenantId, planA, 'mensual', actor),
+      changeSubscriptionPlan(tenantId, planB, actor),
+    ]);
+
+    const sub = await Subscription.findOne({ tenantId }).lean();
+    expect(sub?.vigenciaHasta?.toISOString()).toBe('2099-02-15T00:00:00.000Z');
+  });
+
+  it('getAdminSubscription returns the audit; without a document it is sin_plan and writes nothing', async () => {
+    const { tenantId } = await createTenantWithPrincipal('activo');
+    const planA = await createPayablePlan('A');
+
+    const none = await getAdminSubscription(tenantId);
+    expect(none).toMatchObject({
+      estado: 'sin_plan',
+      activatedBy: null,
+      activatedAt: null,
+      planChangedBy: null,
+      planChangedAt: null,
+    });
+    expect(await Subscription.countDocuments({})).toBe(0);
+
+    await activeSubscription(tenantId, planA);
+    const read = await getAdminSubscription(tenantId);
+    expect(read.estado).toBe('activa');
+    expect(read.activatedAt).toBe(SINCE.toISOString());
+
+    await expect(getAdminSubscription(new Types.ObjectId().toHexString())).rejects.toMatchObject({
+      statusCode: 404,
+    });
   });
 });

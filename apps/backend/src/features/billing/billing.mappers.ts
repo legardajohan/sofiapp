@@ -70,8 +70,19 @@ export function toAdminSubscriptionResponse(s: ISubscription): IAdminSubscriptio
     ...aSubscriptionResponse(s),
     activatedBy: s.activatedBy ? s.activatedBy.toString() : null,
     activatedAt: s.activatedAt ? s.activatedAt.toISOString() : null,
+    planChangedBy: s.planChangedBy ? s.planChangedBy.toString() : null,
+    planChangedAt: s.planChangedAt ? s.planChangedAt.toISOString() : null,
   };
 }
+
+/** Superadmin read of a tenant with no subscription document: nothing is written. */
+export const ADMIN_SUBSCRIPTION_NONE: IAdminSubscriptionResponse = {
+  ...SUSCRIPCION_SIN_PLAN,
+  activatedBy: null,
+  activatedAt: null,
+  planChangedBy: null,
+  planChangedAt: null,
+};
 
 // ─── HU-BILL-02 ──────────────────────────────────────────────────────────────────────
 
