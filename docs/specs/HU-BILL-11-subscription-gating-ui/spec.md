@@ -7,7 +7,7 @@
 > `GET /api/auth/me`, **no** de `GET /api/billing/subscription` (que es solo del principal y da 403 al
 > resto). La rama `feat/HU-BILL-11` parte de `feat/HU-BILL-10` (ramas apiladas).
 
-**Estado:** creado
+**Estado:** implementado
 
 > **Idioma (regla 8 del `CLAUDE.md`).** Componentes, hooks, tipos, claves de query, props, archivos,
 > comentarios y nombres de tests en inglés (`RequireCurrentSubscription`, `SubscriptionRequiredScreen`,
