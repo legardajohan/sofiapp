@@ -6,7 +6,7 @@
 > y revierte la parte de «crear = activar» de [HU-SAAS-05](../HU-SAAS-05-tenant-plan-coherence/spec.md).
 > La rama `feat/HU-SAAS-06` parte de `docs/ADR-0025`.
 
-**Estado:** creado
+**Estado:** implementado
 
 > **Idioma (regla 8 del `CLAUDE.md`).** Lo que define esta spec va en inglés (`MIN_PLAN_PRICE_COP`,
 > funciones, props, tests). Los campos legados (`nombre`, `contacto`, `adminUser`, `esPrincipal`,
@@ -141,18 +141,18 @@ Siguen siendo la salida manual del superadmin, en el detalle de la empresa (D1).
 ## Tasks (ejecutar con /sdd-implement)
 
 ### Shared
-- [ ] `packages/shared/src/billing.ts`: añadir `export const MIN_PLAN_PRICE_COP = 10_000;` con un
+- [x] `packages/shared/src/billing.ts`: añadir `export const MIN_PLAN_PRICE_COP = 10_000;` con un
       comentario (COP, IVA incluido, por periodo con precio; piso de negocio que fijó Johan para
       que un precio cargado en USD no llegue a Wompi). Exportarlo en `packages/shared/src/index.ts`. Recompilar `shared` si
       el workspace lo exige.
 
 ### Backend — alta sin plan (D1, D2)
-- [ ] `tenant.validation.ts`: quitar `planSelectionSchema` y la clave `plan` de
+- [x] `tenant.validation.ts`: quitar `planSelectionSchema` y la clave `plan` de
       `createTenantSchema`. `adminUser` pasa a ser obligatorio (sin `.optional()`), con
       `password` 8–128 como en AUTH-05. Se mantiene `.strict()`. Actualizar el comentario.
-- [ ] `tenant.types.ts`: quitar `plan` de `CreateTenantDTO` y hacer `adminUser` obligatorio. Quitar
+- [x] `tenant.types.ts`: quitar `plan` de `CreateTenantDTO` y hacer `adminUser` obligatorio. Quitar
       `PlanSelectionDTO` y `ICreateTenantResponse` si ya no los usa nadie (revisar con grep).
-- [ ] `tenant-create.service.ts` (`createTenant`):
+- [x] `tenant-create.service.ts` (`createTenant`):
   - Quitar `buildPlanAssignment`, `applyManualActivation`, la variable `activation` y las llamadas a
     `assertWithinQuota`.
   - Crear el usuario siempre como principal con `createScoped(UserModel, tenant._id, …, { session })`
@@ -162,37 +162,37 @@ Siguen siendo la salida manual del superadmin, en el detalle de la empresa (D1).
   - Actualizar el JSDoc (ya no hay «crear = activar»). Si el módulo ya no necesita importar
     `subscription.service`, decidir si vuelve a `tenant.service.ts`; si no se mueve, dejar el
     archivo como está.
-- [ ] `tenant.controller.ts`: ajustar el tipo de la respuesta. Sigue delgado (sin `try/catch`).
-- [ ] Revisar con grep las llamadas a `POST /admin/tenants` o a `createTenant` con `plan` o sin
+- [x] `tenant.controller.ts`: ajustar el tipo de la respuesta. Sigue delgado (sin `try/catch`).
+- [x] Revisar con grep las llamadas a `POST /admin/tenants` o a `createTenant` con `plan` o sin
       `adminUser` en tests, seeds y scripts, y adaptarlas.
 
 ### Backend — precio mínimo (D8)
-- [ ] `plan.validation.ts`: añadir a `montoCop` un `refine` (protegido por `FORMATO_MONTO`, como el
+- [x] `plan.validation.ts`: añadir a `montoCop` un `refine` (protegido por `FORMATO_MONTO`, como el
       actual) con `new Decimal(v).gte(MIN_PLAN_PRICE_COP)` y el mensaje «El precio mínimo por
       periodo es $10.000 COP (IVA incluido).». Construir el mensaje con la constante, formateada
       en `es-CO`. Aplica a `preciosCreateSchema` y `preciosUpdateSchema`, y `null` se sigue
       aceptando en el update.
 
 ### Backend — tests
-- [ ] `tenant.plan-coherence.routes.test.ts`: reescribir el bloque «create = activate» con el
+- [x] `tenant.plan-coherence.routes.test.ts`: reescribir el bloque «create = activate» con el
       nuevo contrato:
   - CA 1: sin `adminUser` → 400; con `plan` → 400; `planId` suelto → 400; nada creado.
   - CA 2: 201 sin suscripción; el tenant queda `prueba` y sin `planId`.
   - Se conservan 401 y 403.
   - El bloque de `/:id/plan/change` y `/:id/subscription` no cambia.
-- [ ] `tenant.service.test.ts` y `tenant.delete.test.ts`: dar a todos los `createTenant` un
+- [x] `tenant.service.test.ts` y `tenant.delete.test.ts`: dar a todos los `createTenant` un
       `adminUser`, borrar los casos «con plan» y los de cuota del usuario inicial (ya no aplican), y
       añadir:
   - CA 3: un solo usuario, principal, con los campos esperados.
   - CA 4: email duplicado → 409 sin tenant ni usuario.
-- [ ] `billing.isolation.test.ts`: el caso «creating a tenant with a plan…» pasa a ser «crear una
+- [x] `billing.isolation.test.ts`: el caso «creating a tenant with a plan…» pasa a ser «crear una
       empresa no crea ninguna suscripción ni toca la de otra»: `Subscription.countDocuments({})`
       no cambia y A sigue igual.
-- [ ] Test de aislamiento (CA 13): crear A y B, comprobar que cada principal solo aparece con su
+- [x] Test de aislamiento (CA 13): crear A y B, comprobar que cada principal solo aparece con su
       `tenantId` (`findScoped`) y que crear B no cambia los usuarios de A.
-- [ ] CA 5: un test que crea una empresa sin plan, la activa con `PATCH /:id/plan` y comprueba
+- [x] CA 5: un test que crea una empresa sin plan, la activa con `PATCH /:id/plan` y comprueba
       `activa` y `activo` (si no lo cubre ya un test existente).
-- [ ] `plan.precios.test.ts` (o `plan.routes.test.ts`), CA 6:
+- [x] `plan.precios.test.ts` (o `plan.routes.test.ts`), CA 6:
   - `"9999.99"` → 400 en create y en update, con el mensaje y el `path`.
   - `"10000"` → 201 y 200.
   - `null` en update → 200 y borra el periodo.
@@ -201,29 +201,29 @@ Siguen siendo la salida manual del superadmin, en el detalle de la empresa (D1).
     y subirlos.
 
 ### Frontend (regla 7: invocar antes `emil-design-eng`, `impeccable:impeccable` y `frontend-design:frontend-design`; shadcn; light y dark)
-- [ ] `features/admin-tenants/types/api.ts`: quitar `plan` de `CreateTenantPayload` y hacer
+- [x] `features/admin-tenants/types/api.ts`: quitar `plan` de `CreateTenantPayload` y hacer
       `adminUser` obligatorio. Quitar `ICreateTenantResponse`: `createAdminTenant` devuelve
       `ITenant`. Ajustar `src/api/admin-tenants.ts` y el `index.ts` de tipos.
-- [ ] `TenantForm.tsx`:
+- [x] `TenantForm.tsx`:
   - Quitar `PlanPeriodPicker`, `PERIOD_LABEL`, `adminPlanToCardData`, el import de `IPlan`, la prop
     `plans`, `useMemo`, y los estados `plan`, `showAdmin` y `adminError`.
   - En el alta, un `<fieldset>` «Usuario principal» con `legend`, la ayuda y los tres campos
     obligatorios, con el mismo patrón que «Notas de voz» (`border-t border-border pt-4`,
     `space-y-3`).
   - `adminUser` va siempre en el payload.
-- [ ] `AdminTenantsPage.tsx`:
+- [x] `AdminTenantsPage.tsx`:
   - Dejar de pasar `plans` a `TenantForm`. La query de planes sigue para la tabla y
     `TenantUsagePanel`.
   - Toast «Empresa creada. Su usuario principal ya puede entrar a pagar el plan.».
   - Quitar `formatDate` si queda sin uso.
-- [ ] `PlanForm.tsx`, en cada campo de precio:
+- [x] `PlanForm.tsx`, en cada campo de precio:
   - La pista «COP, IVA incluido».
   - La vista previa formateada en vivo con `formatCurrency(Number(v), 'COP')`.
   - Con un valor por debajo de `MIN_PLAN_PRICE_COP` (importado de `@sofiapp/shared`): el error
     «Mínimo $10.000 COP» con `aria-invalid` y `aria-describedby`, y el submit bloqueado.
   - Mostrar el mensaje del backend si el guardado falla con 400 (revisar dónde lo pinta hoy
     `AdminPlansPage`).
-- [ ] Tests:
+- [x] Tests:
   - `TenantForm.test.tsx`: no hay picker ni botón de mostrar u ocultar; la sección «Usuario
     principal» está a la vista con sus campos `required`; el payload lleva `adminUser` y no lleva
     `plan`; en edición no se muestra la sección.
@@ -231,11 +231,11 @@ Siguen siendo la salida manual del superadmin, en el detalle de la empresa (D1).
     marca `aria-invalid` y no llama a `onSuccess`; `10000` sí envía.
 
 ### Docs y cierre
-- [ ] `docs/api-contract.md`:
+- [x] `docs/api-contract.md`:
   - Reescribir la fila de `POST /api/admin/tenants`: body estricto con `adminUser` obligatorio, sin
     `plan`, `prueba` y sin suscripción, principal en la misma transacción, `201` con la empresa, y
     `400`/`409` (pendiente que dejó el ADR 0025).
   - Añadir el mínimo `MIN_PLAN_PRICE_COP` en las filas de `/api/admin/plans`.
-- [ ] Marcar en `docs/specs/HU-SAAS-05-tenant-plan-coherence/spec.md` una nota: «CA 1–5 y 14
+- [x] Marcar en `docs/specs/HU-SAAS-05-tenant-plan-coherence/spec.md` una nota: «CA 1–5 y 14
       (crear = activar) reemplazados por HU-SAAS-06 / ADR 0025».
-- [ ] Comandos de calidad del CA 15 en verde. Actualizar **Estado** a `implementado`.
+- [x] Comandos de calidad del CA 15 en verde. Actualizar **Estado** a `implementado`.
