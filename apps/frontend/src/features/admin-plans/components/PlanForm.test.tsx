@@ -69,3 +69,40 @@ describe('PlanForm tier and featured', () => {
     expect(screen.getByText(/al marcarlo, Enterprise deja de serlo/)).toBeInTheDocument();
   });
 });
+
+describe('PlanForm minimum price (HU-SAAS-06)', () => {
+  it('previews the formatted COP amount under a valid price', () => {
+    renderForm({ plan: existing });
+    expect(document.getElementById('precio-mensual-hint')?.textContent).toMatch(/100\.000/);
+  });
+
+  it('flags a price below the minimum and does not submit', async () => {
+    const user = userEvent.setup();
+    const onSuccess = vi.fn();
+    renderForm({ plan: existing, onSuccess });
+
+    const input = screen.getByLabelText('Mensual');
+    await user.clear(input);
+    await user.type(input, '49');
+
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription('Mínimo $10.000 COP');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('submits a price equal to the minimum', async () => {
+    const user = userEvent.setup();
+    const onSuccess = vi.fn();
+    renderForm({ plan: existing, onSuccess });
+
+    const input = screen.getByLabelText('Mensual');
+    await user.clear(input);
+    await user.type(input, '10000');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(onSuccess).toHaveBeenCalledWith(
+      expect.objectContaining({ precios: expect.objectContaining({ mensual: '10000' }) }),
+    );
+  });
+});

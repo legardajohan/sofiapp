@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { MIN_PLAN_PRICE_COP } from '@sofiapp/shared';
 import { Calculator, DollarSign, Info, Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,10 +29,19 @@ const DESC_MAX = 500;
 const inputClass =
   'w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none transition-shadow duration-150 ease-out placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/40';
 
+const MIN_PRICE_LABEL = MIN_PLAN_PRICE_COP.toLocaleString('es-CO');
+
 const num = (v: string): number => Number(v) || 0;
 
 // ADR 0005: el dinero viaja como string decimal (hasta 2 decimales), sin separadores de miles.
 const PATRON_PRECIO = String.raw`\d+(\.\d{1,2})?`;
+const PRICE_REGEX = new RegExp(`^${PATRON_PRECIO}$`);
+
+/** HU-SAAS-06: a well-formed price below the COP floor (empty or malformed values are not judged here). */
+const isBelowMinimum = (value: string): boolean => {
+  const v = value.trim();
+  return PRICE_REGEX.test(v) && Number(v) < MIN_PLAN_PRICE_COP;
+};
 
 /** Arma `precios` para el payload: en edición, un periodo vaciado que tenía precio se envía `null`. */
 function armarPrecios(
@@ -88,6 +98,7 @@ export function PlanForm({ plan, onSuccess, onCancel, currentFeaturedName }: Pro
 
   const handleSubmit = (e: React.FormEvent): void => {
     e.preventDefault();
+    if (PERIODOS_COBRO.some((periodo) => isBelowMinimum(form.precios[periodo]))) return;
     const payload: CreatePlanPayload = {
       nombre: form.nombre,
       descripcion: form.descripcion.trim() || undefined,
@@ -165,23 +176,41 @@ export function PlanForm({ plan, onSuccess, onCancel, currentFeaturedName }: Pro
           Precio de cobro (COP, IVA incluido)
         </legend>
         <div className="grid grid-cols-2 gap-3">
-          {PERIODOS_COBRO.map((periodo) => (
-            <div key={periodo} className="space-y-1.5">
-              <Label htmlFor={`precio-${periodo}`}>{PERIODO_LABELS[periodo]}</Label>
-              <Input
-                id={`precio-${periodo}`}
-                inputMode="decimal"
-                autoComplete="off"
-                pattern={PATRON_PRECIO}
-                title="Solo números, sin puntos ni comas de miles. Ejemplo: 119000 o 119000.50"
-                placeholder="Sin precio"
-                value={form.precios[periodo]}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, precios: { ...p.precios, [periodo]: e.target.value } }))
-                }
-              />
-            </div>
-          ))}
+          {PERIODOS_COBRO.map((periodo) => {
+            const value = form.precios[periodo];
+            const tooLow = isBelowMinimum(value);
+            const valid = PRICE_REGEX.test(value.trim()) && !tooLow;
+            const hintId = `precio-${periodo}-hint`;
+            return (
+              <div key={periodo} className="space-y-1.5">
+                <Label htmlFor={`precio-${periodo}`}>{PERIODO_LABELS[periodo]}</Label>
+                <Input
+                  id={`precio-${periodo}`}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  pattern={PATRON_PRECIO}
+                  title="Solo números, sin puntos ni comas de miles. Ejemplo: 119000 o 119000.50"
+                  placeholder="Sin precio"
+                  aria-invalid={tooLow || undefined}
+                  aria-describedby={hintId}
+                  value={value}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, precios: { ...p.precios, [periodo]: e.target.value } }))
+                  }
+                />
+                <p
+                  id={hintId}
+                  className={`min-h-4 text-xs tabular-nums ${tooLow ? 'text-destructive' : 'text-muted-foreground'}`}
+                >
+                  {tooLow
+                    ? `Mínimo $${MIN_PRICE_LABEL} COP`
+                    : valid
+                      ? formatCurrency(Number(value), 'COP')
+                      : 'COP, IVA incluido'}
+                </p>
+              </div>
+            );
+          })}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
           Deja vacío un periodo para no ofrecerlo. Un plan sin ningún precio no se puede pagar.
