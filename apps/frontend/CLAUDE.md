@@ -95,6 +95,9 @@ cerrado.
 - **App Shell:** toda pantalla autenticada se monta como hija de `AppLayout` (ver `router.tsx`),
   que ya provee sidebar + `SidebarTrigger` + `Toaster`. Una página nueva **no** necesita volver a
   montar layout: solo se agrega como ruta hija y, si aplica, una entrada en `nav-config.ts`.
+  - **Aviso de facturación (HU-BILL-09):** `BillingNoticeBanner` vive en `AppLayout`, antes de `<main>`;
+    solo para el usuario principal (`admin` + `esPrincipal`), oculto en `/settings/billing/**` y
+    descartable por pestaña (`sessionStorage`). No bloquea nada.
 - **Login y loader (CSS aislado, no UI kit):** `src/features/auth/**` (incluye
   `SofiAppLogin.{tsx,css}` y `SofiAppWelcomeLoader.{tsx,css}`, con CSS aislado por
   `#sofiapp-login-wrapper` / `#sofiapp-loader-wrapper`) y `src/components/Loading.tsx` **no usan el
