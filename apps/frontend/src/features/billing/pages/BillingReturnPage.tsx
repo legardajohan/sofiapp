@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Clock, Loader2, TriangleAlert, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SLOW_THRESHOLD_MS, useAttemptStatus } from '../hooks/useBilling.js';
+import { useUnlockAfterPayment } from '../hooks/useUnlockAfterPayment.js';
 import { PendingReactivationNotice } from '../components/PendingReactivationNotice.js';
 import { PERIOD_LABEL, formatCop } from '../lib/format.js';
 import type { EstadoPago, IAttemptStatus } from '../types/index.js';
@@ -95,6 +96,7 @@ export function BillingReturnPage(): React.ReactElement {
   }, []);
 
   const { data, isError, refetch } = useAttemptStatus(ref, startedAt.current);
+  useUnlockAfterPayment(data);
 
   let body: React.ReactElement;
   if (!ref) {
