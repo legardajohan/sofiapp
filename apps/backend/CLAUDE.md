@@ -33,11 +33,17 @@ del router en `app.ts`, no un archivo del feature):
 router.<m>('<path>',
   authenticateJWT,            // 1. autentica, carga req.user
   requireTenant,              // 2. valida tenantId (inmediatamente después)
-  authorize([/* roles */]),   // 3. autoriza por rol
-  validate(<schema>),         // 4. valida input con Zod
-  asyncHandler(<controller>)  // 5. envuelve el controller
+  requireCurrentSubscription, // 3. 402 SUBSCRIPTION_REQUIRED si el tenant no está habilitado (HU-BILL-10)
+  authorize([/* roles */]),   // 4. autoriza por rol
+  validate(<schema>),         // 5. valida input con Zod
+  asyncHandler(<controller>)  // 6. envuelve el controller
 );
 ```
+`requireCurrentSubscription` va **siempre justo detrás de `requireTenant`** (un tenant bloqueado recibe
+402, nunca 403). Solo se omite en la lista cerrada de exentas del ADR 0025 §3 (`/api/auth`, y en
+`/api/billing` los endpoints de planes, suscripción, perfil fiscal, términos, intentos, pagos y
+descarga de factura). `app.gating-inventory.test.ts` falla si una ruta de tenant nueva se salta el
+middleware.
 **Primera excepción admitida a la cadena:** la subida con multer (`subirArchivo` en
 `POST /api/conversations/:id/messages/media`; `subirAudio` en `.../messages/audio`, HU-OMNI-07;
 `subirImagenCampana` en `POST /api/campaigns/schedule` y `PATCH /api/campaigns/:id/schedule`,

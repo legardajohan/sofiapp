@@ -6,7 +6,7 @@
 > del [ADR 0025](../../adr/0025-pago-primero-y-bloqueo-por-falta-de-pago.md), que **manda** sobre el
 > plan donde lo precisa. La rama `feat/HU-BILL-10` parte de `feat/DSN-06` (ramas apiladas).
 
-**Estado:** creado
+**Estado:** implementado
 
 > **Idioma (regla 8 del `CLAUDE.md`).** Todo lo que esta spec define va en inglés:
 > `requireCurrentSubscription`, `isTenantEnabled`, `subscriptionRequired`, `SUBSCRIPTION_REQUIRED`,

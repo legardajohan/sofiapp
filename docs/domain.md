@@ -483,7 +483,9 @@ alta (superadmin) ──► sin_plan ──pago aprobado──► activa ──v
 - **Mientras está bloqueado:** solo funcionan entrar, cerrar sesión, cambiar la propia contraseña y
   Facturación (ver planes, perfil fiscal, pagar, historial y facturas). Los mensajes entrantes se
   guardan, pero no hay respuesta automática (IA ni flujos). Una campaña programada que llega a su
-  hora se marca «no enviada: plan inactivo» y no se reintenta al renovar.
+  hora queda `fallida` con el motivo «No enviada: plan inactivo.» y no se reintenta al renovar. Una
+  campaña `en_curso` pasa a `pausada` con «Pausada: plan inactivo.» en el siguiente lote: no se
+  reanuda sola al pagar, el administrador decide si la reanuda o la cancela.
 
 ## 6. Invariantes de dominio
 

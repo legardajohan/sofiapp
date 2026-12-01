@@ -245,6 +245,7 @@ Cada feature nuevo añade un test que prueba que sus endpoints no filtran datos 
 [ ] tenantId se obtiene del token (req.user!.tenantId), nunca del body/params
 [ ] Modelos nuevos llevan tenantId required + indexado
 [ ] No hay rutas tenant-aware sin requireTenant tras authenticateJWT
+[ ] Rutas de tenant nuevas llevan requireCurrentSubscription tras requireTenant (o están en la lista de exentas del ADR 0025; lo vigila app.gating-inventory.test.ts)
 [ ] Rutas cross-tenant (Superadmin) restringidas con authorize(['superadmin'])
 [ ] Test de aislamiento añadido para el nuevo feature
 ```
