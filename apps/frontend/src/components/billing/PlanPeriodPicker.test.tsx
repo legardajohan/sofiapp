@@ -117,3 +117,12 @@ describe('restrictToPeriod', () => {
     expect(restrictToPeriod(card, null).prices).toEqual({});
   });
 });
+
+describe('PlanPeriodPicker none option (DSN-06)', () => {
+  it('keeps the selected no-plan card opaque', () => {
+    render(<Harness onChange={vi.fn()} withNone />);
+    const card = screen.getByText('Sin plan').closest('.rounded-2xl') as HTMLElement;
+    expect(card).toHaveClass('bg-card', 'border-primary', 'ring-inset');
+    expect(card.className).not.toMatch(/bg-primary\//);
+  });
+});

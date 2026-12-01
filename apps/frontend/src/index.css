@@ -349,3 +349,48 @@ body {
     }
   }
 }
+
+/* ── Featured plan selection sweep (DSN-06) ──
+   A selected card keeps its opaque face (`bg-card`): a translucent tint would let the conic
+   gradient behind it show through as a spinning colour core. The selection is marked by the
+   primary border/inset ring plus this faint light band. It lives on the card (not on
+   `.featured-glow`) because the glow container's pseudo-elements are already taken by the border.
+   Only `transform` animates; the band crosses in the first 25% of the cycle and rests off-face. */
+@keyframes featured-glow-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  25%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@layer components {
+  .featured-glow-sweep {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .featured-glow-sweep::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(
+      105deg,
+      transparent 35%,
+      hsl(var(--primary) / 0.1) 50%,
+      transparent 65%
+    );
+    animation: featured-glow-sweep 6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .featured-glow-sweep::after {
+      display: none;
+    }
+  }
+}
