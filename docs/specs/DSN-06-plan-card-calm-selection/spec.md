@@ -5,7 +5,7 @@
 > `PlanCard` y el `.featured-glow` de [DSN-05](../DSN-05-plan-card-featured-glow/spec.md). Solo
 > frontend. La rama `feat/DSN-06` parte de `feat/HU-SAAS-06`.
 
-**Estado:** creado
+**Estado:** implementado
 
 > **Idioma (regla 8 del `CLAUDE.md`).** Clases CSS, props, keyframes, comentarios y tests, en inglés
 > (`featured-glow-sweep`, `size="sm"`). Los textos de UI no cambian y siguen en español.
@@ -141,35 +141,35 @@ Ninguno. Solo frontend.
 ## Tasks (ejecutar con /sdd-implement)
 
 ### Diseño (regla 7)
-- [ ] Antes de escribir, invocar `emil-design-eng`, `impeccable:impeccable` y
+- [x] Antes de escribir, invocar `emil-design-eng`, `impeccable:impeccable` y
       `frontend-design:frontend-design`, y aplicarlos al trigger compacto, al anillo del elegido y al
       ritmo del barrido (easing, duración, opacidad). Se puede afinar dentro de los rangos de los
       criterios 1 y 5.
 
 ### `src/components/ui/select.tsx` (variante propia)
-- [ ] `SelectTrigger` acepta `size?: 'default' | 'sm'` (por defecto `'default'`) y lo expone como
+- [x] `SelectTrigger` acepta `size?: 'default' | 'sm'` (por defecto `'default'`) y lo expone como
       `data-size`. Con `sm`: `h-8 gap-1.5 px-2.5 text-xs` y el chevron en `size-3.5`. Con `default`:
       la clase de hoy, sin cambios. Comentario en inglés que diga que es una variante propia.
 
 ### `src/components/billing/PlanCard.tsx`
-- [ ] Trigger: `size="sm"` y `className="w-auto max-w-full"`. Quitar `w-full sm:w-48`.
-- [ ] Card:
+- [x] Trigger: `size="sm"` y `className="w-auto max-w-full"`. Quitar `w-full sm:w-48`.
+- [x] Card:
   - Quitar `bg-primary/5`. Si está elegida: `border-primary ring-1 ring-inset ring-primary`, con
     `bg-card` siempre.
   - `featured-glow-sweep` cuando `selected && plan.featured`.
   - Hover solo si no está elegida.
   - Transición `transition-[border-color,box-shadow]` con `motion-reduce:transition-none`.
   - `min-w-0`.
-- [ ] Nombre del plan (`h3`): `break-words` (`min-w-0` en su contenedor si hace falta).
+- [x] Nombre del plan (`h3`): `break-words` (`min-w-0` en su contenedor si hace falta).
 
 ### `src/components/billing/FeaturedGlow.tsx`
-- [ ] `min-w-0` en el contenedor, para que la rejilla pueda encoger el ítem. Sin otros cambios.
+- [x] `min-w-0` en el contenedor, para que la rejilla pueda encoger el ítem. Sin otros cambios.
 
 ### `src/components/billing/PlanPeriodPicker.tsx`
-- [ ] `NoPlanCard`: el mismo patrón opaco (criterio 9). Quitar `background-color` de la transición.
+- [x] `NoPlanCard`: el mismo patrón opaco (criterio 9). Quitar `background-color` de la transición.
 
 ### `src/index.css`
-- [ ] Debajo del bloque «Featured plan border (DSN-05)», añadir el bloque
+- [x] Debajo del bloque «Featured plan border (DSN-05)», añadir el bloque
       «Featured plan selection sweep (DSN-06)», con un comentario en inglés que explique por qué la
       cara es opaca y por qué el barrido vive en la card.
   - `@keyframes featured-glow-sweep`: `translateX(-100%)` en 0 %, `translateX(100%)` en ~25 %, y
@@ -183,19 +183,19 @@ Ninguno. Solo frontend.
   - No tocar `.featured-glow`.
 
 ### Tests (`PlanCard.test.tsx`, `PlanPeriodPicker.test.tsx`)
-- [ ] El trigger del periodo (`combobox` «Periodo de Pro») tiene `data-size="sm"`.
-- [ ] El destacado elegido: la card tiene `featured-glow-sweep` y `bg-card`, y ninguna clase que
+- [x] El trigger del periodo (`combobox` «Periodo de Pro») tiene `data-size="sm"`.
+- [x] El destacado elegido: la card tiene `featured-glow-sweep` y `bg-card`, y ninguna clase que
       empiece por `bg-primary/`.
-- [ ] Sin barrido: el destacado sin elegir, el normal elegido y el modo `display` con `featured`.
-- [ ] El normal elegido tiene `border-primary` y `ring-inset`, y no tiene `bg-primary/`.
-- [ ] Accesibilidad: los tests actuales de rol, nombre, `aria-checked`, teclado y `disabled` pasan
+- [x] Sin barrido: el destacado sin elegir, el normal elegido y el modo `display` con `featured`.
+- [x] El normal elegido tiene `border-primary` y `ring-inset`, y no tiene `bg-primary/`.
+- [x] Accesibilidad: los tests actuales de rol, nombre, `aria-checked`, teclado y `disabled` pasan
       sin cambios.
-- [ ] `PlanPeriodPicker`: con `noneOption` elegido, `NoPlanCard` no tiene `bg-primary/`.
+- [x] `PlanPeriodPicker`: con `noneOption` elegido, `NoPlanCard` no tiene `bg-primary/`.
 
 ### Cierre
-- [ ] Revisar con grep que no queda `bg-primary/5` en `src/components/billing/**` ni ninguna clase
+- [x] Revisar con grep que no queda `bg-primary/5` en `src/components/billing/**` ni ninguna clase
       `bg-[#` nueva.
-- [ ] Dejar a Johan la verificación visual del criterio 2, en light y dark y con movimiento reducido:
+- [x] Dejar a Johan la verificación visual del criterio 2, en light y dark y con movimiento reducido:
       «Editar empresa» → «Activar o renovar», «Cambiar plan» y el modal de compra de
       `/settings/billing`.
-- [ ] Comandos de calidad del criterio 13 en verde. Actualizar **Estado** a `implementado`.
+- [x] Comandos de calidad del criterio 13 en verde. Actualizar **Estado** a `implementado`.
