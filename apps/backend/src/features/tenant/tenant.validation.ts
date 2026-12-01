@@ -22,10 +22,6 @@ export const listTenantsSchema = z.object({
   }),
 });
 
-const planSelectionSchema = z
-  .object({ planId: objectIdSchema, period: z.enum(PERIODOS_COBRO) })
-  .strict();
-
 export const createTenantSchema = z.object({
   body: z
     .object({
@@ -40,17 +36,15 @@ export const createTenantSchema = z.object({
       email: z.string().email(),
       telefono: z.string().min(7),
     }),
-    // HU-SAAS-05 (D6): creating with a plan = activating it, so the period is mandatory.
-    plan: planSelectionSchema.optional(),
-    adminUser: z
-      .object({
-        nombre: z.string().min(2),
-        email: z.string().email(),
-        password: z.string().min(8),
-      })
-      .optional(),
+    // HU-SAAS-06: the company is born without a plan and always with its principal user, who
+    // enters to pay the plan (ADR 0025). `plan` is no longer accepted: it is a 400, not dropped.
+    adminUser: z.object({
+      nombre: z.string().min(2),
+      email: z.string().email(),
+      password: z.string().min(8).max(128),
+    }),
     })
-    // A stray top-level planId is a 400, never silently dropped.
+    // A stray `plan` or top-level planId is a 400, never silently dropped.
     .strict(),
 });
 

@@ -6,13 +6,20 @@ import { AdminProfile } from '../admin-profile/admin-profile.model.js';
 import { Cliente } from '../cliente/cliente.model.js';
 import { deleteTenant } from './tenant.service.js';
 import { createTenant as createTenantAs } from './tenant-create.service.js';
-import type { CreateTenantDTO, ICreateTenantResponse } from './tenant.types.js';
+import type { CreateTenantDTO, ITenantResponse } from './tenant.types.js';
 
 import { getCurrentPeriodo } from '../usage/usage.service.js';
 
 const ACTOR_ID = '507f1f77bcf86cd7994390aa';
-const createTenant = (dto: CreateTenantDTO): Promise<ICreateTenantResponse> =>
-  createTenantAs(dto, ACTOR_ID);
+// HU-SAAS-06: the principal user is mandatory; give each test company one by slug.
+const createTenant = (dto: Omit<CreateTenantDTO, 'adminUser'>): Promise<ITenantResponse> =>
+  createTenantAs(
+    {
+      ...dto,
+      adminUser: { nombre: 'Principal', email: `principal@${dto.slug}.test`, password: 'password123' },
+    },
+    ACTOR_ID,
+  );
 
 // Siembra datos tenant-scoped variados para una empresa.
 async function sembrarDatos(tenantId: string): Promise<void> {
@@ -59,7 +66,7 @@ describe('tenant.service.deleteTenant — eliminación en cascada', () => {
       contacto: { email: 'a@t.com', telefono: '3000000000' },
     });
     await sembrarDatos(empresa._id);
-    expect(await conteosDe(empresa._id)).toEqual({ users: 1, usage: 1, perfiles: 1, clientes: 1 });
+    expect(await conteosDe(empresa._id)).toEqual({ users: 2, usage: 1, perfiles: 1, clientes: 1 });
 
     await deleteTenant(empresa._id);
 
@@ -84,6 +91,6 @@ describe('tenant.service.deleteTenant — eliminación en cascada', () => {
     await deleteTenant(a._id);
 
     expect(await Tenant.findById(b._id)).not.toBeNull();
-    expect(await conteosDe(b._id)).toEqual({ users: 1, usage: 1, perfiles: 1, clientes: 1 });
+    expect(await conteosDe(b._id)).toEqual({ users: 2, usage: 1, perfiles: 1, clientes: 1 });
   });
 });

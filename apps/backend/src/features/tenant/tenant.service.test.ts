@@ -17,22 +17,33 @@ import { Tenant } from './tenant.model.js';
 import { UserModel } from '../users/user.model.js';
 import { KbDocument } from '../kb/kb-document.model.js';
 import * as kbService from '../kb/kb.service.js';
-import { Plan } from '../plan/plan.model.js';
 import { Subscription } from '../billing/subscription.model.js';
 import { updateTenant, updateTenantStatus } from './tenant.service.js';
 import { createTenant as createTenantAs } from './tenant-create.service.js';
-import type { CreateTenantDTO, ICreateTenantResponse } from './tenant.types.js';
+import type { CreateTenantDTO, ITenantResponse } from './tenant.types.js';
 
 import { AppError } from '../../utils/AppError.js';
 import type { IKbDocument } from '../kb/kb.types.js';
 
 const ACTOR_ID = '507f1f77bcf86cd7994390aa';
-const createTenant = (dto: CreateTenantDTO): Promise<ICreateTenantResponse> =>
-  createTenantAs(dto, ACTOR_ID);
+// HU-SAAS-06: the principal user is mandatory; tests that do not care about it get one by slug.
+type TestTenantDTO = Omit<CreateTenantDTO, 'adminUser'> & Partial<Pick<CreateTenantDTO, 'adminUser'>>;
+const createTenant = (dto: TestTenantDTO): Promise<ITenantResponse> =>
+  createTenantAs(
+    {
+      ...dto,
+      adminUser: dto.adminUser ?? {
+        nombre: 'Principal',
+        email: `principal@${dto.slug}.test`,
+        password: 'password123',
+      },
+    },
+    ACTOR_ID,
+  );
 
 describe('tenant.service — HU-SAAS-01', () => {
   describe('createTenant', () => {
-    it('crea empresa sin adminUser', async () => {
+    it('creates the company in prueba, without a plan nor a subscription', async () => {
       const result = await createTenant({
         nombre: 'Empresa Test',
         slug: 'empresa-test',
@@ -42,9 +53,21 @@ describe('tenant.service — HU-SAAS-01', () => {
       expect(result._id).toBeDefined();
       expect(result.nombre).toBe('Empresa Test');
       expect(result.estado).toBe('prueba');
+      expect(result.planId).toBeFalsy();
+      expect(result).not.toHaveProperty('subscription');
+      expect(await Subscription.countDocuments({})).toBe(0);
 
-      const users = await UserModel.find({});
-      expect(users).toHaveLength(0);
+      // CA 3: exactly one user, the principal.
+      const users = await UserModel.find({ tenantId: result._id }).lean();
+      expect(users).toHaveLength(1);
+      expect(users[0]).toMatchObject({
+        esPrincipal: true,
+        rol: 'admin',
+        rolEmpresa: 'administrador',
+        activo: true,
+        coordinadorId: null,
+      });
+      expect(users[0]!.passwordHash).not.toBe('password123');
     });
 
     it('crea empresa con adminUser — ambos persisten', async () => {
@@ -133,130 +156,6 @@ describe('tenant.service — HU-SAAS-01', () => {
       expect(tenant).not.toBeNull();
 
       spy.mockRestore();
-    });
-
-    it('lanza AppError 429 si el plan asignado ya no admite más usuarios (HU-SAAS-02)', async () => {
-      // Regresión: assertWithinQuota se llama DENTRO de la misma transacción que crea el tenant,
-      // por lo que debe ver el documento aún no confirmado (requiere pasar la `session`).
-      const plan = await Plan.create({
-        nombre: 'CeroUsuarios',
-        limites: { usuarios: 0, administradores: 1, mensajesMes: 10, leads: 10, campanasMes: 1 },
-        precio: 0,
-        activo: true,
-      });
-
-      await expect(
-        createTenant({
-          nombre: 'Empresa Sin Cupo',
-          slug: 'empresa-sin-cupo',
-          contacto: { email: 'cupo@empresa.com', telefono: '3001234580' },
-          plan: { planId: plan._id.toString(), period: 'mensual' },
-          adminUser: { nombre: 'Admin Cupo', email: 'admincupo@empresa.com', password: 'password123' },
-        })
-      ).rejects.toMatchObject({ statusCode: 429 });
-
-      // Rollback atómico: ni el tenant ni el usuario deben haberse persistido.
-      const tenant = await Tenant.findOne({ slug: 'empresa-sin-cupo' }).lean();
-      expect(tenant).toBeNull();
-      const user = await UserModel.findOne({ email: 'admincupo@empresa.com' }).lean();
-      expect(user).toBeNull();
-      // HU-SAAS-05: neither is the subscription left behind.
-      expect(await Subscription.countDocuments({})).toBe(0);
-    });
-
-    it('HU-SAAS-05: con plan + periodo crea la suscripción activa y promueve la empresa', async () => {
-      const plan = await Plan.create({
-        nombre: 'ConPlan',
-        limites: { usuarios: 5, administradores: 2, mensajesMes: 10, leads: 10, campanasMes: 1 },
-        precio: 0,
-        activo: true,
-      });
-
-      const result = await createTenantAs(
-        {
-          nombre: 'Empresa Con Plan',
-          slug: 'empresa-con-plan',
-          contacto: { email: 'plan@empresa.com', telefono: '3001234590' },
-          plan: { planId: plan._id.toString(), period: 'trimestral' },
-          adminUser: { nombre: 'Admin Plan', email: 'adminplan@empresa.com', password: 'password123' },
-        },
-        ACTOR_ID,
-      );
-
-      expect(result.estado).toBe('activo');
-      expect(result.planId).toBe(plan._id.toString());
-      expect(result.subscription).toMatchObject({
-        estado: 'activa',
-        planId: plan._id.toString(),
-        periodo: 'trimestral',
-        origen: 'manual',
-        activatedBy: ACTOR_ID,
-      });
-      const sub = result.subscription!;
-      expect(sub.vigenciaDesde).not.toBeNull();
-      expect(new Date(sub.vigenciaHasta!).getUTCMonth()).toBe(
-        (new Date(sub.vigenciaDesde!).getUTCMonth() + 3) % 12,
-      );
-      expect(await Subscription.countDocuments({ tenantId: result._id })).toBe(1);
-    });
-
-    it('HU-SAAS-05: sin plan no crea suscripción y deja la empresa en prueba', async () => {
-      const result = await createTenant({
-        nombre: 'Empresa Sin Plan',
-        slug: 'empresa-sin-plan',
-        contacto: { email: 'sinplan@empresa.com', telefono: '3001234591' },
-      });
-      expect(result.subscription).toBeNull();
-      expect(result.estado).toBe('prueba');
-      expect(await Subscription.countDocuments({})).toBe(0);
-    });
-
-    it('HU-SAAS-05: plan inactivo responde 409 y no crea nada', async () => {
-      const plan = await Plan.create({
-        nombre: 'Inactivo',
-        limites: { usuarios: 5, administradores: 2, mensajesMes: 10, leads: 10, campanasMes: 1 },
-        precio: 0,
-        activo: false,
-      });
-      await expect(
-        createTenant({
-          nombre: 'Empresa Plan Inactivo',
-          slug: 'empresa-plan-inactivo',
-          contacto: { email: 'inact@empresa.com', telefono: '3001234592' },
-          plan: { planId: plan._id.toString(), period: 'mensual' },
-        }),
-      ).rejects.toMatchObject({ statusCode: 409, message: 'Plan no disponible.' });
-      expect(await Tenant.findOne({ slug: 'empresa-plan-inactivo' }).lean()).toBeNull();
-      expect(await Subscription.countDocuments({})).toBe(0);
-    });
-
-    it('HU-SAAS-05: email duplicado con plan revierte tenant, suscripción y usuario', async () => {
-      const plan = await Plan.create({
-        nombre: 'PlanDup',
-        limites: { usuarios: 5, administradores: 2, mensajesMes: 10, leads: 10, campanasMes: 1 },
-        precio: 0,
-        activo: true,
-      });
-      await UserModel.create({
-        tenantId: null,
-        nombre: 'Existente',
-        email: 'dupplan@empresa.com',
-        passwordHash: 'hash',
-        rol: 'admin',
-        rolEmpresa: 'administrador',
-        activo: true,
-      });
-      await expect(
-        createTenant({
-          nombre: 'Empresa Dup Plan',
-          slug: 'empresa-dup-plan',
-          contacto: { email: 'dp@empresa.com', telefono: '3001234593' },
-          plan: { planId: plan._id.toString(), period: 'mensual' },
-          adminUser: { nombre: 'Dup', email: 'dupplan@empresa.com', password: 'password123' },
-        }),
-      ).rejects.toThrow();
-      expect(await Tenant.findOne({ slug: 'empresa-dup-plan' }).lean()).toBeNull();
-      expect(await Subscription.countDocuments({})).toBe(0);
     });
 
     it('lanza AppError 409 si slug ya existe', async () => {
