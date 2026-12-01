@@ -31,6 +31,7 @@ export type {
 } from './destino-usuarios.js';
 export {
   PERIODOS_COBRO,
+  MIN_PLAN_PRICE_COP,
   MESES_POR_PERIODO_COBRO,
   ESTADOS_PAGO,
   ESTADOS_PAGO_TERMINALES,
