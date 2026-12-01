@@ -39,7 +39,8 @@
 | **Cambiar plan** | Acción del superadmin que pasa una empresa a otro plan **sin tocar** su periodo ni su vigencia (`vigenciaDesde`/`vigenciaHasta`). No cobra ni factura, y queda auditada (`planChangedBy`, `planChangedAt`). Sin suscripción no aplica: primero hay que «Activar» (ADR 0024). Distinta de «Activar o renovar», que suma un periodo. |
 | **Renovar** | Comprar otro periodo del **mismo** plan. Con el plan vigente, el tiempo se suma desde `vigenciaHasta` (ver **Vigencia**). La hace el admin pagando, o el superadmin con «Activar o renovar». |
 | **Mejorar (plan)** | Pasar, pagando, a un plan de **nivel mayor** que el vigente. Aplica desde el pago y el tiempo comprado se suma desde `vigenciaHasta`; no hay prorrateo ni crédito. Bajar a un nivel menor no es autoservicio: el backend responde 409 «Para bajar de plan, contáctanos» y lo hace el superadmin con «Cambiar plan» (ADR 0024). Sin plan o con el plan vencido, el admin elige cualquier plan. |
-| **Suscripción** | Estado del plan de un tenant (`Subscription`, HT-PAY-04): `sin_plan`, `activa` o `vencida`, con su periodo, su vigencia y su origen (`pago` o `manual`). Una por tenant. Un tenant sin documento está `sin_plan`. Que venza **no** suspende al tenant: eso lo decide el superadmin (ADR 0021). |
+| **Suscripción** | Estado del plan de un tenant (`Subscription`, HT-PAY-04): `sin_plan`, `activa` o `vencida`, con su periodo, su vigencia y su origen (`pago` o `manual`). Una por tenant. Un tenant sin documento está `sin_plan`; una empresa recién creada nace así (ADR 0025). Que venza **no** suspende al tenant (eso lo decide el superadmin, ADR 0021), pero sí lo deja **no habilitado** y bloqueado hasta pagar (ADR 0025). |
+| **Tenant habilitado** | Tenant **no** `suspendido` **y** con suscripción vigente: `activa` con `vigenciaHasta` en el futuro (`isSubscriptionCurrent`). Sin gracia ni prueba gratuita: `sin_plan` y `vencida` no están habilitados. Uno no habilitado solo puede pagar: la API responde `402 SUBSCRIPTION_REQUIRED` fuera de la lista de exentas (auth, facturación), el worker no responde con IA ni envía campañas (los entrantes se siguen guardando) y la UI lleva al principal a Facturación. Ver §5octies y ADR 0025. |
 | **Factura (DIAN)** | Factura electrónica de un pago aprobado (`Invoice`, HU-BILL-07). Una por pago, creada `pending_issue` en la misma transacción que activa la suscripción (la activación manual del superadmin no factura). El superadmin la emite en el portal gratuito de la DIAN y registra número, CUFE, PDF y XML: pasa a `issued` y es **inmutable** (un error se corrige por fuera con nota crédito). Solo el usuario principal del tenant la descarga, por URL firmada de 5 minutos. |
 | **Intento de pago** | Un cobro en Wompi de un plan y un periodo (`Payment`). Nace `PENDIENTE` con el precio congelado y termina en `APROBADO`, `RECHAZADO`, `ANULADO`, `ERROR` o `EXPIRADO`. Solo hay uno `PENDIENTE` por tenant. |
 | **Perfil fiscal** | Datos de facturación de la empresa (`tenant.fiscalProfile`): documento (NIT con DV validado, CC, CE o pasaporte), razón social, correo, teléfono, dirección y responsabilidad fiscal del RUT. Lo gestiona solo el usuario principal; cada intento de pago guarda una copia congelada (`payment.fiscalData`) para la factura DIAN. |
@@ -458,6 +459,31 @@ el admin escribe como si fuera un cliente y recibe lo que recibiría por WhatsAp
   menos un motivo) · CERRADO → abierto (reabrir, HU-PDF-01). Cada una queda en `pendiente_eventos`.
 - **Persistencia del aviso:** un vencido sin gestionar se muestra hasta cerrarlo o posponerlo; no
   caduca ni se descarta. El switch del Organizador (por usuario) solo silencia la presentación.
+
+## 5octies. Suscripción y bloqueo por falta de pago (ADR 0025)
+
+Ninguna empresa opera sin una suscripción vigente. La habilitación se deriva en cada petición y en
+cada job; no es un campo guardado.
+
+```
+alta (superadmin) ──► sin_plan ──pago aprobado──► activa ──vigenciaHasta pasa──► vencida
+   [bloqueado]         [bloqueado]                [habilitado]                    [bloqueado]
+                                                    ▲                                │
+                                                    └────────── pago aprobado ───────┘
+```
+
+- **Alta:** el superadmin crea la empresa y su usuario principal, sin plan. Nace `sin_plan`.
+- **Activación:** un pago aprobado en Wompi (o «Activar o renovar» del superadmin, como salida
+  manual) la pasa a `activa`. Desde ese momento el tenant está habilitado.
+- **Vencimiento:** al pasar `vigenciaHasta` el tenant deja de estar habilitado, aunque el barrido aún
+  no haya marcado la suscripción `vencida`. Pagar de nuevo la reactiva (la vigencia cuenta desde el
+  pago, ver **Vigencia**).
+- **Suspensión:** un tenant `suspendido` está bloqueado aunque su plan esté vigente; solo lo levanta
+  el superadmin.
+- **Mientras está bloqueado:** solo funcionan entrar, cerrar sesión, cambiar la propia contraseña y
+  Facturación (ver planes, perfil fiscal, pagar, historial y facturas). Los mensajes entrantes se
+  guardan, pero no hay respuesta automática (IA ni flujos). Una campaña programada que llega a su
+  hora se marca «no enviada: plan inactivo» y no se reintenta al renovar.
 
 ## 6. Invariantes de dominio
 
