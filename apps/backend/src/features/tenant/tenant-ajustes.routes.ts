@@ -1,6 +1,7 @@
 import { Router, type Router as ExpressRouter } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   authorizeRolEmpresa,
@@ -25,6 +26,7 @@ router.get(
   '/ajustes',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(getAjustesTenantSchema),
@@ -35,6 +37,7 @@ router.patch(
   '/ajustes',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(updateAjustesTenantSchema),

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import { asyncHandler } from '../../middlewares/async-handler.middleware.js';
@@ -37,6 +38,7 @@ router.get(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   leadRoles,
   validate(listLeadsSchema),
   asyncHandler(listLeadsController),
@@ -46,6 +48,7 @@ router.post(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   leadRoles,
   validate(createLeadSchema),
   asyncHandler(createLeadController),
@@ -58,6 +61,7 @@ router.patch(
   '/:id/stage',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   leadRoles,
   validate(updateLeadStageSchema),
   asyncHandler(updateLeadStageController),
@@ -67,6 +71,7 @@ router.get(
   '/:id/historial-etapa',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   leadRoles,
   validate(historialEstadoSchema),
   asyncHandler(historialEstadoController),
@@ -76,6 +81,7 @@ router.patch(
   '/:id/status',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   leadRoles,
   validate(updateLeadSemaforoSchema),
   asyncHandler(updateLeadSemaforoController),
@@ -85,6 +91,7 @@ router.get(
   '/:id/historial',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   leadRoles,
   validate(historialSemaforoSchema),
   asyncHandler(historialSemaforoController),
@@ -94,6 +101,7 @@ router.get(
   '/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   leadRoles,
   validate(getLeadSchema),
   asyncHandler(getLeadController),
@@ -103,6 +111,7 @@ router.patch(
   '/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   leadRoles,
   validate(updateLeadSchema),
   asyncHandler(updateLeadController),
@@ -112,6 +121,7 @@ router.delete(
   '/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   leadRoles,
   validate(deleteLeadSchema),
   asyncHandler(deleteLeadController),

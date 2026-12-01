@@ -1,9 +1,10 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { Types } from 'mongoose';
 import { Cliente } from '../../src/features/cliente/cliente.model.js';
 import type { AdminSubrol } from '../../src/features/users/user.types.js';
+import { enableTenantForTest } from '../../src/features/billing/billing.test-helpers.js';
 
 vi.mock('../../src/realtime/realtime.publisher.js', () => ({
   publishRealtime: vi.fn(),
@@ -22,6 +23,10 @@ const app = (await import('../../src/app.js')).default;
  */
 describe('contact-note.routes — montaje y gate por subrol (HU-CRM-02)', () => {
   const tenantId = new Types.ObjectId();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantId.toString());
+  });
   let seq = 0;
 
   /** Doble envío de CSRF: `csrfGuard` exige que la cookie y el header coincidan en los mutadores. */

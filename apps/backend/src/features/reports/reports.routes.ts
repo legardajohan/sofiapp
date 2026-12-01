@@ -1,6 +1,7 @@
 import { Router, type Router as ExpressRouter } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import { authorizeRolEmpresa, ROLES_REPORTES } from '../../middlewares/authorize-rol-empresa.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
@@ -28,6 +29,7 @@ router.get(
   '/by-advisor',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_REPORTES),
   validate(advisorReportQuerySchema),
@@ -39,6 +41,7 @@ router.get(
   '/handoff-rate',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_REPORTES),
   validate(handoffRateQuerySchema),
@@ -50,6 +53,7 @@ router.get(
   '/top-products',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_REPORTES),
   validate(topProductsQuerySchema),
@@ -61,6 +65,7 @@ router.get(
   '/peak-hours',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_REPORTES),
   validate(peakHoursQuerySchema),
@@ -72,6 +77,7 @@ router.get(
   '/advisor-activity',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_REPORTES),
   validate(advisorActivityQuerySchema),

@@ -1,7 +1,7 @@
 /**
  * HU-IA-08, criterio 13: cadena de middlewares y contrato HTTP de `/api/sandbox/*`.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { Types } from 'mongoose';
@@ -22,6 +22,7 @@ vi.mock('../../realtime/realtime.publisher.js', () => ({
 
 import app from '../../app.js';
 import { Cliente } from '../cliente/cliente.model.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CSRF = 'test-csrf-token';
@@ -45,6 +46,10 @@ function llamar(
 
 describe('/api/sandbox — cadena de middlewares y contrato', () => {
   const tenantId = new Types.ObjectId().toString();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantId);
+  });
   const userId = new Types.ObjectId().toString();
 
   it('sin sesión → 401 en todas las rutas', async () => {

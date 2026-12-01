@@ -27,6 +27,12 @@ export interface ISessionUser {
   puedeGestionarAdministradores: boolean;
 }
 
+/** `GET /api/auth/me` response: the session plus the gating flag (ADR 0025 §6). */
+export interface ISessionProfile extends ISessionUser {
+  /** True when the token's tenant is NOT enabled; always false for the superadmin. */
+  subscriptionRequired: boolean;
+}
+
 export interface ISessionUserSource {
   _id: Types.ObjectId;
   nombre: string;

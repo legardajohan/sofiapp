@@ -5,6 +5,7 @@ import { Types } from 'mongoose';
 import app from '../../app.js';
 import { clasificarHilo, crearHilo, crearMensaje, crearProductosKb } from './reports.fixtures.js';
 import type { ITopProductsResponse } from './reports.types.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 /*
  * Invariante multi-tenant de HU-REP-03 (docs/multi-tenancy.md §8): el ranking de A solo cuenta lo
@@ -24,7 +25,15 @@ const tokenDe = (tenantId: Types.ObjectId): string =>
 
 describe('HU-REP-03 — aislamiento de productos más consultados', () => {
   const tenantA = new Types.ObjectId();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantA.toString());
+  });
   const tenantB = new Types.ObjectId();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantB.toString());
+  });
 
   beforeEach(async () => {
     await crearProductosKb(tenantA, ['Producto de A']);

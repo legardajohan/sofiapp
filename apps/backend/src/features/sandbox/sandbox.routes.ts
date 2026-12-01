@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   authorizeRolEmpresa,
@@ -33,6 +34,7 @@ router.get(
   '/session',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   sandboxRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(getSessionSchema),
@@ -43,6 +45,7 @@ router.put(
   '/session',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   sandboxRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(selectFlowSchema),
@@ -53,6 +56,7 @@ router.post(
   '/session/reset',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   sandboxRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(resetSessionSchema),
@@ -63,6 +67,7 @@ router.post(
   '/session/advance-wait',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   sandboxRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(advanceWaitSchema),
@@ -73,6 +78,7 @@ router.post(
   '/messages',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   sandboxRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(sendMessageSchema),

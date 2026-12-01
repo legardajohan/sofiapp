@@ -9,7 +9,8 @@ import { recordAuditEvent } from '../audit/audit.service.js';
 import { User } from '../users/user.model.js';
 import { notifySessionsRevoked, revokeUserSessions } from './session.service.js';
 import { mapUserToSession } from './auth.types.js';
-import type { ISessionUser, ISessionUserSource } from './auth.types.js';
+import type { ISessionProfile, ISessionUser, ISessionUserSource } from './auth.types.js';
+import { isTenantEnabled } from '../billing/tenant-enablement.service.js';
 
 const CREDENTIALS_ERROR = 'Credenciales inválidas.';
 const BCRYPT_ROUNDS = 10;
@@ -69,14 +70,16 @@ export async function login(email: string, password: string): Promise<ILoginResu
   return { token: firmarSesion(session), csrfToken: nuevoCsrf(), session };
 }
 
-export async function getProfile(sub: string): Promise<ISessionUser> {
+export async function getProfile(sub: string, tenantId: string | null): Promise<ISessionProfile> {
   const user = await User.findById(sub).lean<UserActivo>();
 
   if (!user || !user.activo || user.eliminado) {
     throw new AppError(CREDENTIALS_ERROR, 401);
   }
 
-  return mapUserToSession(user);
+  // ADR 0025 §6: tells the UI to block; `tenantId` comes from the token (null for the superadmin).
+  const subscriptionRequired = tenantId ? !(await isTenantEnabled(tenantId)) : false;
+  return { ...mapUserToSession(user), subscriptionRequired };
 }
 
 /**

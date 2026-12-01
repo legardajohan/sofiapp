@@ -6,6 +6,7 @@ import app from '../../app.js';
 import { crearAsesor, crearHilo, crearLead, crearMensaje } from './reports.fixtures.js';
 import type { IAdvisorReportResponse } from './reports.types.js';
 import { User } from '../users/user.model.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 /*
  * Invariante multi-tenant de HU-REP-01 (docs/multi-tenancy.md §8): el reporte de A solo cuenta lo
@@ -25,7 +26,15 @@ const tokenDe = (tenantId: Types.ObjectId): string =>
 
 describe('HU-REP-01 — aislamiento del reporte por asesor', () => {
   const tenantA = new Types.ObjectId();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantA.toString());
+  });
   const tenantB = new Types.ObjectId();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantB.toString());
+  });
   let lauraA: Types.ObjectId;
 
   beforeEach(async () => {
@@ -79,7 +88,15 @@ describe('HU-REP-01 — aislamiento del reporte por asesor', () => {
 // AUTH-06 — `?grupo=` acota el reporte y se valida contra el tenant del token.
 describe('AUTH-06 — filtro por grupo del reporte por asesor', () => {
   const tenantA = new Types.ObjectId();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantA.toString());
+  });
   const tenantB = new Types.ObjectId();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantB.toString());
+  });
 
   async function conRol(id: Types.ObjectId, rolEmpresa: string, coordinadorId?: Types.ObjectId): Promise<void> {
     await User.collection.updateOne({ _id: id }, { $set: { rolEmpresa, coordinadorId: coordinadorId ?? null } });

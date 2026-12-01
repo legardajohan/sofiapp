@@ -16,6 +16,7 @@ vi.mock('../../config/queues.js', () => ({
 import app from '../../app.js';
 import { Flow } from './flow.model.js';
 import { Tenant } from '../tenant/tenant.model.js';
+import { enableTenantForTest, enabledRandomTenantId } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CSRF = 'test-csrf-token';
@@ -63,6 +64,7 @@ describe('POST /api/flows — cadena de middlewares y contrato HTTP', () => {
     await Flow.deleteMany({});
     await Flow.syncIndexes();
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
   });
 
   it('sin sesión → 401 (con CSRF, sin JWT)', async () => {
@@ -133,7 +135,7 @@ describe('GET /api/flows/:id', () => {
   it('id con formato inválido → 400', async () => {
     const res = await request(app)
       .get('/api/flows/no-es-un-objectid')
-      .set('Cookie', `token=${makeToken(new Types.ObjectId().toString(), 'admin')}`);
+      .set('Cookie', `token=${makeToken(await enabledRandomTenantId(), 'admin')}`);
     expect(res.status).toBe(400);
   });
 });
@@ -146,6 +148,7 @@ describe('PUT /api/flows/:id — activación exclusiva', () => {
     await Flow.deleteMany({});
     await Flow.syncIndexes();
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     token = makeToken(tenantId.toString(), 'admin');
   });
 
@@ -165,6 +168,7 @@ describe('PUT /api/flows/:id — activación exclusiva', () => {
 
   it('un flujo de otro tenant → 404, nunca 403, y sigue intacto', async () => {
     const tenantA = new Types.ObjectId();
+    await enableTenantForTest(tenantA.toString());
     const tokenA = makeToken(tenantA.toString(), 'admin');
     const creado = await post(tokenA, flowValido()).expect(201);
 
@@ -190,6 +194,7 @@ describe('GET/PUT /api/flows/reminder — HU-FLOW-02 (rutas literales antes de /
         estado: 'activo',
       })
     )._id as Types.ObjectId;
+    await enableTenantForTest(tenantId.toString());
     token = makeToken(tenantId.toString(), 'admin');
   });
 
@@ -243,6 +248,7 @@ describe('GET/PUT /api/flows/reminder — HU-FLOW-02 (rutas literales antes de /
         estado: 'activo',
       })
     )._id as Types.ObjectId;
+    await enableTenantForTest(tenantB.toString());
     const tokenB = makeToken(tenantB.toString(), 'admin');
 
     await request(app)
@@ -281,6 +287,7 @@ describe('Guardar y activar con errores — HU-FLOW-05 (criterios 20-29)', () =>
     await Flow.deleteMany({});
     await Flow.syncIndexes();
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     token = makeToken(tenantId.toString(), 'admin');
   });
 

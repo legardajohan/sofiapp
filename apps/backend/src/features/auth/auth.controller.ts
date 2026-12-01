@@ -11,8 +11,8 @@ export const loginController: RequestHandler = async (req, res) => {
 };
 
 export const meController: RequestHandler = async (req, res) => {
-  const sub = req.user!.sub;
-  const session = await getProfile(sub);
+  const { sub, tenantId } = req.user!;
+  const session = await getProfile(sub, tenantId?.toString() ?? null);
   res.status(200).json(session);
 };
 

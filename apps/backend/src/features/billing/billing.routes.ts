@@ -26,7 +26,7 @@ import {
 
 const router: ExpressRouter = Router();
 
-// Principal user only (role admin + esPrincipal). Deliberately NO `requireActiveTenant` (D7): a
+// Principal user only (role admin + esPrincipal). Exempt from `requireCurrentSubscription` (ADR 0025 §3, D7): a
 // suspended tenant, one on trial or with an expired subscription is exactly who has to be able to
 // pay to operate again.
 // `authorize` goes BEFORE `requireTenant` (the only variation from the canonical order): a superadmin
