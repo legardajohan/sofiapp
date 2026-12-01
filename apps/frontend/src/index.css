@@ -295,9 +295,10 @@ body {
 
 /* ── Featured plan border (DSN-05) ──
    Rotating conic-gradient ring + blurred halo, copied from the glowing-gradient-border reference
-   (same stops, 3 s linear loop, inset -4px, blur 1.5rem, opacity .8). Names are prefixed because
-   Tailwind already ships `@keyframes spin` and a bare `--angle` is too generic. The card face
-   (`bg-card`) is opaque and covers the gradient, so only the 4px ring and the halo show. */
+   (same stops, 3 s linear loop, blur 1.5rem, opacity .8). The ring is thinner than the reference:
+   inset -2px (the halo keeps -4px). Names are prefixed because Tailwind already ships
+   `@keyframes spin` and a bare `--angle` is too generic. The card face (`bg-card`) is opaque and
+   covers the gradient, so only the 2px ring and the halo show. */
 @property --featured-glow-angle {
   syntax: '<angle>';
   initial-value: 0deg;
@@ -320,7 +321,7 @@ body {
   .featured-glow::before {
     content: '';
     position: absolute;
-    inset: -4px;
+    inset: -2px; /* thin 2px ring; the blurred halo below keeps its own, wider reach */
     z-index: -1;
     border-radius: inherit;
     background: conic-gradient(
@@ -336,6 +337,7 @@ body {
   }
 
   .featured-glow::before {
+    inset: -4px;
     filter: blur(1.5rem);
     opacity: 0.8;
   }
