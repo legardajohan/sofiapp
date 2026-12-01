@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import app from '../../app.js';
@@ -13,17 +13,16 @@ import {
   createPayablePlan,
   createTenantWithPrincipal,
   currentAcceptances,
+  stub,
   tokenFor,
   validProfile,
 } from './billing.test-helpers.js';
-import { resetTokenCacheForTests } from './billing-terms.service.js';
 import { resetThrottleForTests } from './billing-status-poll.throttle.js';
 
 const get = (url: string, token: string) => request(app).get(url).set('Cookie', `token=${token}`);
 
 beforeEach(async () => {
   await asegurarIndicesBilling();
-  resetTokenCacheForTests();
   resetThrottleForTests();
 });
 
@@ -86,6 +85,8 @@ describe('GET /plans — catalog without costing', () => {
     expect(res.body).toHaveLength(1);
     const plan = res.body[0];
     expect(plan.name).toBe('Payable');
+    expect(plan.limits.admins).toEqual(expect.any(Number));
+    expect(plan.profileCount).toBe(0);
     expect(Object.keys(plan.prices).sort()).toEqual(['mensual', 'trimestral']);
     expect(plan.prices.mensual).toEqual({
       totalCop: '119000.00',
@@ -105,13 +106,24 @@ describe('GET /plans — catalog without costing', () => {
   });
 });
 
-describe('GET /terms', () => {
-  it('returns the Wompi tokens and the 3 documents with the landing defaults', async () => {
+describe('GET /plans — profile count', () => {
+  it('exposes the number of profiles but never the list', async () => {
     const { token } = await createTenantWithPrincipal();
+    await createPayablePlan('WithProfiles', { mensual: '119000' }, { perfilesPermitidos: ['vendedor', 'gerente'] });
+    const res = await get('/api/billing/plans', token);
+    expect(res.body[0].profileCount).toBe(2);
+    expect(JSON.stringify(res.body)).not.toContain('vendedor');
+  });
+});
+
+describe('GET /terms', () => {
+  it('returns only the 3 SofiApp documents (no wompi key) and does not call the provider', async () => {
+    const { token } = await createTenantWithPrincipal();
+    const spy = vi.spyOn(stub(), 'obtenerTokensAceptacion').mockRejectedValue(new Error('Wompi down'));
     const res = await get('/api/billing/terms', token);
     expect(res.status).toBe(200);
-    expect(res.body.wompi.aceptacion.token).toBeTruthy();
-    expect(res.body.wompi.datosPersonales.token).toBeTruthy();
+    expect(res.body).not.toHaveProperty('wompi');
+    expect(spy).not.toHaveBeenCalled();
     expect(res.body.sofiapp.map((d: { type: string }) => d.type)).toEqual(['terms', 'privacy', 'data-policy']);
     for (const d of res.body.sofiapp) {
       expect(d.url).toBe('https://landing-page-sofiapp-final.vercel.app/#terminos');
@@ -154,6 +166,31 @@ describe('POST /attempts — the amount never comes from the client', () => {
       .post('/api/billing/attempts')
       .set(cookie(token))
       .send({ planId, period: 'mensual', acceptances: await currentAcceptances(), [key]: value });
+    expect(res.status).toBe(400);
+  });
+
+  it.each([
+    ['wompiAcceptanceToken', 'tok'],
+    ['wompiPersonalDataToken', 'tok'],
+  ])('a Wompi token (%s) inside acceptances → 400', async (key, value) => {
+    const { token } = await createTenantWithPrincipal();
+    const planId = await createPayablePlan();
+    const acceptances = { ...currentAcceptances(), [key]: value };
+    const res = await request(app)
+      .post('/api/billing/attempts')
+      .set(cookie(token))
+      .send({ planId, period: 'mensual', acceptances });
+    expect(res.status).toBe(400);
+  });
+
+  it('a missing version inside acceptances → 400', async () => {
+    const { token } = await createTenantWithPrincipal();
+    const planId = await createPayablePlan();
+    const { dataPolicyVersion: _omitted, ...acceptances } = currentAcceptances();
+    const res = await request(app)
+      .post('/api/billing/attempts')
+      .set(cookie(token))
+      .send({ planId, period: 'mensual', acceptances });
     expect(res.status).toBe(400);
   });
 
@@ -230,6 +267,73 @@ describe('GET /payments and /subscription', () => {
       .set('Cookie', `token=${token}`)
       .send(validProfile());
     expect(withoutCsrf.status).toBe(403);
+  });
+});
+
+describe('HU-BILL-08 — GET /subscription plan card and daysRemaining', () => {
+  it('returns the card of an inactive contracted plan and the days left, without internal data', async () => {
+    const { tenantId, token } = await createTenantWithPrincipal();
+    const planId = await createPayablePlan(
+      'Gone',
+      { mensual: '119000', trimestral: '321300' },
+      { tier: 2, active: false, perfilesPermitidos: ['vendedor'] },
+    );
+    await Subscription.create({
+      tenantId,
+      estado: 'activa',
+      planId,
+      planVersion: 1,
+      periodo: 'mensual',
+      origen: 'pago',
+      vigenciaDesde: new Date(),
+      vigenciaHasta: new Date(Date.now() + 36 * 3_600_000),
+      activatedBy: new Types.ObjectId(),
+      planChangedBy: new Types.ObjectId(),
+    });
+    const res = await get('/api/billing/subscription', token);
+    expect(res.status).toBe(200);
+    expect(res.body.daysRemaining).toBe(2);
+    expect(res.body.plan).toMatchObject({
+      id: planId,
+      name: 'Gone',
+      tier: 2,
+      featured: false,
+      profileCount: 1,
+      limits: { users: 3, admins: 3, messagesPerMonth: 1000, leads: 500, campaignsPerMonth: 2 },
+    });
+    expect(Object.keys(res.body.plan.prices).sort()).toEqual(['mensual', 'trimestral']);
+    const json = JSON.stringify(res.body);
+    for (const forbidden of [
+      'perfilesPermitidos',
+      'costoEstimado',
+      'fotografiaFinanciera',
+      '"precio"',
+      'activatedBy',
+      'planChangedBy',
+    ]) {
+      expect(json).not.toContain(forbidden);
+    }
+  });
+
+  it('sin_plan → plan null and daysRemaining null; vencida → daysRemaining null', async () => {
+    const none = await createTenantWithPrincipal();
+    const a = await get('/api/billing/subscription', none.token);
+    expect(a.body).toMatchObject({ plan: null, daysRemaining: null });
+
+    const expired = await createTenantWithPrincipal();
+    const planId = await createPayablePlan('Old');
+    await Subscription.create({
+      tenantId: expired.tenantId,
+      estado: 'vencida',
+      planId,
+      planVersion: 1,
+      periodo: 'mensual',
+      origen: 'pago',
+      vigenciaHasta: new Date(Date.now() - 86_400_000),
+    });
+    const b = await get('/api/billing/subscription', expired.token);
+    expect(b.body.daysRemaining).toBeNull();
+    expect(b.body.plan.name).toBe('Old');
   });
 });
 

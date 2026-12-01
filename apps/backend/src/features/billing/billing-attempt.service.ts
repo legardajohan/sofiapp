@@ -16,6 +16,8 @@ import { toAttemptStatus, toPaymentHistoryItem, aPaymentResponse } from './billi
 import { reserveStatusCheck } from './billing-status-poll.throttle.js';
 import { getFiscalSnapshot } from './billing-fiscal-profile.service.js';
 import { validateAcceptances } from './billing-terms.service.js';
+import { isLowerTier, isSubscriptionCurrent } from './billing-plan-rules.js';
+import { obtenerSuscripcion } from './subscription.service.js';
 import type {
   CreateAttemptDTO,
   IAttemptStatus,
@@ -102,6 +104,24 @@ async function resolvePreviousPending(
   return null;
 }
 
+/**
+ * ADR 0024 §5: with a current subscription (token's tenant only) a lower-tier plan is a 409.
+ * Same or higher tier, or any missing tier, is allowed.
+ */
+async function assertTierAllowed(
+  tenantId: string,
+  requestedTier: number | undefined,
+  now: Date = new Date(),
+): Promise<void> {
+  const current = await obtenerSuscripcion(tenantId);
+  if (!current.planId || !isSubscriptionCurrent(current, now)) return;
+  // `Plan` is a global catalog: it takes no scope.
+  const currentPlan = await Plan.findById(current.planId).select('tier').lean<{ tier?: number }>().exec();
+  if (isLowerTier(currentPlan?.tier, requestedTier)) {
+    throw new AppError('Para bajar de plan, contáctanos', 409);
+  }
+}
+
 /** Creates the payment attempt. The amount ALWAYS comes from the plan (D3): the DTO has no amount. */
 export async function createAttempt(
   tenantId: string,
@@ -118,10 +138,12 @@ export async function createAttempt(
   const totalCop = price.toString();
   const amountInCents = aCentavos(totalCop);
 
+  await assertTierAllowed(tenantId, plan.tier);
+
   const fiscal = await getFiscalSnapshot(tenantId);
   if (!fiscal) throw new AppError('Completa tus datos de facturación', 409);
 
-  await validateAcceptances(dto.acceptances);
+  validateAcceptances(dto.acceptances);
 
   const reused = await resolvePreviousPending(tenantId, {
     planId: dto.planId,
@@ -139,8 +161,6 @@ export async function createAttempt(
     precioTotalCop: totalCop,
     // Boundary: the persisted acceptances keep the legacy (HT-PAY-04) field names.
     aceptaciones: {
-      tokenAceptacionWompi: dto.acceptances.wompiAcceptanceToken,
-      tokenDatosPersonalesWompi: dto.acceptances.wompiPersonalDataToken,
       versionTerminosSofi: dto.acceptances.sofiTermsVersion,
       versionPoliticaDatos: dto.acceptances.dataPolicyVersion,
       aceptadoEn: new Date(),

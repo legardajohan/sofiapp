@@ -71,8 +71,8 @@ export function useSaveFiscalProfile(): UseMutationResult<IFiscalProfileState, u
 }
 
 export function useTerms(): UseQueryResult<ITerms> {
-  // Wompi tokens rotate: they are requested fresh every time the page opens.
-  return useQuery({ queryKey: BILLING_KEYS.terms, queryFn: fetchTerms, staleTime: 0 });
+  // Only SofiApp's own document versions: no rotating tokens any more (ADR 0024 §6).
+  return useQuery({ queryKey: BILLING_KEYS.terms, queryFn: fetchTerms, staleTime: 5 * 60_000 });
 }
 
 export function useCreateAttempt(): UseMutationResult<ICheckoutData, unknown, CreateAttemptPayload> {

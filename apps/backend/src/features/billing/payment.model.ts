@@ -9,8 +9,8 @@ import type { IPaymentDocument } from './billing.types.js';
 
 const AceptacionesSchema = new Schema(
   {
-    tokenAceptacionWompi: { type: String, required: true },
-    tokenDatosPersonalesWompi: { type: String, required: true },
+    tokenAceptacionWompi: { type: String, required: false },
+    tokenDatosPersonalesWompi: { type: String, required: false },
     versionTerminosSofi: { type: String, required: true },
     versionPoliticaDatos: { type: String, required: true },
     aceptadoEn: { type: Date, required: true },

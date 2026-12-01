@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RequirePrincipal } from '@/components/RequirePrincipal';
 import { navGroupsForRole } from '@/components/layout/nav-config';
@@ -10,13 +10,12 @@ import { FiscalProfileForm } from './components/FiscalProfileForm.js';
 import { validateProfile } from './lib/validate-profile.js';
 import { LegalAcceptance } from './components/LegalAcceptance.js';
 import { BillingReturnPage } from './pages/BillingReturnPage.js';
-import { SubscriptionSummaryCard } from './components/SubscriptionSummaryCard.js';
 import { calculateNitCheckDigit, isCheckDigitValid } from './lib/nit-check-digit.js';
 import { fetchAttemptStatus } from './api.js';
 import { apiUrl } from '../../api/apiClient.js';
 import { PaymentHistoryTable } from './components/PaymentHistoryTable.js';
 import { allAccepted, useCheckoutStore } from './useCheckoutStore.js';
-import type { FiscalProfileForm as ProfileForm, IAttemptStatus, IPaymentHistoryItem, IFiscalProfileState, ISubscription, ITerms } from './types/index.js';
+import type { FiscalProfileForm as ProfileForm, IAttemptStatus, IPaymentHistoryItem, IFiscalProfileState, ITerms } from './types/index.js';
 
 vi.mock('./api.js', () => ({
   fetchAttemptStatus: vi.fn(),
@@ -49,10 +48,6 @@ const EMPTY_PROFILE: IFiscalProfileState = {
 };
 
 const TERMS: ITerms = {
-  wompi: {
-    aceptacion: { token: 'a', urlTerminos: 'https://wompi.test/terminos' },
-    datosPersonales: { token: 'b', urlPolitica: 'https://wompi.test/datos' },
-  },
   sofiapp: [
     { type: 'terms', title: 'Términos', url: 'https://sofi.test/t', version: '2026-11' },
     { type: 'privacy', title: 'Privacidad', url: 'https://sofi.test/p', version: '2026-11' },
@@ -79,6 +74,11 @@ function withProviders(ui: React.ReactElement, route = '/'): React.ReactElement 
       <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
     </QueryClientProvider>
   );
+}
+
+function LocationProbe(): React.ReactElement {
+  const location = useLocation();
+  return <p data-testid="location">{`${location.pathname}${location.search}`}</p>;
 }
 
 describe('nit-check-digit (frontend)', () => {
@@ -140,21 +140,39 @@ describe('RequirePrincipal and the menu', () => {
 });
 
 describe('FiscalProfileForm', () => {
-  it('validates the check digit inline: missing, wrong and correct', async () => {
+  it('has no DV input: it shows the computed digit while typing the NIT', async () => {
     const user = userEvent.setup();
     render(withProviders(<FiscalProfileForm state={EMPTY_PROFILE} saving={false} onSave={vi.fn()} />));
 
-    const digit = screen.getByLabelText('DV');
-    await user.click(digit);
-    await user.tab();
-    expect(screen.getByText('Falta el dígito de verificación')).toBeInTheDocument();
+    expect(screen.queryByLabelText('DV')).not.toBeInTheDocument();
+    expect(document.getElementById('fiscal-check-digit')).toHaveTextContent('DV 4');
+    const nit = screen.getByLabelText('NIT (sin DV)');
+    await user.clear(nit);
+    await user.type(nit, '890903938');
+    expect(document.getElementById('fiscal-check-digit')).toHaveTextContent('DV 8');
+  });
 
-    await user.type(digit, '9');
-    expect(screen.getByText('El dígito de verificación no coincide con el NIT')).toBeInTheDocument();
+  it('keeps the tax responsibilities folded in «Opciones avanzadas»', () => {
+    render(withProviders(<FiscalProfileForm state={EMPTY_PROFILE} saving={false} onSave={vi.fn()} />));
+    expect(screen.getByRole('button', { name: 'Opciones avanzadas' })).toHaveAttribute('aria-expanded', 'false');
+  });
 
-    await user.clear(digit);
-    await user.type(digit, '4');
-    expect(screen.queryByText(/dígito de verificación/)).not.toBeInTheDocument();
+  it('defaults to R-99-PN when the profile has no responsibilities', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const empty: IFiscalProfileState = {
+      ...EMPTY_PROFILE,
+      profile: { ...EMPTY_PROFILE.profile, taxResponsibilities: [] },
+    };
+    render(withProviders(<FiscalProfileForm state={empty} saving={false} onSave={onSave} />));
+    await user.type(screen.getByLabelText('Razón social o nombre completo'), 'Empresa SAS');
+    await user.type(screen.getByLabelText('Correo de facturación'), 'f@empresa.co');
+    await user.type(screen.getByLabelText('Teléfono'), '3001234567');
+    await user.type(screen.getByLabelText('Dirección'), 'Calle 1 # 2-3');
+    await user.type(screen.getByLabelText('Departamento'), 'Antioquia');
+    await user.type(screen.getByLabelText('Municipio'), 'Medellín');
+    await user.click(screen.getByRole('button', { name: 'Guardar datos' }));
+    expect(onSave.mock.calls[0]?.[0]).toMatchObject({ taxResponsibilities: ['R-99-PN'], checkDigit: '4' });
   });
 
   it('does not submit while there are errors and submits a valid profile', async () => {
@@ -166,7 +184,6 @@ describe('FiscalProfileForm', () => {
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByText('Escribe la razón social o el nombre')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('DV'), '4');
     await user.type(screen.getByLabelText('Razón social o nombre completo'), 'Empresa SAS');
     await user.type(screen.getByLabelText('Correo de facturación'), 'f@empresa.co');
     await user.type(screen.getByLabelText('Teléfono'), '3001234567');
@@ -196,28 +213,26 @@ describe('FiscalProfileForm', () => {
 });
 
 describe('LegalAcceptance', () => {
-  beforeEach(() => useCheckoutStore.getState().reset());
+  beforeEach(() => useCheckoutStore.getState().close());
 
-  it('requires all 4 checkboxes', async () => {
+  it('requires exactly the 2 SofiApp checkboxes', async () => {
     const user = userEvent.setup();
     render(withProviders(<LegalAcceptance terms={TERMS} />));
     const boxes = screen.getAllByRole('checkbox');
-    expect(boxes).toHaveLength(4);
+    expect(boxes).toHaveLength(2);
 
-    for (const box of boxes.slice(0, 3)) await user.click(box);
+    await user.click(boxes[0] as HTMLElement);
     expect(allAccepted(useCheckoutStore.getState().acceptances)).toBe(false);
 
-    await user.click(boxes[3] as HTMLElement);
+    await user.click(boxes[1] as HTMLElement);
     expect(allAccepted(useCheckoutStore.getState().acceptances)).toBe(true);
   });
 
-  it('each acceptance links to its document', () => {
+  it('each acceptance links to its document and nothing mentions Wompi', () => {
     render(withProviders(<LegalAcceptance terms={TERMS} />));
     expect(screen.getByRole('link', { name: 'Términos y Condiciones' })).toHaveAttribute('href', 'https://sofi.test/t');
-    expect(screen.getByRole('link', { name: /términos y condiciones de Wompi/ })).toHaveAttribute(
-      'href',
-      'https://wompi.test/terminos',
-    );
+    expect(screen.getByRole('link', { name: 'Política de Privacidad' })).toHaveAttribute('href', 'https://sofi.test/p');
+    expect(screen.queryByText(/Wompi/)).not.toBeInTheDocument();
   });
 });
 
@@ -265,6 +280,22 @@ describe('BillingReturnPage', () => {
     mockStatus.mockResolvedValue(attempt(status));
     mount();
     expect(await screen.findByRole('button', { name: 'Intentar de nuevo' })).toBeInTheDocument();
+  });
+
+  it('«Intentar de nuevo» goes to /settings/billing?plans=open', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    mockStatus.mockResolvedValue(attempt('RECHAZADO'));
+    render(
+      withProviders(
+        <Routes>
+          <Route path="/settings/billing/return" element={<BillingReturnPage />} />
+          <Route path="/settings/billing" element={<LocationProbe />} />
+        </Routes>,
+        `/settings/billing/return?ref=${REF}`,
+      ),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Intentar de nuevo' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/settings/billing?plans=open');
   });
 
   it('polls every 3 s while pending and stops on a terminal state', async () => {
@@ -316,28 +347,6 @@ describe('BillingReturnPage', () => {
     render(withProviders(<BillingReturnPage />, '/settings/billing/return?ref=garbage'));
     expect(screen.getByText('No encontramos tu pago')).toBeInTheDocument();
     expect(mockStatus).not.toHaveBeenCalled();
-  });
-});
-
-describe('SubscriptionSummaryCard — HU-BILL-03', () => {
-  const sub = (pendingReactivation: boolean): ISubscription => ({
-    estado: 'activa',
-    planId: 'p1',
-    planName: 'Plan Pro',
-    periodo: 'trimestral',
-    vigenciaDesde: '2026-11-01T12:00:00.000Z',
-    vigenciaHasta: '2027-02-01T12:00:00.000Z',
-    origen: 'pago',
-    pendingReactivation,
-  });
-  const NOTE = 'Tu pago fue recibido. Ponte en contacto con SofiApp para la activación de tu cuenta';
-
-  it('shows the contact note only with pendingReactivation', () => {
-    const { rerender } = render(<SubscriptionSummaryCard subscription={sub(true)} />);
-    expect(screen.getByText(NOTE)).toBeInTheDocument();
-    expect(screen.getByText(/Vigente hasta el/)).toBeInTheDocument();
-    rerender(<SubscriptionSummaryCard subscription={sub(false)} />);
-    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
   });
 });
 

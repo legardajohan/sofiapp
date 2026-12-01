@@ -8,7 +8,8 @@ const plan: ICatalogPlan = {
   description: null,
   tier: 2,
   featured: true,
-  limits: { users: 5, messagesPerMonth: 1000, leads: 500, campaignsPerMonth: 3 },
+  limits: { users: 5, admins: 2, messagesPerMonth: 1000, leads: 500, campaignsPerMonth: 3 },
+  profileCount: 3,
   prices: {
     mensual: {
       totalCop: '119000',
@@ -35,9 +36,21 @@ describe('catalogPlanToCardData', () => {
     expect(prices.trimestral).toBeUndefined();
   });
 
-  it('maps the four capabilities and has no admins or profiles', () => {
+  it('maps the six capabilities, admins and profiles included', () => {
     const { capabilities } = catalogPlanToCardData(plan);
-    expect(capabilities).toEqual({ users: 5, messagesPerMonth: 1000, leads: 500, campaignsPerMonth: 3 });
+    expect(capabilities).toEqual({
+      users: 5,
+      admins: 2,
+      messagesPerMonth: 1000,
+      leads: 500,
+      campaignsPerMonth: 3,
+      profiles: 3,
+    });
+  });
+
+  it('omits profiles when the plan has none', () => {
+    const { capabilities } = catalogPlanToCardData({ ...plan, profileCount: 0 });
+    expect(capabilities).not.toHaveProperty('profiles');
   });
 
   it('carries identity and featured', () => {

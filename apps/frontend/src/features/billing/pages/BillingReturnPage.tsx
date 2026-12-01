@@ -135,7 +135,7 @@ export function BillingReturnPage(): React.ReactElement {
         {data?.pendingReactivation && <PendingReactivationNotice />}
         {data && <Details attempt={data} />}
         <div className="flex flex-wrap justify-center gap-2">
-          {retryable && <Button onClick={() => navigate('/settings/billing')}>Intentar de nuevo</Button>}
+          {retryable && <Button onClick={() => navigate('/settings/billing?plans=open')}>Intentar de nuevo</Button>}
           {(terminal || slow) && (
             <Button variant={retryable ? 'outline' : 'default'} asChild>
               <Link to="/settings/billing">Volver a facturación</Link>

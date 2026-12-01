@@ -87,6 +87,7 @@ export function validProfile(overrides: Partial<SaveFiscalProfileDTO> = {}): Sav
 export async function createPayablePlan(
   name = `Plan-${new Types.ObjectId().toHexString()}`,
   prices: Record<string, string> = { mensual: '119000', trimestral: '321300' },
+  extra: { tier?: number; active?: boolean; perfilesPermitidos?: string[] } = {},
 ): Promise<string> {
   const plan = await Plan.create({
     nombre: name,
@@ -94,7 +95,9 @@ export async function createPayablePlan(
     precio: 30,
     costoEstimado: 12,
     precios: prices,
-    activo: true,
+    activo: extra.active ?? true,
+    ...(extra.tier !== undefined ? { tier: extra.tier } : {}),
+    ...(extra.perfilesPermitidos ? { perfilesPermitidos: extra.perfilesPermitidos } : {}),
   });
   return plan._id.toString();
 }
@@ -103,12 +106,9 @@ export function stub(): StubPaymentProvider {
   return getPaymentProvider() as StubPaymentProvider;
 }
 
-/** Acceptances equal to the current ones (stub tokens + env versions). */
-export async function currentAcceptances(): Promise<IAcceptancesDTO> {
-  const t = await stub().obtenerTokensAceptacion();
+/** Acceptances equal to the current ones (env versions). */
+export function currentAcceptances(): IAcceptancesDTO {
   return {
-    wompiAcceptanceToken: t.aceptacion.token,
-    wompiPersonalDataToken: t.datosPersonales.token,
     sofiTermsVersion: env.LEGAL_TERMS_VERSION,
     dataPolicyVersion: env.LEGAL_POLICY_VERSION,
   };

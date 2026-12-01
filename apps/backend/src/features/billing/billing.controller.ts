@@ -26,7 +26,7 @@ export async function saveFiscalProfileController(req: Request, res: Response): 
 }
 
 export async function getTermsController(_req: Request, res: Response): Promise<void> {
-  res.json(await getTerms());
+  res.json(getTerms());
 }
 
 export async function createAttemptController(req: Request, res: Response): Promise<void> {

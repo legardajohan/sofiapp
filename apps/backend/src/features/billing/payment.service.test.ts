@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Types } from 'mongoose';
 import { crearTenant } from '../pendiente/pendiente.fixtures.js';
-import { asegurarIndicesBilling, dtoPago } from './billing.fixtures.js';
+import { asegurarIndicesBilling, dtoPago, legacyAcceptances } from './billing.fixtures.js';
 import * as referencia from './payment.reference.js';
 import { Payment } from './payment.model.js';
 import {
@@ -36,6 +36,20 @@ describe('HT-PAY-04 — payment.service', () => {
       });
       expect(referencia.esReferenciaValida(pago.reference)).toBe(true);
       expect(pago.finalizadoEn).toBeNull();
+    });
+
+    it('HU-BILL-08: un pago anterior (con tokens de Wompi) y uno nuevo (sin ellos) se crean, transicionan y se leen', async () => {
+      const old = await crearPagoPendiente(tenant, dtoPago({ aceptaciones: legacyAcceptances() }));
+      expect((await Payment.findOne({ reference: old.reference }).lean())?.aceptaciones.tokenAceptacionWompi).toBe(
+        'acc_test_falso',
+      );
+      await transicionarPago(tenant, old._id, 'APROBADO', { origen: 'webhook' });
+      expect((await obtenerPago(tenant, old._id)).estado).toBe('APROBADO');
+      const fresh = await crearPagoPendiente(tenant, dtoPago());
+      expect(
+        (await Payment.findOne({ reference: fresh.reference }).lean())?.aceptaciones.tokenAceptacionWompi,
+      ).toBeUndefined();
+      expect((await obtenerPago(tenant, fresh._id)).estado).toBe('PENDIENTE');
     });
 
     it('un segundo PENDIENTE del mismo tenant → 409', async () => {

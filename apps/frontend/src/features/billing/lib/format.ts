@@ -42,3 +42,15 @@ export function periodDurationText(p: PeriodoCobro): string {
   const months = PERIOD_MONTHS[p];
   return months === 1 ? '1 mes' : `${months} meses`;
 }
+
+/** «Quedan N días» / «Queda 1 día» / «Vence hoy» (0). */
+export function daysRemainingText(days: number): string {
+  if (days <= 0) return 'Vence hoy';
+  return days === 1 ? 'Queda 1 día' : `Quedan ${days} días`;
+}
+
+/** «Vigente del 1 nov 2026 al 1 feb 2027». */
+export function validityRangeText(from: string | null, to: string | null): string | null {
+  if (!from || !to) return null;
+  return `Vigente del ${formatDate(from)} al ${formatDate(to)}`;
+}

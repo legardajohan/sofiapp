@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Check, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -30,6 +31,9 @@ const TAX_RESPONSIBILITIES: { value: TaxResponsibility; label: string }[] = [
   { value: 'O-47', label: 'Régimen simple de tributación (O-47)' },
 ];
 
+const DEFAULT_RESPONSIBILITIES: TaxResponsibility[] = ['R-99-PN'];
+const ADVANCED = 'advanced';
+
 function toForm(p: IFiscalProfile): FiscalProfileForm {
   return {
     documentType: p.documentType,
@@ -41,7 +45,7 @@ function toForm(p: IFiscalProfile): FiscalProfileForm {
     address: p.address,
     state: p.state,
     city: p.city,
-    taxResponsibilities: [...p.taxResponsibilities],
+    taxResponsibilities: p.taxResponsibilities.length > 0 ? [...p.taxResponsibilities] : [...DEFAULT_RESPONSIBILITIES],
   };
 }
 
@@ -49,6 +53,7 @@ interface Props {
   state: IFiscalProfileState;
   saving: boolean;
   onSave: (profile: FiscalProfileForm) => void;
+  submitLabel?: string;
 }
 
 function Field({
@@ -79,11 +84,20 @@ function Field({
   );
 }
 
-/** Fiscal data of the payment (DIAN invoice). Arrives prefilled and the check digit is validated as you type. */
-export function FiscalProfileForm({ state, saving, onSave }: Props): React.ReactElement {
+/**
+ * Fiscal data of the payment (DIAN invoice). Arrives prefilled; the NIT check digit is computed
+ * from the number (shown, never typed) and the tax responsibilities live in «Opciones avanzadas».
+ */
+export function FiscalProfileForm({
+  state,
+  saving,
+  onSave,
+  submitLabel = 'Guardar datos',
+}: Props): React.ReactElement {
   const [form, setForm] = useState<FiscalProfileForm>(() => toForm(state.profile));
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const [attempted, setAttempted] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState('');
 
   const errors = validateProfile(form);
   const visibleError = (field: keyof FiscalProfileForm): string | undefined =>
@@ -93,12 +107,15 @@ export function FiscalProfileForm({ state, saving, onSave }: Props): React.React
     setForm((f) => ({ ...f, [field]: value }));
 
   const isNit = form.documentType === 'NIT';
-  const suggestedDigit = isNit ? calculateNitCheckDigit(form.documentNumber.trim()) : null;
+  const checkDigit = isNit ? calculateNitCheckDigit(form.documentNumber.trim()) : null;
 
   const handleSubmit = (ev: React.FormEvent): void => {
     ev.preventDefault();
     setAttempted(true);
-    if (Object.keys(errors).length > 0) return;
+    if (Object.keys(errors).length > 0) {
+      if (errors.taxResponsibilities) setAdvancedOpen(ADVANCED);
+      return;
+    }
     onSave({
       ...form,
       documentNumber: form.documentNumber.trim(),
@@ -108,7 +125,7 @@ export function FiscalProfileForm({ state, saving, onSave }: Props): React.React
       address: form.address.trim(),
       state: form.state.trim(),
       city: form.city.trim(),
-      checkDigit: isNit ? form.checkDigit : null,
+      checkDigit,
     });
   };
 
@@ -124,10 +141,7 @@ export function FiscalProfileForm({ state, saving, onSave }: Props): React.React
         <Field id="fiscal-type" label="Tipo de documento" error={undefined} className="sm:col-span-2">
           <Select
             value={form.documentType}
-            onValueChange={(v) => {
-              const type = v as FiscalDocumentType;
-              setForm((f) => ({ ...f, documentType: type, checkDigit: type === 'NIT' ? f.checkDigit : null }));
-            }}
+            onValueChange={(v) => setForm((f) => ({ ...f, documentType: v as FiscalDocumentType }))}
           >
             <SelectTrigger id="fiscal-type">
               <SelectValue />
@@ -146,7 +160,7 @@ export function FiscalProfileForm({ state, saving, onSave }: Props): React.React
           id="fiscal-number"
           label={isNit ? 'NIT (sin DV)' : 'Número de documento'}
           error={visibleError('documentNumber')}
-          className={isNit ? 'sm:col-span-3' : 'sm:col-span-4'}
+          className="sm:col-span-4"
         >
           <Input
             id="fiscal-number"
@@ -156,40 +170,23 @@ export function FiscalProfileForm({ state, saving, onSave }: Props): React.React
             onChange={(e) => change('documentNumber', e.target.value)}
             onBlur={() => touch('documentNumber')}
             aria-invalid={!!visibleError('documentNumber')}
-            aria-describedby={visibleError('documentNumber') ? 'fiscal-number-error' : undefined}
+            aria-describedby={
+              visibleError('documentNumber') ? 'fiscal-number-error' : isNit ? 'fiscal-check-digit' : undefined
+            }
           />
+          {isNit && (
+            <p id="fiscal-check-digit" className="mt-1 text-xs text-muted-foreground" aria-live="polite">
+              {checkDigit !== null ? (
+                <>
+                  DV <span className="font-semibold tabular-nums text-foreground">{checkDigit}</span>
+                </>
+              ) : (
+                'Escribe el NIT sin puntos ni DV'
+              )}
+            </p>
+          )}
         </Field>
-
-        {isNit && (
-          <Field id="fiscal-check-digit" label="DV" error={visibleError('checkDigit')} className="sm:col-span-1">
-            <Input
-              id="fiscal-check-digit"
-              inputMode="numeric"
-              maxLength={1}
-              autoComplete="off"
-              value={form.checkDigit ?? ''}
-              onChange={(e) => change('checkDigit', e.target.value.replace(/\D/g, '') || null)}
-              onBlur={() => touch('checkDigit')}
-              aria-invalid={!!visibleError('checkDigit')}
-              aria-describedby={visibleError('checkDigit') ? 'fiscal-check-digit-error' : undefined}
-            />
-          </Field>
-        )}
       </div>
-
-      {isNit && suggestedDigit && !form.checkDigit && (
-        <p className="-mt-2 text-xs text-muted-foreground">
-          El dígito de verificación de este NIT es{' '}
-          <button
-            type="button"
-            className="font-medium text-primary underline underline-offset-2"
-            onClick={() => change('checkDigit', suggestedDigit)}
-          >
-            {suggestedDigit}
-          </button>
-          . Pulsa el número para usarlo.
-        </p>
-      )}
 
       <Field id="fiscal-legal-name" label="Razón social o nombre completo" error={visibleError('legalName')}>
         <Input
@@ -261,37 +258,38 @@ export function FiscalProfileForm({ state, saving, onSave }: Props): React.React
         </Field>
       </div>
 
-      <fieldset className="space-y-2">
-        <legend className="mb-1.5 text-sm font-medium leading-none text-foreground">Responsabilidad fiscal (RUT)</legend>
-        {TAX_RESPONSIBILITIES.map((r) => (
-          <div key={r.value} className="flex items-center gap-2">
-            <Checkbox
-              id={`responsibility-${r.value}`}
-              checked={form.taxResponsibilities.includes(r.value)}
-              onCheckedChange={(v) => toggleResponsibility(r.value, v === true)}
-            />
-            <Label htmlFor={`responsibility-${r.value}`} className="text-sm font-normal">
-              {r.label}
-            </Label>
-          </div>
-        ))}
-        {visibleError('taxResponsibilities') && (
-          <p className="text-xs text-destructive">{errors.taxResponsibilities}</p>
-        )}
-      </fieldset>
+      <Accordion type="single" collapsible value={advancedOpen} onValueChange={setAdvancedOpen}>
+        <AccordionItem value={ADVANCED} className="border-b-0">
+          <AccordionTrigger className="py-2 text-sm font-medium">Opciones avanzadas</AccordionTrigger>
+          <AccordionContent>
+            <fieldset className="space-y-2">
+              <legend className="mb-1.5 text-sm font-medium leading-none text-foreground">
+                Responsabilidad fiscal (RUT)
+              </legend>
+              {TAX_RESPONSIBILITIES.map((r) => (
+                <div key={r.value} className="flex items-center gap-2">
+                  <Checkbox
+                    id={`responsibility-${r.value}`}
+                    checked={form.taxResponsibilities.includes(r.value)}
+                    onCheckedChange={(v) => toggleResponsibility(r.value, v === true)}
+                  />
+                  <Label htmlFor={`responsibility-${r.value}`} className="text-sm font-normal">
+                    {r.label}
+                  </Label>
+                </div>
+              ))}
+              {visibleError('taxResponsibilities') && (
+                <p className="text-xs text-destructive">{errors.taxResponsibilities}</p>
+              )}
+            </fieldset>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant={state.complete ? 'outline' : 'default'} disabled={saving} className="active:scale-[0.98]">
-          {saving && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-          {saving ? 'Guardando…' : 'Guardar datos'}
-        </Button>
-        {state.complete && !saving && (
-          <span className="inline-flex items-center gap-1 text-sm text-success">
-            <Check className="size-4" aria-hidden="true" />
-            Datos guardados
-          </span>
-        )}
-      </div>
+      <Button type="submit" disabled={saving} className="active:scale-[0.98]">
+        {saving && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+        {saving ? 'Guardando…' : submitLabel}
+      </Button>
     </form>
   );
 }

@@ -11,7 +11,6 @@ import type { EstadoTenant, IFiscalProfile, IPlanAssignment } from '../tenant/te
 import type {
   EventoProveedor,
   IPaymentProvider,
-  TokensAceptacion,
 } from '../../integrations/payments/payment-provider.interface.js';
 
 /**
@@ -23,10 +22,10 @@ import type {
 export type IFiscalData = Omit<IFiscalProfile, 'updatedAt'>;
 
 export interface IAceptaciones {
-  /** `presigned_acceptance.acceptance_token` de Wompi. */
-  tokenAceptacionWompi: string;
-  /** `presigned_personal_data_auth.acceptance_token` de Wompi. */
-  tokenDatosPersonalesWompi: string;
+  /** Legacy: only payments created before HU-BILL-08 carry the Wompi tokens (ADR 0024 §6). */
+  tokenAceptacionWompi?: string;
+  /** Legacy, see above. */
+  tokenDatosPersonalesWompi?: string;
   versionTerminosSofi: string;
   versionPoliticaDatos: string;
   aceptadoEn: Date;
@@ -233,8 +232,6 @@ export interface AplicarTransaccionResult {
 
 /** What the client accepted. Mapped to the persisted `IAceptaciones` at the service boundary. */
 export interface IAcceptancesDTO {
-  wompiAcceptanceToken: string;
-  wompiPersonalDataToken: string;
   sofiTermsVersion: string;
   dataPolicyVersion: string;
 }
@@ -270,7 +267,15 @@ export interface ICatalogPlan {
   id: string;
   name: string;
   description: string | null;
-  limits: { users: number; messagesPerMonth: number; leads: number; campaignsPerMonth: number };
+  limits: {
+    users: number;
+    admins: number;
+    messagesPerMonth: number;
+    leads: number;
+    campaignsPerMonth: number;
+  };
+  /** Number of allowed base profiles. Never the list. */
+  profileCount: number;
   prices: Partial<Record<PeriodoCobro, ICatalogPrice>>;
   tier: number | null;
   featured: boolean;
@@ -295,7 +300,6 @@ export interface ILegalDocument {
 }
 
 export interface ITerms {
-  wompi: TokensAceptacion;
   sofiapp: ILegalDocument[];
 }
 
@@ -303,6 +307,10 @@ export interface ITenantSubscriptionResponse extends ISubscriptionResponse {
   planName: string | null;
   /** D5: tenant suspended + subscription active from a payment -> contact note. */
   pendingReactivation: boolean;
+  /** HU-BILL-08: card data of the contracted plan (same allow-list as the catalog); null without plan. */
+  plan: ICatalogPlan | null;
+  /** Whole days left (ceil) while `activa`; 0 if `activa` and already past; null otherwise. */
+  daysRemaining: number | null;
 }
 
 export interface IPaymentHistoryItem {

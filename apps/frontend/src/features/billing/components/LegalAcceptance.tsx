@@ -39,29 +39,21 @@ function AcceptanceRow({
 }
 
 /**
- * Four acceptances, all mandatory: SofiApp terms and policies (versioned) and the two from Wompi
- * (with the current token). Each one links to the document being accepted.
+ * Two acceptances, both mandatory: SofiApp terms and SofiApp privacy / data policies (versioned).
+ * Wompi's own acceptance is collected by its widget (ADR 0024 §6).
  */
 export function LegalAcceptance({ terms }: { terms: ITerms | undefined }): React.ReactElement {
-  if (!terms) return <Skeleton className="h-32 w-full" aria-label="Cargando los términos" />;
+  if (!terms) return <Skeleton className="h-20 w-full" aria-label="Cargando los términos" />;
   const urlOf = (type: 'terms' | 'privacy' | 'data-policy'): string =>
     terms.sofiapp.find((d) => d.type === type)?.url ?? '#';
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <AcceptanceRow id="accept-terms" name="terms">
         Acepto los <DocLink href={urlOf('terms')}>Términos y Condiciones</DocLink> de SofiApp.
       </AcceptanceRow>
       <AcceptanceRow id="accept-policy" name="policy">
         Acepto la <DocLink href={urlOf('privacy')}>Política de Privacidad</DocLink> y la{' '}
-        <DocLink href={urlOf('data-policy')}>Política de Tratamiento de Datos</DocLink> de SofiApp.
-      </AcceptanceRow>
-      <AcceptanceRow id="accept-wompi-terms" name="wompiTerms">
-        Acepto los <DocLink href={terms.wompi.aceptacion.urlTerminos}>términos y condiciones de Wompi</DocLink>, la
-        pasarela que procesa el pago.
-      </AcceptanceRow>
-      <AcceptanceRow id="accept-wompi-data" name="wompiData">
-        Autorizo a Wompi a tratar mis datos personales según su{' '}
-        <DocLink href={terms.wompi.datosPersonales.urlPolitica}>política de datos</DocLink>.
+        <DocLink href={urlOf('data-policy')}>Política de Tratamiento de Datos</DocLink> (Habeas Data) de SofiApp.
       </AcceptanceRow>
     </div>
   );

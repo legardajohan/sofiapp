@@ -1,11 +1,13 @@
 import type { FiscalProfileForm } from '../types/index.js';
-import { isCheckDigitValid } from './nit-check-digit.js';
 
 export type ProfileErrors = Partial<Record<keyof FiscalProfileForm, string>>;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-/** Inline validation; the backend repeats every rule and is the one that decides. */
+/**
+ * Inline validation; the backend repeats every rule and is the one that decides. The NIT check digit
+ * is computed by the form (never typed), so it is not a user-facing error here.
+ */
 export function validateProfile(f: FiscalProfileForm): ProfileErrors {
   const e: ProfileErrors = {};
   const doc = f.documentNumber.trim();
@@ -14,10 +16,6 @@ export function validateProfile(f: FiscalProfileForm): ProfileErrors {
   else if (f.documentType === 'CC' && !/^\d{4,15}$/.test(doc)) e.documentNumber = 'La cédula lleva solo dígitos';
   else if ((f.documentType === 'CE' || f.documentType === 'PP') && !/^[A-Za-z0-9]{4,20}$/.test(doc)) {
     e.documentNumber = 'Usa de 4 a 20 letras o números';
-  }
-  if (f.documentType === 'NIT' && !e.documentNumber) {
-    if (!f.checkDigit) e.checkDigit = 'Falta el dígito de verificación';
-    else if (!isCheckDigitValid(doc, f.checkDigit)) e.checkDigit = 'El dígito de verificación no coincide con el NIT';
   }
   if (!f.legalName.trim()) e.legalName = 'Escribe la razón social o el nombre';
   if (!f.billingEmail.trim()) e.billingEmail = 'Escribe el correo de facturación';
