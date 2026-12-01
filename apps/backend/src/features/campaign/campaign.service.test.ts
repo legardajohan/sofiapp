@@ -241,7 +241,11 @@ describe('HU-MARK-01 — servicio de campañas', () => {
     await CampaignRecipient.updateOne({ _id: primero!._id }, { $set: { estado: 'enviado' } });
 
     expect((await pauseCampaign(tenantId, actorId, campana.id)).estado).toBe('pausada');
-    expect((await resumeCampaign(tenantId, actorId, campana.id)).estado).toBe('en_curso');
+    // HU-BILL-10: a campaign paused by a blocked plan carries a `motivo`; resuming clears it.
+    await Campaign.updateOne({ _id: campana.id }, { $set: { motivo: 'Pausada: plan inactivo.' } });
+    const resumed = await resumeCampaign(tenantId, actorId, campana.id);
+    expect(resumed.estado).toBe('en_curso');
+    expect(resumed.motivo).toBeNull();
 
     expect(await CampaignRecipient.countDocuments({ tenantId, estado: 'enviado' })).toBe(1);
     expect(await CampaignRecipient.countDocuments({ tenantId, estado: 'pendiente' })).toBe(2);

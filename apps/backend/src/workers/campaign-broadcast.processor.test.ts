@@ -33,10 +33,16 @@ import { processCampaignJob } from './campaign-broadcast.processor.js';
 import type { LeanCampaign } from '../features/campaign/campaign.types.js';
 import { AuditEvent } from '../features/audit/audit.model.js';
 import { AppError } from '../utils/AppError.js';
+import { logger } from '../utils/logger.js';
 import { limpiarCacheVentana } from '../features/send-window/send-window.service.js';
 import { abrir, aperturaManana, cerrarHoy } from '../features/send-window/send-window.fixtures.js';
+import { enableTenantForTest, setSubscriptionState } from '../features/billing/billing.test-helpers.js';
 
 const tenantId = new Types.ObjectId();
+
+beforeEach(async () => {
+  await enableTenantForTest(tenantId.toString());
+});
 
 function presupuesto(disponible: number, limiteDiario = 800) {
   return {
@@ -117,6 +123,37 @@ describe('HU-MARK-01 — worker de difusión de campañas', () => {
 
     const conId = await CampaignRecipient.findOne({ tenantId }).lean<{ metaMessageId: string }>();
     expect(conId?.metaMessageId).toMatch(/^wamid\./);
+  });
+
+  it('tenant not enabled (ADR 0025): pauses the campaign, sends nothing and queues no next batch', async () => {
+    const info = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    const campaignId = await crearCampana('en_curso', 3);
+    await setSubscriptionState(tenantId.toString(), { estado: 'vencida', vigenciaHasta: null });
+
+    await processCampaignJob(job(campaignId));
+
+    expect(sendOutbound).not.toHaveBeenCalled();
+    expect(campaignQueue.add).not.toHaveBeenCalled();
+    expect(await CampaignRecipient.countDocuments({ tenantId, estado: 'pendiente' })).toBe(3);
+    const campana = await Campaign.findById(campaignId).lean<LeanCampaign>();
+    expect(campana?.estado).toBe('pausada');
+    expect(campana?.motivo).toBe('Pausada: plan inactivo.');
+    expect(publishRealtime).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'campaign:progress', estado: 'pausada' }),
+    );
+    expect(info).toHaveBeenCalledWith('worker: job skipped, tenant not enabled', {
+      tenantId: tenantId.toString(),
+      queue: 'campaign-broadcast',
+      reason: 'tenant_not_enabled',
+      campaignId: campaignId.toString(),
+    });
+
+    // Paying does not resume it by itself.
+    await enableTenantForTest(tenantId.toString());
+    await processCampaignJob(job(campaignId));
+    expect(sendOutbound).not.toHaveBeenCalled();
+    expect((await Campaign.findById(campaignId).lean<LeanCampaign>())?.estado).toBe('pausada');
+    info.mockRestore();
   });
 
   it('NUNCA envía más de lo disponible, aunque queden más destinatarios', async () => {

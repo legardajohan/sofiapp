@@ -1,3 +1,4 @@
+import { isTenantEnabledForJob } from './tenant-gate.js';
 import { Types } from 'mongoose';
 import {
   AI_REPLY_JOB_NAME,
@@ -153,6 +154,9 @@ export async function processInboundJob(data: InboundJobData): Promise<void> {
 
       const tenantId = integration.tenantId.toString();
       const tenantOid = new Types.ObjectId(tenantId);
+      // ADR 0025 §5: lazy, once per change. A blocked tenant still stores and notifies inbound
+      // messages; only the auto-reply branch (flow, ai-reply, non-text ack) is cut.
+      let autoReplyAllowed: boolean | undefined;
 
       for (const msg of value.messages ?? []) {
         const contact = value.contacts?.find((c) => c.wa_id === msg.from);
@@ -223,7 +227,10 @@ export async function processInboundJob(data: InboundJobData): Promise<void> {
           await encolarIngestaDeMedia(tenantId, String(saved._id), clienteId.toString());
         }
 
-        if (cliente.iaHabilitada) {
+        if (
+          cliente.iaHabilitada &&
+          (autoReplyAllowed ??= await isTenantEnabledForJob('inbound-message', tenantId))
+        ) {
           try {
             await responderAutomaticamente(tenantId, clienteId.toString(), {
               tipo: msg.type,

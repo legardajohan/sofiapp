@@ -25,6 +25,7 @@ import app from '../../app.js';
 import { createScoped } from '../../repositories/base.repository.js';
 import { Campaign } from './campaign.model.js';
 import { CampaignRecipient } from './campaign-recipient.model.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CSRF = 'test-csrf-token';
@@ -45,6 +46,10 @@ function auth(req: request.Test, tenantId: string, rol = 'admin'): request.Test 
 
 describe('HU-MARK-04 — contrato HTTP de /api/campaigns/.../metrics', () => {
   const tenantId = new Types.ObjectId();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantId.toString());
+  });
   let campaignId: string;
 
   beforeEach(async () => {
@@ -76,7 +81,7 @@ describe('HU-MARK-04 — contrato HTTP de /api/campaigns/.../metrics', () => {
   it('GET /:id/metrics con rol distinto de admin → 403', async () => {
     const res = await request(app)
       .get(`/api/campaigns/${campaignId}/metrics`)
-      .set('Cookie', `token=${token(new Types.ObjectId().toString(), 'superadmin')}`);
+      .set('Cookie', `token=${token(tenantId.toString(), 'superadmin')}`);
     expect(res.status).toBe(403);
   });
 
