@@ -54,20 +54,20 @@ visuales. Una sola app pública y gratuita para todas las empresas: el token dec
 
 | # | Decisión |
 |---|---|
-| D1 | **Expo** (último SDK estable al abrir MOB-04, Nueva Arquitectura, `expo-router`, dev builds). La versión «RN 0.76 / Expo 52» de `docs/architecture.md` se actualiza en el ADR 0025. Se descartan: reescribir la web en Expo, Capacitor (no es nativo, peor chat y push) y RN sin Expo. |
+| D1 | **Expo** (último SDK estable al abrir MOB-04, Nueva Arquitectura, `expo-router`, dev builds). `docs/architecture.md` ya no fija versiones (ADR 0025). Se descartan: reescribir la web en Expo, Capacitor (no es nativo, peor chat y push) y RN sin Expo. |
 | D2 | **Compartir lógica, no interfaz.** Paquetes `packages/shared` (tipos, esquemas Zod, enums), `packages/core` (lógica pura sin DOM) y `packages/api-client` (funciones del API y hooks de TanStack Query). La extracción es **por feature y bajo demanda**: cada hook se mueve cuando el móvil lo necesita, no todos de golpe. |
 | D3 | **Transporte inyectable** en `api-client` (`HttpTransport`): la web usa cookie + CSRF; el móvil, access token Bearer en memoria + refresh token en `expo-secure-store`. |
 | D4 | **Login móvil separado** (`POST /api/auth/mobile/login`): devuelve tokens en el cuerpo. `/api/auth/login` de la web no cambia y sigue entregando solo cookie, para no exponer el token a un XSS. |
-| D5 | **Refresh rotativo por dispositivo** con detección de reutilización (reusar un refresh ya usado revoca la familia). Cada refresh revalida usuario activo/no eliminado y empresa no suspendida. La revocación del ADR 0016 alcanza también los refresh tokens. |
+| D5 | **Refresh rotativo por dispositivo** con detección de reutilización (reusar un refresh ya usado revoca la familia). Cada refresh revalida usuario activo/no eliminado en un punto único, donde HU-SAAS-06 sumará la empresa suspendida (D14). La revocación del ADR 0016 alcanza también los refresh tokens. |
 | D6 | **Cero facturación en el móvil** (M1–M3). Ni pantallas, ni hooks, ni llamadas a `/api/billing/*`, ni textos de precio o plan. Se comprueba en CI. `packages/core` y `api-client` no exportan nada de billing al bundle móvil. |
 | D7 | **Único mensaje de acceso** (M3): ante empresa suspendida, usuario desactivado o sesión revocada, el móvil muestra *«Tu acceso no está disponible. Contacta al administrador de tu empresa.»* y solo ofrece «Cerrar sesión». Sin enlaces, sin precios, sin «web». Una suscripción `vencida` **no** cambia nada en el móvil (no bloquea, plan 03 D7). |
 | D8 | **Push mínimo**: payload con tipo de evento e IDs, sin texto del mensaje ni datos del contacto (ADR 0006, Ley 1581). Nunca push de cobro (M2, §5.4 de `02-movil.md`). El proveedor va detrás de `IPushProvider`; si se usa Expo Push Service (un tercero), el payload sin datos personales es obligatorio. |
 | D9 | **Usuarios**: todos los roles de empresa (`rol: 'admin'` con `rolEmpresa` administrador, coordinador o asesor), por el ADR 0018. El superadmin no entra. **Decidido el 2026-12-03.** Resuelve la pregunta §7.2 de `02-movil.md`. |
-| D14 | **El bloqueo de empresa suspendida no es parte de la ruta móvil.** Es una historia de plataforma (HU-SAAS-06, §5.1) que decide el equipo de la pasarela. El móvil no la espera: reconoce el código `TENANT_SUSPENDED` si llega y, mientras no exista, solo reacciona a 401 y a sesión revocada. |
 | D10 | **Clientes viejos conviven**: el backend expone una versión mínima (`minAppVersion`) por plataforma y los cambios del API para el móvil son retrocompatibles. |
 | D11 | **Envíos idempotentes**: `POST` de mensajes acepta `Idempotency-Key` (clave del cliente, con alcance por empresa y usuario) para que un reintento por red inestable no duplique un WhatsApp. |
 | D12 | **Idioma (regla 8)**: código, colecciones, campos, rutas, claves JSON, comentarios y tests en inglés; textos de UI, `message` de `AppError` y documentación en español. |
 | D13 | **Diseño**: NativeWind con los tokens HSL de `apps/frontend/src/index.css` (light y dark) y `react-native-reusables` como equivalente de shadcn. Reglas en `apps/mobile/CLAUDE.md`. |
+| D14 | **El bloqueo de empresa suspendida no es parte de la ruta móvil.** Es una historia de plataforma (HU-SAAS-06, §5.1) que decide el equipo de la pasarela. El móvil no la espera: reconoce el código `TENANT_SUSPENDED` si llega y, mientras no exista, solo reacciona a 401 y a sesión revocada. |
 
 ---
 
@@ -176,7 +176,8 @@ handshake del socket. Una caché corta evita consultar Mongo en cada request.
   decidir si se cortan IA y flujos, §7).
 
 ### Tareas
-- Constante `TENANT_SUSPENDED` y tipo del error en `packages/shared`.
+- ~~Constante `TENANT_SUSPENDED` y tipo del error en `packages/shared`.~~ Ya disponible
+  (`packages/shared/src/access-errors.ts`, entregada en ADR-0025); solo hay que emitirla.
 - Servicio `tenantAccess.check(tenantId)` con caché en memoria (≤ 30 s) e invalidación al cambiar el
   estado desde el panel de superadmin.
 - Reescribir y montar `requireActiveTenant` después de `authenticateJWT` / `requireTenant`.

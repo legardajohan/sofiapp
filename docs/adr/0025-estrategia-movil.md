@@ -35,7 +35,7 @@ una app nativa funcione hoy:
 | D3 | **Transporte inyectable** (`HttpTransport`) en `api-client`: web con cookie + CSRF; móvil con access token Bearer en memoria y refresh token en `expo-secure-store`. |
 | D4 | **Login móvil separado** (`POST /api/auth/mobile/login`) que devuelve tokens en el cuerpo. `/api/auth/login` de la web sigue entregando solo cookie, para no exponer el token a un XSS. |
 | D5 | **Refresh rotativo por dispositivo**, con detección de reutilización (reusar un refresh usado revoca la familia). Cada refresh revalida al usuario; la revocación del ADR 0016 alcanza los refresh tokens. |
-| D6 | **Cero facturación en el móvil**: aplica M1–M3 de `02-movil.md`. Ni pantallas, hooks, llamadas a `/api/billing/*` ni textos de precio o plan. Control en CI (MOB-04). |
+| D6 | **Cero facturación en el móvil**: aplica M1–M3 de `02-movil.md` (M3 precisado por D7: una suscripción `vencida` no es un caso de acceso no disponible). Ni pantallas, hooks, llamadas a `/api/billing/*` ni textos de precio o plan. Control en CI (MOB-04). |
 | D7 | **Mensaje único de acceso**: ante empresa suspendida, usuario desactivado o sesión revocada, *«Tu acceso no está disponible. Contacta al administrador de tu empresa.»* con solo «Cerrar sesión». Una suscripción `vencida` no cambia nada en el móvil. |
 | D8 | **Push mínimo**: payload solo con tipo de evento e IDs (ADR 0006, Ley 1581), detrás de `IPushProvider`. Nunca push de cobro. |
 | D9 | **Audiencia**: todos los roles de empresa (`rol: 'admin'` con `rolEmpresa` administrador, coordinador o asesor), por el ADR 0018. El superadmin no usa el móvil. La administración del tenant queda en la web. |
