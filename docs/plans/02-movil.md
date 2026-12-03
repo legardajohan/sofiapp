@@ -1,7 +1,7 @@
 # 02 — App móvil: reglas de App Store y Google Play
 
 > Fase 4 (`docs/product.md` §7): React Native + Expo (`apps/mobile`, `docs/architecture.md`), para
-> los `admin` que atienden la bandeja. Este documento fija las restricciones de las tiendas **antes**
+> todos los roles de empresa (ADR 0025, D9). Ruta de specs en `05-app-movil.md`. Este documento fija las restricciones de las tiendas **antes**
 > de diseñar la app, para que no se tenga que rehacer el producto. Manda el `CLAUDE.md` raíz.
 > Las políticas de Apple y Google cambian a menudo: **re-verificar este documento al abrir la
 > Fase 4** y antes de cada envío a revisión. Fecha de la última revisión: 2026-11-26.
@@ -93,6 +93,8 @@ la app, o venderlo como producto de consumo individual ("plan personal"). Por es
 ## 7. Preguntas abiertas (resolver al abrir la Fase 4)
 
 1. ¿Qué pasa con los datos al borrar una cuenta desde la app (usuario asesor frente a usuario principal)?
-2. ¿La app móvil incluye funciones de administración del tenant (usuarios, ajustes) o solo la bandeja y los leads?
+2. ~~¿La app móvil incluye funciones de administración del tenant (usuarios, ajustes) o solo la bandeja y los leads?~~
+   Resuelta por ADR 0025 (D9): la usan todos los roles de empresa; la administración del tenant
+   queda en la web (`05-app-movil.md` §1).
 3. ¿Qué nombre comercial y qué categoría lleva la app en las tiendas (sugerido: *Negocios / Productividad*)?
 4. ¿Cuándo se tramita el D-U-N-S? Conviene iniciarlo con anticipación porque puede tardar días o semanas.

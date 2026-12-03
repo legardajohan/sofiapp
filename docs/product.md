@@ -118,8 +118,8 @@ Cada transición emite un evento asíncrono para recalcular métricas de convers
 - **Fase 1 — Núcleo CRM:** M01 (omnicanal) + M02 (estados) + M08 (catálogo).
 - **Fase 2 — Inteligencia:** M04 (IA: slot filling, scoring, objeciones).
 - **Fase 3 — Crecimiento:** M07 (campañas, cerrado en HU-MARK-01) y M06 (flujos visuales).
-- **Fase 4 — Móvil:** React Native (Expo) para los `admin` que atienden la bandeja (función de
-  asesor).
+- **Fase 4 — Móvil:** React Native (Expo) para todos los roles de empresa (administrador,
+  coordinador y asesor) que atienden la bandeja (ADR 0025; ruta en `docs/plans/05-app-movil.md`).
 
 ## 8. Riesgos principales
 
