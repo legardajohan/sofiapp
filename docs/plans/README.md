@@ -39,3 +39,4 @@ decisiones consultadas, desviaciones y pendientes. Los genera el orquestador per
 | `02-movil.md` | App móvil: reglas de App Store y Google Play |
 | `03-facturacion-activacion-conciliacion-dian.md` | Facturación: activación de suscripción, conciliación y factura DIAN |
 | `04-catalogo-planes-y-checkout-simple.md` | Catálogo de planes por niveles (Starter/Pro/Enterprise) y checkout simple |
+| `05-app-movil.md` | App móvil (React Native + Expo): ruta de SPECs |

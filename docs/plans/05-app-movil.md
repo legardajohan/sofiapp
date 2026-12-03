@@ -1,0 +1,571 @@
+# 05 — App móvil (React Native + Expo): hoja de ruta de SPECs
+
+> Fase 4 (`docs/product.md` §7). Este documento ordena por dependencia las specs para construir
+> `apps/mobile`. **No redefine reglas:** manda el `CLAUDE.md` raíz, y las restricciones de App Store
+> y Google Play viven en `docs/plans/02-movil.md` (decisiones M1–M7), que este plan aplica sin
+> repetirlas. La facturación es la de los planes `01`, `03` y `04` (Wompi), que este plan no toca.
+> Revisión hecha sobre `develop` (merge `1f2ec0e`, HU-BILL-09), 2026-12-03.
+
+**Estado:** borrador
+
+---
+
+## 1. Objetivo y límites
+
+Una app nativa en `apps/mobile` (Expo) para que los usuarios de una empresa atiendan la bandeja de
+WhatsApp desde el celular: conversaciones en vivo, respuesta con texto y archivos, notas de voz,
+plantillas, asignación y traspaso, etiquetas, etapa del lead y notificaciones push. Comparte con la
+web los tipos, los esquemas Zod, la lógica pura y el acceso al API, pero **no** los componentes
+visuales. Una sola app pública y gratuita para todas las empresas: el token decide la empresa.
+
+**Fuera:**
+
+- **Todo lo de facturación** (M1–M3 de `02-movil.md`): planes, precios, estado de la suscripción,
+  pago, facturas, avisos de vencimiento y cualquier llamado a pagar. Esos avisos ya viven en la web
+  (banner de HU-BILL-09, solo para el usuario principal).
+- Compras dentro de la app (IAP / Google Play Billing).
+- Ciclo de impago: gracia, suspensión automática y paywall (plan 01 «Fuera», plan 03 D7, plan 04
+  «Fuera»). Recordatorios de cobro por correo o WhatsApp (plan 01 «Fuera»).
+- Funciones de administración que quedan solo en la web: editor de flujos, asistente de campañas,
+  configuración, gestión de usuarios, Embedded Signup de WhatsApp, panel de superadmin y reportes
+  completos.
+- Login del superadmin en el móvil.
+- Distribución privada (Custom App, Managed Google Play), APK fuera de la tienda y PWA.
+
+---
+
+## 2. Estado actual del repo (verificado en `develop`)
+
+| Tema | Estado | Archivo | Consecuencia para el móvil |
+|---|---|---|---|
+| Autenticación | Solo lee el token de la cookie; el Bearer del ADR 0002 no existe | `apps/backend/src/middlewares/authenticate-jwt.middleware.ts:15` | El móvil no puede autenticarse |
+| Refresh | No existe; `auth.routes.ts` solo tiene login, me, logout y cambio de contraseña. El token dura 8 h | `apps/backend/src/features/auth/auth.routes.ts` | Habría que volver a entrar cada jornada |
+| Tiempo real | El handshake de Socket.IO lee solo la cookie | `apps/backend/src/realtime/socket.gateway.ts:45` | Sin mensajes en vivo |
+| Push | No hay modelo de dispositivos ni proveedor de push | `apps/backend/src/features/notification` | Con la app en segundo plano el asesor no se entera |
+| Empresa suspendida | `requireActiveTenant` no está montado, bloquearía también a `prueba` y responde sin código de error. El login no mira el estado de la empresa | `apps/backend/src/middlewares/require-active-tenant.middleware.ts:5`, `auth.service.ts` | Una suspensión manual del superadmin no bloquea nada, ni en web ni en móvil |
+| Facturación | Wompi en producción de código: suscripción `sin_plan \| activa \| vencida`, pagos, facturas. Rutas `/api/billing/*` solo para el usuario principal y sin `requireActiveTenant` (D7, plan 01) | `apps/backend/src/features/billing`, `invoicing` | El móvil no las consume (M1, M7) |
+| Aviso de pago | Banner en el app shell web con «Ver planes», umbral de 7 días | HU-BILL-09 | Es el canal para pedir el pago; el móvil no lo replica |
+| Código compartido | `@sofiapp/shared` es pequeño; 44 archivos de API/tipos y 83 hooks viven en la web | `packages/shared`, `apps/frontend/src` | Hay que extraer lógica por feature |
+| Media | URL firmadas (`GET /api/media/:id`); ffmpeg ya acepta AAC/mp4 (ADR 0009) | — | Imágenes, audios y notas de voz funcionan sin cambios |
+
+---
+
+## 3. Decisiones de base
+
+| # | Decisión |
+|---|---|
+| D1 | **Expo** (último SDK estable al abrir MOB-04, Nueva Arquitectura, `expo-router`, dev builds). La versión «RN 0.76 / Expo 52» de `docs/architecture.md` se actualiza en el ADR 0025. Se descartan: reescribir la web en Expo, Capacitor (no es nativo, peor chat y push) y RN sin Expo. |
+| D2 | **Compartir lógica, no interfaz.** Paquetes `packages/shared` (tipos, esquemas Zod, enums), `packages/core` (lógica pura sin DOM) y `packages/api-client` (funciones del API y hooks de TanStack Query). La extracción es **por feature y bajo demanda**: cada hook se mueve cuando el móvil lo necesita, no todos de golpe. |
+| D3 | **Transporte inyectable** en `api-client` (`HttpTransport`): la web usa cookie + CSRF; el móvil, access token Bearer en memoria + refresh token en `expo-secure-store`. |
+| D4 | **Login móvil separado** (`POST /api/auth/mobile/login`): devuelve tokens en el cuerpo. `/api/auth/login` de la web no cambia y sigue entregando solo cookie, para no exponer el token a un XSS. |
+| D5 | **Refresh rotativo por dispositivo** con detección de reutilización (reusar un refresh ya usado revoca la familia). Cada refresh revalida usuario activo/no eliminado y empresa no suspendida. La revocación del ADR 0016 alcanza también los refresh tokens. |
+| D6 | **Cero facturación en el móvil** (M1–M3). Ni pantallas, ni hooks, ni llamadas a `/api/billing/*`, ni textos de precio o plan. Se comprueba en CI. `packages/core` y `api-client` no exportan nada de billing al bundle móvil. |
+| D7 | **Único mensaje de acceso** (M3): ante empresa suspendida, usuario desactivado o sesión revocada, el móvil muestra *«Tu acceso no está disponible. Contacta al administrador de tu empresa.»* y solo ofrece «Cerrar sesión». Sin enlaces, sin precios, sin «web». Una suscripción `vencida` **no** cambia nada en el móvil (no bloquea, plan 03 D7). |
+| D8 | **Push mínimo**: payload con tipo de evento e IDs, sin texto del mensaje ni datos del contacto (ADR 0006, Ley 1581). Nunca push de cobro (M2, §5.4 de `02-movil.md`). El proveedor va detrás de `IPushProvider`; si se usa Expo Push Service (un tercero), el payload sin datos personales es obligatorio. |
+| D9 | **Usuarios**: todos los roles de empresa (`rol: 'admin'` con `rolEmpresa` administrador, coordinador o asesor), por el ADR 0018. El superadmin no entra. **Decidido el 2026-12-03.** Resuelve la pregunta §7.2 de `02-movil.md`. |
+| D14 | **El bloqueo de empresa suspendida no es parte de la ruta móvil.** Es una historia de plataforma (HU-SAAS-06, §5.1) que decide el equipo de la pasarela. El móvil no la espera: reconoce el código `TENANT_SUSPENDED` si llega y, mientras no exista, solo reacciona a 401 y a sesión revocada. |
+| D10 | **Clientes viejos conviven**: el backend expone una versión mínima (`minAppVersion`) por plataforma y los cambios del API para el móvil son retrocompatibles. |
+| D11 | **Envíos idempotentes**: `POST` de mensajes acepta `Idempotency-Key` (clave del cliente, con alcance por empresa y usuario) para que un reintento por red inestable no duplique un WhatsApp. |
+| D12 | **Idioma (regla 8)**: código, colecciones, campos, rutas, claves JSON, comentarios y tests en inglés; textos de UI, `message` de `AppError` y documentación en español. |
+| D13 | **Diseño**: NativeWind con los tokens HSL de `apps/frontend/src/index.css` (light y dark) y `react-native-reusables` como equivalente de shadcn. Reglas en `apps/mobile/CLAUDE.md`. |
+
+---
+
+## 4. Ruta de SPECs (orden de dependencia)
+
+| Orden | ID | Tipo | Título | Depende de |
+|---|---|---|---|---|
+| 0 | **ADR-0025** | docs | Estrategia móvil y `apps/mobile/CLAUDE.md` | — |
+| 1 | **MOB-01** | `/sdd-spec` | Autenticación móvil: Bearer, login móvil, refresh rotativo y revocación | ADR-0025 |
+| 2 | **MOB-02** | `/sdd-spec` | Socket con Bearer y registro de dispositivos para push | MOB-01 |
+| 3 | **MOB-03** | `/sdd-spec` | Paquetes `core` y `api-client` con transporte inyectable | ADR-0025 |
+| 4 | **MOB-04** | `/sdd-spec-quick` | App Expo en el monorepo con tema compartido y control anti-billing en CI | MOB-03 |
+| 5 | **MOB-05** | `/sdd-spec` | Login, sesión segura, acceso, consentimiento de IA y borrado de cuenta | MOB-01, MOB-04 |
+| 6 | **MOB-06** | `/sdd-spec-quick` | Bandeja e hilo en lectura con tiempo real | MOB-02, MOB-05 |
+| 7 | **MOB-07** | `/sdd-spec` | Envío de mensajes, archivos, voz y plantillas; acciones de la conversación | MOB-06 |
+| 8 | **MOB-08** | `/sdd-spec` | Notificaciones push de extremo a extremo y observabilidad | MOB-02, MOB-07 |
+| 9 | **MOB-09** | `/sdd-spec-quick` | Publicación en tiendas, EAS y actualizaciones OTA | MOB-08 |
+
+**Fuera de la ruta (D14):** HU-SAAS-06, bloqueo de empresa suspendida. La define y prioriza el equipo
+de la pasarela; ninguna spec móvil depende de ella. Su alcance propuesto queda en §5.1 como insumo.
+
+Ramas apiladas: MOB-01 parte de `develop` y cada spec siguiente de la rama de la anterior. MOB-03
+puede trabajarse en paralelo a MOB-01 y MOB-02 si se apila después. Fusión a `develop` en orden, con
+merge commit. Cada spec se cierra con `typecheck` y tests de aislamiento en verde.
+
+Fuera de esta ruta, pero recomendado tramitar **ya**: cuentas de desarrollador como organización con
+D-U-N-S (M6), porque puede tardar semanas.
+
+---
+
+## 5. Alcance por SPEC
+
+Cada historia lleva: historia, objetivo técnico, criterios de aceptación, tareas, componentes y
+servicios, consideraciones, pruebas y dependencias.
+
+---
+
+## ADR-0025 — Estrategia móvil y reglas de `apps/mobile`
+**Historia:** Como equipo de desarrollo quiero la decisión de arquitectura móvil registrada y las
+reglas de `apps/mobile` escritas para que todas las specs de la ruta sigan el mismo criterio.
+
+**Objetivo técnico.** Redactar `docs/adr/0025-estrategia-movil.md` con D1–D14 y las opciones
+descartadas. Crear `apps/mobile/CLAUDE.md` con las reglas de diseño (equivalente a la regla 7 para
+móvil), la prohibición de billing (M1–M3) y la guía de extracción a `api-client`. Ajustar la
+documentación raíz.
+
+### Criterios de aceptación
+- Existe el ADR 0025 en estado «Aceptado», enlazado desde `docs/adr/README.md`.
+- `docs/architecture.md` ya no fija «RN 0.76 / Expo 52» y describe `packages/core` y
+  `packages/api-client`.
+- El `CLAUDE.md` raíz y `02-movil.md` dicen lo mismo sobre la audiencia: todos los roles de empresa
+  (D9; hoy dicen «para los asesores» y «para los admin»), y el `CLAUDE.md` enlaza
+  `apps/mobile/CLAUDE.md`.
+- La constante `TENANT_SUSPENDED` queda definida en `packages/shared` como contrato (D14), aunque el
+  backend todavía no la emita.
+- Este plan vive en `docs/plans/05-app-movil.md` y está en el índice de `docs/plans/README.md`.
+- `apps/mobile/CLAUDE.md` exige `react-native-reusables`, tokens light/dark, el mensaje único de
+  D7 y cero billing.
+
+### Tareas
+- Redactar el ADR 0025 (contexto, opciones, decisión, consecuencias).
+- Crear `apps/mobile/CLAUDE.md`.
+- Actualizar `docs/architecture.md`, el `CLAUDE.md` raíz, `docs/adr/README.md` y
+  `docs/plans/README.md`.
+- Corregir la audiencia en `CLAUDE.md` y `02-movil.md` (D9) y cerrar su pregunta §7.2.
+- Definir `TENANT_SUSPENDED` en `packages/shared`.
+
+### Consideraciones
+- Solo documentación, salvo la constante `TENANT_SUSPENDED` en `packages/shared`.
+- No repetir las reglas de tiendas: enlazar `02-movil.md`.
+
+### Dependencias
+Ninguna.
+
+---
+
+## 5.1 HU-SAAS-06 — Bloqueo efectivo de empresa suspendida (fuera de la ruta)
+
+> **Pendiente, a cargo del equipo de la pasarela (D14).** No es una historia móvil: hoy la suspensión
+> tampoco bloquea la web. Se deja aquí el alcance propuesto como insumo para su plan. Cuando se
+> implemente, el móvil ya la reconoce (MOB-03, MOB-05) y el refresh de MOB-01 debe sumar la
+> verificación de empresa suspendida.
+
+**Historia:** Como superadministrador quiero que suspender una empresa bloquee de verdad el acceso de
+sus usuarios en la web, el móvil y el tiempo real para poder detener un fraude o un incumplimiento.
+
+**Objetivo técnico.** Reescribir `requireActiveTenant` para que bloquee **solo** `suspendido` (no
+`prueba`) con `AppError(…, 403)` y código `TENANT_SUSPENDED`, montarlo en las rutas con tenant
+excepto billing e invoicing (D7, plan 01), y aplicar la misma verificación en el login y en el
+handshake del socket. Una caché corta evita consultar Mongo en cada request.
+
+> No es un paywall: una suscripción `vencida` sigue sin bloquear (plan 03 D7, plan 04 «Fuera»).
+> Solo hace efectiva la suspensión manual que ya existe.
+
+### Criterios de aceptación
+- Empresas `prueba` y `activo` operan igual que hoy, tengan la suscripción `sin_plan`, `activa` o
+  `vencida`.
+- Con la empresa `suspendido`, toda ruta con tenant responde `403 { code: 'TENANT_SUSPENDED' }`,
+  también el login de sus usuarios.
+- `/api/billing/*` (incluye las facturas de `invoice.routes.ts`) sigue accesible para el usuario principal de una empresa
+  suspendida (puede pagar, plan 03 D5).
+- El handshake del socket de una empresa suspendida se rechaza con el mismo código, y los sockets
+  abiertos se desconectan al suspender.
+- La web muestra la pantalla de acceso no disponible al recibir `TENANT_SUSPENDED`.
+- El webhook de Meta sigue guardando los mensajes entrantes de una empresa suspendida (pendiente de
+  decidir si se cortan IA y flujos, §7).
+
+### Tareas
+- Constante `TENANT_SUSPENDED` y tipo del error en `packages/shared`.
+- Servicio `tenantAccess.check(tenantId)` con caché en memoria (≤ 30 s) e invalidación al cambiar el
+  estado desde el panel de superadmin.
+- Reescribir y montar `requireActiveTenant` después de `authenticateJWT` / `requireTenant`.
+- Verificación en `auth.service.ts` (login).
+- Middleware de handshake en `socket.gateway.ts` y desconexión del room del tenant al suspender.
+- Interceptor en el `apiClient` web y pantalla de acceso no disponible (regla 7).
+- Documentar el código en `docs/api-contract.md`.
+
+### Componentes y servicios
+`requireActiveTenant`, `tenantAccess`, `auth.service`, `socket.gateway`, `tenant.service`
+(suspender/reactivar), `apiClient` web.
+
+### Consideraciones
+- Multi-tenant: el estado se lee por el `tenantId` del token.
+- El mensaje de la web puede ser el mismo de D7; sin enlaces de pago en el error (§5.3 de
+  `02-movil.md`).
+- Regla 8: nombres nuevos en inglés; el campo legado `estado` se lee solo en el borde.
+
+### Pruebas
+- Por estado de tenant (`prueba`, `activo`, `suspendido`) × estado de suscripción.
+- Rutas de billing accesibles con empresa suspendida.
+- Socket rechazado y desconexión al suspender.
+- Aislamiento: suspender A no afecta a B.
+
+### Dependencias
+Ninguna con la ruta móvil. La decide el equipo de la pasarela (§7).
+
+---
+
+## MOB-01 — Autenticación móvil: Bearer, refresh rotativo y revocación
+**Historia:** Como usuario de una empresa quiero iniciar sesión una vez en el móvil y mantener la
+sesión de forma segura para no tener que volver a entrar cada jornada.
+
+**Objetivo técnico.** `POST /api/auth/mobile/login`, `/refresh` y `/logout`; access token corto y
+refresh rotativo por dispositivo en la colección `refresh_tokens` (scoped). `authenticateJWT` acepta
+`Authorization: Bearer` además de la cookie y el CSRF no aplica a peticiones con Bearer. Se actualiza
+el ADR 0002.
+
+### Criterios de aceptación
+- `/api/auth/login` de la web no cambia: solo cookie.
+- `/api/auth/mobile/login` devuelve `{ accessToken, refreshToken, user }`; el superadmin recibe 403.
+- Las rutas protegidas aceptan Bearer; Bearer sin CSRF pasa; cookie sin CSRF sigue fallando.
+- Cada refresh entrega un par nuevo e invalida el anterior; reusar un refresh usado revoca la familia.
+- El refresh falla con usuario inactivo/eliminado o sesión revocada (ADR 0016). La verificación de
+  empresa suspendida se suma cuando exista HU-SAAS-06 (D14).
+- `/api/auth/mobile/logout` y la revocación de sesiones invalidan los refresh tokens del usuario.
+
+### Tareas
+- Modelo `RefreshToken` (scoped): `userId`, `deviceId`, `family`, `tokenHash` (SHA-256),
+  `expiresAt`, `usedAt`, `revokedAt`.
+- Servicio de emisión, rotación y detección de reutilización.
+- Modificar `authenticate-jwt.middleware.ts:15` (Bearer o cookie) y el middleware CSRF.
+- Rutas con Zod y controllers delgados.
+- Integrar con `session.service` (revocación del ADR 0016).
+- Revisar la clave del rate limit del login: con CGNAT de operadores móviles muchos usuarios comparten
+  IP.
+- Actualizar ADR 0002 y `docs/api-contract.md`.
+
+### Componentes y servicios
+`auth` feature, `authenticateJWT`, CSRF, `session.service`, `rate-limit.middleware`.
+
+### Consideraciones
+- Access token ~15 min, refresh ~30 días (valores por env).
+- Nunca guardar el refresh en claro ni loguearlo (HT-PAY-05: redacción de logs).
+- Dejar el refresh con un punto único de validación de acceso, para que HU-SAAS-06 solo tenga que
+  agregar ahí la verificación de empresa suspendida.
+
+### Pruebas
+- Rotación, reutilización, expiración y revocación.
+- CSRF con Bearer y con cookie.
+- Aislamiento: un refresh de A no sirve en B.
+
+### Dependencias
+ADR-0025.
+
+---
+
+## MOB-02 — Socket con Bearer y registro de dispositivos para push
+**Historia:** Como usuario móvil quiero recibir mensajes en vivo con la app abierta y que mi
+dispositivo quede registrado para recibir avisos cuando esté cerrada.
+
+**Objetivo técnico.** El gateway de Socket.IO acepta `handshake.auth.token` además de la cookie.
+Colección `device_tokens` (scoped) con alta y baja, e `IPushProvider` invocado por el worker en una
+cola `push` junto a `publishRealtime`.
+
+### Criterios de aceptación
+- Un socket con token válido en `handshake.auth.token` entra solo a los rooms de su empresa; sin token
+  o con token inválido se rechaza.
+- `POST /api/devices` registra o actualiza el dispositivo; `DELETE /api/devices/:id` lo da de baja.
+- Logout, revocación o eliminación del usuario borran sus `device_tokens`.
+- El worker envía push a los destinatarios sin frenar el tiempo real; los tokens inválidos que
+  reporta el proveedor se eliminan.
+- El payload solo lleva tipo de evento e IDs (D8). Empresas suspendidas no reciben push.
+
+### Tareas
+- Modificar `socket.gateway.ts:45`.
+- Modelo `DeviceToken` (scoped): `userId`, `platform`, `token`, `appVersion`, `lastSeenAt`.
+- Feature `devices` (6 archivos) con `findScoped` / `createScoped`.
+- `IPushProvider` + implementación; cola BullMQ `push` con reintentos.
+- Engancharlo en nuevo mensaje, asignación, traspaso y notificaciones.
+- Limpieza de tokens en logout, revocación y eliminación.
+
+### Componentes y servicios
+`socket.gateway`, `devices`, `notification`, worker BullMQ, `IPushProvider`.
+
+### Consideraciones
+- Elegir Expo Push Service o FCM/APNs directo en la spec (tercero que procesa datos, Ley 1581).
+- Nunca eventos de billing por push.
+
+### Pruebas
+- Handshake con y sin token; rooms por empresa.
+- Aislamiento de dispositivos y envíos entre empresas.
+
+### Dependencias
+MOB-01.
+
+---
+
+## MOB-03 — Paquetes `core` y `api-client` con transporte inyectable
+**Historia:** Como equipo de desarrollo quiero la lógica y el acceso al API en paquetes compartidos
+para escribir una sola vez lo que usan la web y el móvil.
+
+**Objetivo técnico.** Crear `packages/core` y `packages/api-client` con `HttpTransport` y dos
+implementaciones (`CookieCsrfTransport`, `BearerTransport` con `TokenStore` inyectable). Migrar solo
+auth, sesión y roles; el resto se extrae en MOB-06 y MOB-07.
+
+### Criterios de aceptación
+- Ambos paquetes compilan sin dependencias de DOM ni de React Native.
+- La web usa `api-client` para auth y sesión sin cambio de comportamiento.
+- El transporte Bearer renueva una sola vez ante varios 401 simultáneos y reintenta lo pendiente.
+- `TENANT_SUSPENDED` y la sesión revocada se emiten como un evento que cada app traduce a su pantalla.
+- Ningún módulo de billing se exporta desde `core` ni `api-client` (D6).
+- Web y móvil usan la misma versión de React.
+
+### Tareas
+- `package.json`, `tsconfig`, exports y tareas de Turborepo.
+- Mover a `core`: `lib/roles.ts`, formato, moneda, agenda y grupos de usuarios, con sus tests.
+- Implementar los dos transportes.
+- Mover a `shared` los esquemas Zod de auth y sesión.
+- Migrar la web en auth y sesión; guía de extracción en `apps/mobile/CLAUDE.md`.
+
+### Componentes y servicios
+`packages/shared`, `packages/core`, `packages/api-client`, `apps/frontend/src/api`.
+
+### Consideraciones
+- Regla 8: los paquetes nuevos en inglés; los campos legados solo en el borde.
+- Sin `any`; tipos de retorno explícitos.
+
+### Pruebas
+- Transporte: refresh concurrente, reintento, suspensión.
+- Build y lint de la web sin regresiones.
+
+### Dependencias
+ADR-0025 (MOB-01 para probar el Bearer de punta a punta).
+
+---
+
+## MOB-04 — App Expo en el monorepo con tema compartido
+**Historia:** Como equipo de desarrollo quiero la app Expo integrada al monorepo con el sistema de
+diseño del proyecto para construir pantallas consistentes con la web.
+
+**Objetivo técnico.** Crear `apps/mobile` (`@sofiapp/mobile`) con Expo, `expo-router` y dev builds;
+Metro configurado para pnpm; NativeWind con los tokens de la web; `react-native-reusables`; y el
+control de CI que prohíbe billing en `apps/mobile` (§5.1 de `02-movil.md`).
+
+### Criterios de aceptación
+- La app arranca en iOS y Android (dev build) e importa `shared`, `core` y `api-client`.
+- Una pantalla de muestra cambia entre light y dark según el sistema.
+- `typecheck`, `lint` y `test` de la app corren en Turborepo y CI.
+- CI falla si `apps/mobile/src` contiene `billing`, `wompi`, `/api/billing` o textos de precio.
+
+### Tareas
+- Scaffold; `app.config.ts` con variantes dev, staging y prod (bundle IDs distintos).
+- `metro.config.js` para monorepo; `node-linker=hoisted` solo si hace falta.
+- NativeWind y mapeo de tokens; componentes base de `react-native-reusables`.
+- Jest + RNTL, ESLint compartido, regla o script anti-billing.
+- `EXPO_PUBLIC_API_URL` por variante.
+
+### Consideraciones
+- Validar pronto el riesgo pnpm + Metro.
+
+### Pruebas
+- Render y tema; el script anti-billing falla con un caso de prueba.
+
+### Dependencias
+MOB-03.
+
+---
+
+## MOB-05 — Login, sesión segura, acceso, consentimiento de IA y borrado de cuenta
+**Historia:** Como usuario de una empresa quiero entrar al móvil con mis credenciales, mantener la
+sesión y entender cuándo no tengo acceso, para trabajar sin interrupciones.
+
+**Objetivo técnico.** Pantallas de login y restauración de sesión con `BearerTransport` y
+`expo-secure-store`; layouts protegidos en `expo-router`; pantalla única de acceso no disponible
+(D7); verificación de `minAppVersion`; aviso y consentimiento de IA (Apple 5.1.2); y solicitud de
+borrado de cuenta desde la app y desde una URL web pública (checklist de `02-movil.md` §4).
+
+### Criterios de aceptación
+- Login correcto lleva a la bandeja; refresh en `expo-secure-store`, access token solo en memoria.
+- Al reabrir la app la sesión se restaura sin pedir credenciales mientras el refresh sea válido.
+- El superadmin no puede entrar.
+- Con `TENANT_SUSPENDED`, usuario desactivado o sesión revocada se muestra *«Tu acceso no está
+  disponible. Contacta al administrador de tu empresa.»* con solo «Cerrar sesión».
+- **No hay ningún texto, aviso ni pantalla sobre la suscripción**, aunque esté `vencida` o por vencer.
+- Antes de usar la bandeja por primera vez, el usuario ve qué datos se envían al proveedor de IA y
+  acepta; la aceptación queda guardada con fecha y versión del texto.
+- Desde Ajustes se puede solicitar el borrado de la cuenta; el usuario principal no se borra por esta
+  vía (AUTH-05) y se le indica contactar a SofiApp.
+- Si la versión instalada es menor que `minAppVersion` se pide actualizar desde la tienda.
+- Cerrar sesión borra el refresh local, da de baja el dispositivo y llama a logout.
+
+### Tareas
+- Pantalla de login con esquema Zod compartido.
+- `SecureTokenStore`, store de sesión (Zustand) y `useMe`.
+- Layouts protegidos por rol; `AccessUnavailableScreen`.
+- Backend: `GET /api/app/config` con `minAppVersion` por plataforma.
+- Backend: registro de aceptación de IA (`ai_consents` scoped o campo en `User`).
+- Backend: solicitud de borrado (`POST /api/account/deletion-request`) que notifica al
+  administrador y la página web pública equivalente.
+- Textos revisados contra M2/M3.
+
+### Componentes y servicios
+`apps/mobile/app/(auth)` y `(app)`, `api-client`, `expo-secure-store`, `expo-application`,
+`/api/auth/mobile/*`, `/api/auth/me`, `users` (borrado, ADR 0016).
+
+### Consideraciones
+- Accesibilidad y light/dark.
+- Qué pasa con los datos al borrar (pregunta abierta de `02-movil.md` §7.1).
+
+### Pruebas
+- RNTL: login, restauración, acceso no disponible, consentimiento, versión mínima.
+- Maestro: login → bandeja → logout.
+- Backend: aislamiento de consentimientos y solicitudes de borrado.
+
+### Dependencias
+MOB-01, MOB-04.
+
+---
+
+## MOB-06 — Bandeja e hilo en lectura con tiempo real
+**Historia:** Como asesor quiero ver mis conversaciones y sus mensajes en el móvil actualizados en
+vivo para atender a los clientes desde cualquier lugar.
+
+**Objetivo técnico.** Extraer a `api-client` los hooks de bandeja y mensajes, migrando la web a
+ellos; pantallas con FlashList; Socket.IO con token y reconexión; `focusManager` ↔ `AppState` y
+`onlineManager` ↔ NetInfo.
+
+### Criterios de aceptación
+- La bandeja muestra solo lo que el rol puede ver (reglas del backend), con filtros y paginación.
+- El hilo muestra texto, imagen, video, documento y nota de voz con URL firmadas.
+- Un mensaje nuevo aparece en vivo; al volver a primer plano se refresca todo.
+- Sin red se muestra un estado offline claro.
+- Desplazarse por 1.000 mensajes se mantiene fluido en un equipo de gama media.
+
+### Tareas
+- Extraer `useConversations`, `useMessages`, filtros y tipos; migrar la web.
+- Cliente Socket.IO móvil con renovación de token.
+- Burbujas por tipo de media (`expo-image`, `expo-audio`, `expo-video`); estados vacío, carga, error.
+
+### Pruebas
+- Hooks compartidos, RNTL de listas; Maestro: abrir conversación.
+
+### Dependencias
+MOB-02, MOB-05.
+
+---
+
+## MOB-07 — Envío de mensajes y acciones de la conversación
+**Historia:** Como asesor quiero responder desde el móvil con texto, archivos, notas de voz y
+plantillas, y gestionar la conversación, para atender sin depender del computador.
+
+**Objetivo técnico.** `Idempotency-Key` en el backend para el envío (D11); extracción de los hooks de
+envío, asignación, etiquetas y etapa; compositor móvil con `expo-image-picker`,
+`expo-document-picker` y grabación AAC con `expo-audio`; mecanismo para reportar contenido de IA
+(Google Play).
+
+### Criterios de aceptación
+- Se envían texto, imagen, video, documento y nota de voz con estado «enviando» → confirmado.
+- Un reintento con la misma `Idempotency-Key` produce un solo mensaje en WhatsApp.
+- Con la ventana de 24 h cerrada solo se permiten plantillas HSM con sus variables.
+- Se puede asignar, traspasar (destinos de AUTH-06), editar etiquetas y cambiar la etapa del lead con
+  un selector.
+- Un mensaje generado por la IA se puede reportar como ofensivo o incorrecto, y el reporte queda
+  registrado para el administrador.
+- Límites de tamaño y tipo de archivo iguales a los de la web, avisados antes de enviar.
+
+### Tareas
+- Backend: idempotencia en Redis (clave + `tenantId` + `userId`, TTL).
+- Backend: `POST /api/messages/:id/report` (scoped) si no existe un mecanismo equivalente.
+- Extraer hooks de `message`, `handoff`, `tags` y `lead`.
+- Compositor, adjuntos, grabadora con permisos justificados; selector de plantillas.
+- Cola local de envíos pendientes sin red.
+
+### Pruebas
+- Idempotencia y aislamiento de claves; aislamiento de reportes.
+- RNTL del compositor; Maestro: enviar texto y nota de voz.
+
+### Dependencias
+MOB-06.
+
+---
+
+## MOB-08 — Notificaciones push de extremo a extremo y observabilidad
+**Historia:** Como asesor quiero recibir un aviso cuando me llega un mensaje o me asignan una
+conversación con la app cerrada, y abrir directo esa conversación, para no perder clientes.
+
+**Objetivo técnico.** `expo-notifications` con el registro de MOB-02; deep links de `expo-router`
+desde el push; refresco al abrir; Sentry con limpieza de datos personales.
+
+### Criterios de aceptación
+- El permiso de notificaciones se pide con contexto, no en el primer arranque.
+- Con la app en segundo plano llega un aviso genérico («Nuevo mensaje de un contacto») sin contenido
+  sensible en la pantalla bloqueada.
+- Tocar el push abre la conversación tras validar la sesión; la bandeja se vuelve a pedir al servidor.
+- Ningún push habla de pagos, planes o renovación, ni abre rutas de billing.
+- Los errores de JS y nativos llegan a Sentry sin datos personales.
+
+### Tareas
+- Permisos, canales de Android, categorías de iOS, badge de no leídos.
+- Manejadores de push recibido y tocado; deep link `/conversations/[id]`.
+- `@sentry/react-native` con source maps en EAS.
+
+### Pruebas
+- Dispositivos reales iOS y Android; Maestro para el deep link.
+
+### Dependencias
+MOB-02, MOB-07.
+
+---
+
+## MOB-09 — Publicación en tiendas, EAS y actualizaciones OTA
+**Historia:** Como dueño del producto quiero publicar la app en App Store y Google Play y corregir
+errores sin esperar revisiones para entregar el móvil a todas las empresas.
+
+**Objetivo técnico.** Perfiles de EAS Build y Submit, canales de EAS Update ligados a
+`runtimeVersion`, fichas de tienda y el checklist completo de `02-movil.md` §4, re-verificando las
+políticas a la fecha de envío.
+
+### Criterios de aceptación
+- Builds firmados de producción desde CI para iOS y Android.
+- Una corrección de JS por EAS Update llega solo a binarios con `runtimeVersion` compatible, y nunca
+  agrega funciones ni billing (límite de OTA de Apple).
+- Cuenta demo activa durante toda la revisión, con datos ficticios.
+- Notas al revisor: CRM B2B contratado fuera de la app, sin compras.
+- Checklist de `02-movil.md` §4 completo: privacidad, App Privacy y privacy manifest, Data Safety,
+  borrado de cuenta, uso de IA, permisos, soporte y target API level.
+- Política de pagos de Apple (3.1.1, 3.1.3) y Google Play revisada y fechada en `02-movil.md`.
+
+### Tareas
+- `eas.json`; credenciales de Apple y Google como organización (M6); APNs y FCM.
+- Estrategia de `runtimeVersion` y actualización de `minAppVersion` al publicar cambios nativos.
+- Capturas, textos, íconos, categoría y nombre comercial (`02-movil.md` §7.3).
+- TestFlight y prueba interna de Play con una empresa piloto.
+
+### Dependencias
+MOB-08.
+
+---
+
+## 6. Controles y trazabilidad
+
+| Riesgo | Control | Spec |
+|---|---|---|
+| La tienda rechaza la app por llamar a pagar | D6/D7, lint anti-billing en CI, textos revisados | MOB-04, MOB-05, MOB-09 |
+| Robo de token en la web por exponerlo en el cuerpo | Login móvil separado; la web sigue con cookie | MOB-01 |
+| Robo o reuso de refresh token | Hash, rotación y revocación de familia | MOB-01 |
+| Empresa suspendida sigue operando (hoy también en la web) | Fuera de la ruta: `TENANT_SUSPENDED` en API, login, refresh y socket; el móvil ya lo reconoce | HU-SAAS-06 (equipo de la pasarela), MOB-03, MOB-05 |
+| Datos sensibles en la pantalla bloqueada o en un tercero de push | Payload solo con IDs | MOB-02, MOB-08 |
+| Mensaje de WhatsApp duplicado por reintento | `Idempotency-Key` | MOB-07 |
+| Clientes viejos rompen tras un cambio del API | `minAppVersion` y API retrocompatible | MOB-05, MOB-09 |
+| Fuga entre empresas en `refresh_tokens`, `device_tokens` o consentimientos | Repositorio scoped y tests de aislamiento | MOB-01, MOB-02, MOB-05 |
+| Metro no resuelve paquetes enlazados de pnpm | Validación temprana; `hoisted` solo si hace falta | MOB-04 |
+| Dos instancias de React | Misma versión en web y móvil | MOB-03 |
+| El push no llega | La bandeja se vuelve a pedir al abrir | MOB-06, MOB-08 |
+
+---
+
+## 7. Preguntas abiertas
+
+- ~~**ADR-0025:** ¿quién usa la app?~~ Todos los roles de empresa (D9, decidido el 2026-12-03).
+- **HU-SAAS-06 (equipo de la pasarela, no bloquea la ruta):** ¿la suspensión manual bloquea el
+  acceso? El plan 04 dejó `requireActiveTenant` sin aplicar pensando en el paywall; la propuesta
+  bloquea solo `suspendido`.
+- **HU-SAAS-06 (equipo de la pasarela):** con la empresa suspendida, ¿los mensajes entrantes de Meta
+  se guardan sin activar IA ni flujos? Propuesta: sí, para no perder datos de los clientes finales.
+- **MOB-02:** ¿Expo Push Service o FCM/APNs directo?
+- **MOB-05:** ¿qué pasa con los datos al borrar una cuenta (asesor frente a usuario principal)?
+  (`02-movil.md` §7.1).
+- **MOB-09:** nombre comercial y categoría en las tiendas (`02-movil.md` §7.3); fecha del trámite
+  D-U-N-S (§7.4).
+- ~~**Ubicación del plan.**~~ Movido a `docs/plans/05-app-movil.md` en ADR-0025.
