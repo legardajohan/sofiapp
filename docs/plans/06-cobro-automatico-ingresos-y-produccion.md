@@ -6,7 +6,7 @@
 > `-quick`), a mano o con `/orchestrator-run`. No redefine reglas: manda el `CLAUDE.md` raíz,
 > `docs/multi-tenancy.md` y los ADR 0005, 0020, 0021, 0022, 0023, 0024 y 0025.
 
-**Estado:** borrador
+**Estado:** aprobado
 
 ## 1. Objetivo y límites
 
