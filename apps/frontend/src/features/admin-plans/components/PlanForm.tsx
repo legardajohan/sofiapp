@@ -183,7 +183,10 @@ export function PlanForm({ plan, onSuccess, onCancel, currentFeaturedName }: Pro
             const hintId = `precio-${periodo}-hint`;
             return (
               <div key={periodo} className="space-y-1.5">
-                <Label htmlFor={`precio-${periodo}`}>{PERIODO_LABELS[periodo]}</Label>
+                <Label htmlFor={`precio-${periodo}`}>
+                  {PERIODO_LABELS[periodo]}{' '}
+                  <span className="text-xs font-normal text-muted-foreground">(COP, IVA incluido)</span>
+                </Label>
                 <Input
                   id={`precio-${periodo}`}
                   inputMode="decimal"
@@ -206,7 +209,7 @@ export function PlanForm({ plan, onSuccess, onCancel, currentFeaturedName }: Pro
                     ? `Mínimo $${MIN_PRICE_LABEL} COP`
                     : valid
                       ? formatCurrency(Number(value), 'COP')
-                      : 'COP, IVA incluido'}
+                      : null}
                 </p>
               </div>
             );

@@ -81,7 +81,7 @@ describe('PlanForm minimum price (HU-SAAS-06)', () => {
     const onSuccess = vi.fn();
     renderForm({ plan: existing, onSuccess });
 
-    const input = screen.getByLabelText('Mensual');
+    const input = screen.getByLabelText(/^Mensual/);
     await user.clear(input);
     await user.type(input, '49');
 
@@ -96,7 +96,7 @@ describe('PlanForm minimum price (HU-SAAS-06)', () => {
     const onSuccess = vi.fn();
     renderForm({ plan: existing, onSuccess });
 
-    const input = screen.getByLabelText('Mensual');
+    const input = screen.getByLabelText(/^Mensual/);
     await user.clear(input);
     await user.type(input, '10000');
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
