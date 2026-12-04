@@ -95,8 +95,8 @@ export function PlanCard(props: PlanCardProps): React.ReactElement {
         onClick={selectable ? handleClick : undefined}
         className={cn(
           'flex h-full min-w-0 flex-col gap-4 rounded-2xl bg-card p-6 transition-[border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none',
-          selectable && !disabled && !selected && 'cursor-pointer hover:border-muted-foreground/40',
-          selectable && !disabled && selected && 'cursor-pointer',
+          selectable && !disabled && 'cursor-pointer',
+          selectable && !disabled && !selected && 'hover:border-muted-foreground/40',
           selected && 'border-primary ring-1 ring-inset ring-primary',
           selected && plan.featured && 'featured-glow-sweep',
           disabled && 'cursor-not-allowed opacity-60',
