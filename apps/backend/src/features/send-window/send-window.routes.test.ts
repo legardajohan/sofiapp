@@ -22,6 +22,7 @@ import app from '../../app.js';
 import { AuditEvent } from '../audit/audit.model.js';
 import { SendWindowConfig } from './send-window.model.js';
 import { CONFIG_DEFECTO, type IPoliticaVentana } from './send-window.types.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CSRF = 'test-csrf-token';
@@ -52,6 +53,7 @@ describe('/api/send-window', () => {
   beforeEach(async () => {
     await SendWindowConfig.syncIndexes();
     tenantId = new Types.ObjectId().toString();
+    await enableTenantForTest(tenantId);
     token = makeToken(tenantId);
     publicarInterno.mockClear();
   });

@@ -22,6 +22,7 @@ import { extraerDatosSiHaceFalta } from '../features/ai/ai-extract.service.js';
 import { clasificarTemaSiHaceFalta } from '../features/ai/ai-topic.service.js';
 import { construirHistorial } from '../features/ai/ai-shared.js';
 import { MENSAJE_FALLO } from './ai-reply.messages.js';
+import { isTenantEnabledForJob } from './tenant-gate.js';
 import { descartarIaPorVentana } from './ai-ventana.js';
 import {
   aperturaDeError,
@@ -170,6 +171,9 @@ async function ejecutarAutoReply(data: AiReplyJobData): Promise<ChatTurn[] | nul
  * Un único punto de enganche, en vez de repetirlo antes de cada uno de los seis `return` del ciclo.
  */
 export async function processAiReplyJob(data: AiReplyJobData): Promise<void> {
+  // ADR 0025 §5: a tenant without a current plan does not spend LLM or send anything.
+  if (!(await isTenantEnabledForJob('ai-reply', data.tenantId))) return;
+
   const historial = await ejecutarAutoReply(data);
   if (!historial) return;
 

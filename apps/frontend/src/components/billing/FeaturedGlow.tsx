@@ -22,7 +22,7 @@ export function FeaturedGlow({
 }: FeaturedGlowProps): React.ReactElement {
   return (
     <div
-      className={cn('relative rounded-2xl', active && 'featured-glow', className)}
+      className={cn('relative min-w-0 rounded-2xl', active && 'featured-glow', className)}
       data-featured={active ? 'true' : undefined}
     >
       {active && (

@@ -4,6 +4,7 @@
  * En archivo aparte de `inbound-message.processor.test.ts` porque necesita un mock extra de la cola
  * de media; los casos de HU-IA-02 siguen donde estaban.
  */
+import { enableTenantForTest } from '../features/billing/billing.test-helpers.js';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Types } from 'mongoose';
 
@@ -102,6 +103,7 @@ async function crearTenantConCanal(): Promise<Types.ObjectId> {
     accessTokenEnc: 'x',
     activo: true,
   });
+  await enableTenantForTest(tenant._id.toString());
   return tenant._id as Types.ObjectId;
 }
 

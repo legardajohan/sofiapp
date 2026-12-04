@@ -26,9 +26,18 @@ vi.mock('../features/campaign/campaign.service.js', async (original) => {
 import { processCampaignJob } from './campaign-broadcast.processor.js';
 import { applyDeliveryStatusToRecipient } from '../features/campaign/campaign.service.js';
 import type { LeanCampaignRecipient } from '../features/campaign/campaign.types.js';
+import { enableTenantForTest } from '../features/billing/billing.test-helpers.js';
 
 const tenantA = new Types.ObjectId();
+
+beforeEach(async () => {
+  await enableTenantForTest(tenantA.toString());
+});
 const tenantB = new Types.ObjectId();
+
+beforeEach(async () => {
+  await enableTenantForTest(tenantB.toString());
+});
 const tagId = new Types.ObjectId();
 
 const PRESUPUESTO = {

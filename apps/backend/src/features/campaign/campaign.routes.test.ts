@@ -33,6 +33,7 @@ import { encrypt } from '../../utils/crypto.util.js';
 import { MetaIntegration } from '../channel/channel.model.js';
 import { Cliente } from '../cliente/cliente.model.js';
 import { Campaign } from './campaign.model.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CSRF = 'test-csrf-token';
@@ -54,6 +55,10 @@ function auth(req: request.Test, tenantId: string, rol = 'admin'): request.Test 
 
 describe('HU-MARK-01 — contrato HTTP de /api/campaigns', () => {
   const tenantId = new Types.ObjectId();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantId.toString());
+  });
 
   beforeEach(async () => {
     await Promise.all([Campaign.deleteMany({}), Cliente.deleteMany({}), MetaIntegration.deleteMany({})]);
@@ -84,7 +89,7 @@ describe('HU-MARK-01 — contrato HTTP de /api/campaigns', () => {
   it('con rol distinto de admin → 403', async () => {
     const res = await request(app)
       .get('/api/campaigns')
-      .set('Cookie', `token=${token(new Types.ObjectId().toString(), 'superadmin')}`);
+      .set('Cookie', `token=${token(tenantId.toString(), 'superadmin')}`);
     expect(res.status).toBe(403);
   });
 

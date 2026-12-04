@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   authorizeRolEmpresa,
@@ -28,6 +29,7 @@ router.get(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   flowRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(listFlowsSchema),
@@ -38,6 +40,7 @@ router.post(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   flowRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(createFlowSchema),
@@ -50,6 +53,7 @@ router.get(
   '/reminder',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   flowRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(getReminderSchema),
@@ -60,6 +64,7 @@ router.put(
   '/reminder',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   flowRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(updateReminderSchema),
@@ -70,6 +75,7 @@ router.get(
   '/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   flowRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(getFlowSchema),
@@ -80,6 +86,7 @@ router.put(
   '/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   flowRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(updateFlowSchema),

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   authorizeRolEmpresa,
@@ -39,6 +40,7 @@ router.get(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   validate(listUsersSchema),
   asyncHandler(listUsersController),
@@ -52,6 +54,7 @@ router.get(
   '/manage',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   ...gestion,
   validate(manageUsersSchema),
   asyncHandler(manageUsersController),
@@ -62,6 +65,7 @@ router.get(
   '/cupo',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   ...gestion,
   validate(cupoUsuariosSchema),
   asyncHandler(cupoUsuariosController),
@@ -71,6 +75,7 @@ router.get(
   '/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   ...gestion,
   validate(getUserSchema),
   asyncHandler(getUserController),
@@ -80,6 +85,7 @@ router.post(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   ...gestion,
   validate(createUserSchema),
   asyncHandler(createUserController),
@@ -89,6 +95,7 @@ router.patch(
   '/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   ...gestion,
   validate(updateUserSchema),
   asyncHandler(updateUserController),
@@ -98,6 +105,7 @@ router.patch(
   '/:id/estado',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   ...gestion,
   validate(setUserEstadoSchema),
   asyncHandler(setUserEstadoController),
@@ -107,6 +115,7 @@ router.post(
   '/:id/password',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   ...gestion,
   validate(resetUserPasswordSchema),
   asyncHandler(resetUserPasswordController),
@@ -117,6 +126,7 @@ router.delete(
   '/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   ...gestion,
   validate(deleteUserSchema),
   asyncHandler(deleteUserController),

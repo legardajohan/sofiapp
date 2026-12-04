@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   authorizeRolEmpresa,
@@ -30,6 +31,7 @@ router.get(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   handoffRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(getHandoffSettingsSchema),
@@ -42,6 +44,7 @@ router.get(
   '/asesores/metricas',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   handoffRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(asesorMetricasSchema),
@@ -52,6 +55,7 @@ router.put(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   handoffRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(updateHandoffSettingsSchema),

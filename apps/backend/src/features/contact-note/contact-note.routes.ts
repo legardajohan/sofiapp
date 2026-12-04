@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   ROLES_DATOS_SENSIBLES,
@@ -33,6 +34,7 @@ router.post(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   ...notasRoles,
   validate(createNotaSchema),
   asyncHandler(createNotaController),
@@ -42,6 +44,7 @@ router.get(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   ...notasRoles,
   validate(listNotasSchema),
   asyncHandler(listNotasController),
@@ -52,6 +55,7 @@ router.patch(
   '/:notaId',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   ...notasRoles,
   validate(updateNotaSchema),
   asyncHandler(updateNotaController),
@@ -61,6 +65,7 @@ router.delete(
   '/:notaId',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   ...notasRoles,
   validate(deleteNotaSchema),
   asyncHandler(deleteNotaController),

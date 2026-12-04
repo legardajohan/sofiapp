@@ -1,5 +1,7 @@
 import { Outlet } from 'react-router-dom';
 import { AppSidebar } from '@/components/layout/AppSidebar';
+import { Loading } from '@/components/Loading';
+import { RequireCurrentSubscription } from '@/components/RequireCurrentSubscription';
 import { useNotificationsRealtime } from '@/features/notifications/hooks/useNotificationsRealtime';
 import { useActivityHeartbeat } from '@/features/activity/hooks/useActivityHeartbeat';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
@@ -7,22 +9,32 @@ import { Toaster } from '@/components/ui/sonner';
 import { useOrganizadorRealtime } from '@/features/organizador/hooks/useOrganizadorRealtime';
 import { RecordatoriosStack } from '@/features/organizador/components/RecordatoriosStack';
 import { GestionPendienteDialogs } from '@/features/organizador/components/GestionPendienteDialogs';
-
 import { BillingNoticeBanner } from '@/features/billing/components/BillingNoticeBanner';
+import { SubscriptionRequiredScreen } from '@/features/billing/components/SubscriptionRequiredScreen';
+import { useSubscriptionGate } from '@/features/billing/hooks/useSubscriptionGate';
+import { useSubscriptionRequiredSignal } from '@/features/billing/hooks/useSubscriptionRequiredSignal';
 
-export function AppLayout(): React.ReactElement {
-  // Dueño de la conexión Socket.IO a nivel de sesión (HU-NOTIF-01): se monta una vez aquí, no en
-  // `/inbox`, para que las notificaciones lleguen desde cualquier pantalla.
+/**
+ * Session-level hooks. Not mounted while the tenant is locked: every endpoint behind them answers
+ * 402 (ADR 0025), so mounting them would fire requests in a loop.
+ */
+function SessionEffects(): null {
+  // Owner of the Socket.IO connection at session level (HU-NOTIF-01): mounted here, not in `/inbox`,
+  // so notifications arrive from any screen.
   useNotificationsRealtime();
-  // Tiempo activo del asesor (HU-REP-06): una vez por sesión, por el mismo motivo.
+  // Advisor active time (HU-REP-06): once per session, for the same reason.
   useActivityHeartbeat();
-  // Recordatorios del Organizador (HU-PDF-02): mismo socket de sesión, pila persistente y modales
-  // de cerrar/posponer disponibles desde cualquier pantalla.
+  // Organizador reminders (HU-PDF-02): same session socket.
   useOrganizadorRealtime();
+  return null;
+}
 
+/** Same tree for locked and open so the Toaster survives the unlock (the "plan active" toast). */
+function AppShell({ locked }: { locked: boolean }): React.ReactElement {
   return (
     <SidebarProvider>
-      <AppSidebar />
+      {!locked && <SessionEffects />}
+      <AppSidebar locked={locked} />
       {/* `min-w-0` permite que el contenedor encoja: sin él, una tabla ancha no hace scroll
           interno y se sobrepone al sidebar (regla de min-width de flexbox). */}
       <SidebarInset className="min-w-0">
@@ -33,14 +45,30 @@ export function AppLayout(): React.ReactElement {
           <SidebarTrigger />
         </header>
         {/* Billing strip for the principal user (HU-BILL-09): outside <main> so it never scrolls. */}
-        <BillingNoticeBanner />
+        {!locked && <BillingNoticeBanner />}
         <main className="min-w-0 flex-1 overflow-auto p-6">
-          <Outlet />
+          {locked ? (
+            <RequireCurrentSubscription>
+              <Outlet />
+            </RequireCurrentSubscription>
+          ) : (
+            <Outlet />
+          )}
         </main>
       </SidebarInset>
-      <RecordatoriosStack />
-      <GestionPendienteDialogs />
+      {!locked && <RecordatoriosStack />}
+      {!locked && <GestionPendienteDialogs />}
       <Toaster />
     </SidebarProvider>
   );
+}
+
+export function AppLayout(): React.ReactElement {
+  // A 402 SUBSCRIPTION_REQUIRED anywhere revalidates the session, also while locked.
+  useSubscriptionRequiredSignal();
+  const gate = useSubscriptionGate();
+
+  if (gate === 'loading') return <Loading />;
+  if (gate === 'locked-member') return <SubscriptionRequiredScreen />;
+  return <AppShell locked={gate === 'locked-principal'} />;
 }

@@ -14,7 +14,10 @@ import {
 } from '../api.js';
 import { useCheckoutStore } from '../useCheckoutStore.js';
 import { useAuthStore } from '@/stores/authStore';
+import { fetchMe } from '@/features/auth/api';
 import { CATALOG, COMPLETE_PROFILE, NO_PLAN, PAYMENTS, TERMS, activeSubscription } from '../billing.test-fixtures.js';
+
+vi.mock('@/features/auth/api', () => ({ fetchMe: vi.fn(), logout: vi.fn() }));
 
 vi.mock('../api.js', () => ({
   fetchAttemptStatus: vi.fn(),
@@ -81,6 +84,7 @@ beforeEach(() => {
   vi.mocked(fetchTerms).mockResolvedValue(TERMS);
   vi.mocked(fetchPayments).mockResolvedValue(PAYMENTS);
   vi.mocked(fetchSubscription).mockResolvedValue(NO_PLAN);
+  vi.mocked(fetchMe).mockResolvedValue({ subscriptionRequired: false } as never);
 });
 
 describe('BillingNoticeBanner', () => {
@@ -170,6 +174,15 @@ describe('BillingNoticeBanner', () => {
     await waitFor(() => expect(fetchSubscription).toHaveBeenCalled());
     expect(region()).toBeNull();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('is hidden while the tenant is locked (HU-BILL-11 CA 13)', async () => {
+    vi.mocked(fetchMe).mockResolvedValue({ subscriptionRequired: true } as never);
+    mount();
+    await waitFor(() => expect(fetchMe).toHaveBeenCalled());
+    await waitFor(() => expect(fetchSubscription).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(region()).toBeNull();
   });
 
   it('is a non-modal region (CA 10)', async () => {

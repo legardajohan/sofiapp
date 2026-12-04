@@ -29,6 +29,7 @@ import { WhatsAppTemplate } from '../whatsapp-template/whatsapp-template.model.j
 import { setMediaStorageForTests, type IMediaStorage } from '../../integrations/storage/index.js';
 import { firmarUrlMedia } from '../media/media.token.js';
 import { Campaign } from './campaign.model.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CSRF = 'test-csrf-token';
@@ -70,6 +71,10 @@ function enUnaHora(): string {
 
 describe('HU-MARK-03 — contrato HTTP del programador de campañas', () => {
   const tenantId = new Types.ObjectId();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantId.toString());
+  });
   let templateId: string;
 
   beforeEach(async () => {

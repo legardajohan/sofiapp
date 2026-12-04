@@ -1,6 +1,7 @@
 import { Router, type Router as ExpressRouter } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   authorizeRolEmpresa,
@@ -27,6 +28,7 @@ router.post(
   '/documents',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(createDocumentSchema),
@@ -37,6 +39,7 @@ router.get(
   '/documents',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(listDocumentsSchema),
@@ -47,6 +50,7 @@ router.patch(
   '/documents/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(updateDocumentSchema),
@@ -57,6 +61,7 @@ router.delete(
   '/documents/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(deleteDocumentSchema),

@@ -17,7 +17,6 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TenantUsagePanel } from '../components/TenantUsagePanel.js';
 import { getAdminPlans } from '../../../api/admin-plans.js';
-import { formatDate } from '../../billing/lib/format.js';
 import type { CreateTenantPayload, UpdateTenantPayload, ITenant } from '../types/index.js';
 
 /** Backend message of a failed request, if the error carries one. */
@@ -77,12 +76,9 @@ export function AdminTenantsPage(): React.ReactElement {
 
   const createMutation = useMutation({
     mutationFn: createAdminTenant,
-    onSuccess: (created) => {
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin-tenants'] });
-      const until = created.subscription?.vigenciaHasta;
-      toast.success(
-        until ? `Empresa creada con plan vigente hasta el ${formatDate(until)}` : 'Empresa creada en prueba',
-      );
+      toast.success('Empresa creada. Su usuario principal ya puede entrar a pagar el plan.');
       closeModal();
     },
   });
@@ -195,7 +191,6 @@ export function AdminTenantsPage(): React.ReactElement {
           </DialogHeader>
           <TenantForm
             tenant={tenantEditing ?? undefined}
-            plans={activePlans}
             onSuccess={handleFormSuccess}
             onCancel={closeModal}
           />

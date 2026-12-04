@@ -1,9 +1,10 @@
-import { vi, describe, it, expect } from 'vitest';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { Types } from 'mongoose';
 import { Cliente } from '../cliente/cliente.model.js';
 import { revokeUserSessions } from '../auth/session.service.js';
 import { UserModel } from './user.model.js';
 import { crearClienteAsignado, crearUsuario, llamar, tokenDe } from './user.test-helpers.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 // Test de aislamiento obligatorio (docs/multi-tenancy.md §8) de la gestión de usuarios — AUTH-03.
 vi.mock('../../realtime/realtime.publisher.js', () => ({ publishRealtime: vi.fn(), subscribeRealtime: vi.fn() }));
@@ -16,7 +17,15 @@ const { default: app } = await import('../../app.js');
 
 describe('users — aislamiento multi-tenant (gestión, AUTH-03)', () => {
   const tA = new Types.ObjectId().toString();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tA);
+  });
   const tB = new Types.ObjectId().toString();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tB);
+  });
 
   it('GET/PATCH/estado/password sobre un usuario de otro tenant → 404 sin cambios', async () => {
     const ownerA = await crearUsuario(tA, { nombre: 'Owner A' });

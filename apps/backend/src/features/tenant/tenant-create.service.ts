@@ -3,7 +3,6 @@ import bcrypt from 'bcrypt';
 import { Tenant } from './tenant.model.js';
 import { UserModel } from '../users/user.model.js';
 import { createScoped } from '../../repositories/base.repository.js';
-import { assertWithinQuota } from '../usage/usage.service.js';
 import { seedSemaforoTags } from '../../seed/seed-semaforo-tags.js';
 import { seedContactOptions } from '../../seed/seed-contact-options.js';
 import { seedEstados } from '../../seed/seed-estados.js';
@@ -11,41 +10,30 @@ import { seedSemaforos } from '../../seed/seed-semaforos.js';
 import { AppError } from '../../utils/AppError.js';
 import { logger } from '../../utils/logger.js';
 import { seedPresetDocuments } from '../kb/kb.service.js';
-import { applyManualActivation } from '../billing/subscription.service.js';
-import type { IActivationResult } from '../billing/billing.types.js';
-import { buildPlanAssignment, getTenantById } from './tenant.service.js';
-import type { CreateTenantDTO, IPlanAssignment, ICreateTenantResponse } from './tenant.types.js';
+import { getTenantById } from './tenant.service.js';
+import type { CreateTenantDTO, ITenantResponse } from './tenant.types.js';
 
 /**
- * Creates a company. With `dto.plan` creating = activating (HU-SAAS-05 D6): the subscription is
- * written with the same core as the manual activation, in the SAME transaction, so a tenant never
- * gets a plan without a subscription. The initial user is created AFTER the activation so the quotas
- * (`assertWithinQuota`) see the plan. Lives apart from `tenant.service.ts` because it imports the
- * subscription service, which already imports `tenant.service` (no import cycle).
+ * Creates a company WITHOUT a plan (HU-SAAS-06, ADR 0025): it is born in `prueba`, with no
+ * subscription, and its principal user is created in the SAME transaction, so there is never a
+ * company nobody can log into. The principal is the one who enters to pay the plan. The manual
+ * activation stays at `PATCH /:id/plan`. No seat quotas here: a company without a plan has none.
  */
 export async function createTenant(
   dto: CreateTenantDTO,
   actorId: string,
-): Promise<ICreateTenantResponse> {
+): Promise<ITenantResponse> {
   const existing = await Tenant.findOne({ slug: dto.slug }).lean();
   if (existing) {
     throw new AppError('El slug ya está en uso.', 409);
   }
 
-  // Outside the transaction: it reads the TRM and settings.
-  const assignment: IPlanAssignment | null = dto.plan
-    ? await buildPlanAssignment(dto.plan.planId, { requireActive: true })
-    : null;
-  const now = new Date();
-
   let createdTenantId: string | null = null;
-  let activation: IActivationResult | null = null;
 
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
-      activation = null;
-      // No `planId` here: the plan only lands through the activation core below.
+      // No `planId`: the plan only lands when it is paid or activated by hand.
       const [tenant] = await Tenant.create(
         [
           {
@@ -61,28 +49,9 @@ export async function createTenant(
       if (!tenant) throw new AppError('Error al crear la empresa.', 500);
       const tenantId = tenant._id.toString();
 
-      if (dto.plan && assignment) {
-        activation = await applyManualActivation(
-          tenantId,
-          {
-            planId: dto.plan.planId,
-            period: dto.plan.period,
-            actorId,
-            assignment,
-            now,
-          },
-          session,
-        );
-      }
-
-      if (dto.adminUser) {
-        // Seat quotas: the initial admin occupies a seat. No-ops while the company has no plan.
-        // `session` is required: the new tenant and its plan are not committed outside this
-        // transaction yet.
-        await assertWithinQuota(tenantId, 'usuarios', session);
-        await assertWithinQuota(tenantId, 'administradores', session);
-        const passwordHash = await bcrypt.hash(dto.adminUser.password, 10);
-        // AUTH-04: the initial user is born Administrador, through the scoped repository.
+      const passwordHash = await bcrypt.hash(dto.adminUser.password, 10);
+      // AUTH-04: the initial user is born Administrador, through the scoped repository.
+      try {
         await createScoped(
           UserModel,
           tenant._id,
@@ -99,6 +68,12 @@ export async function createTenant(
           },
           { session },
         );
+      } catch (err) {
+        // Email already used by another user: abort the transaction (no tenant, no user) with a 409.
+        if ((err as { code?: number } | null)?.code === 11000) {
+          throw new AppError('El email ya está en uso.', 409);
+        }
+        throw err;
       }
 
       createdTenantId = tenantId;
@@ -125,7 +100,6 @@ export async function createTenant(
   await seedSemaforos(tenantId); // HU-CRM-04
 
   const created = await getTenantById(tenantId);
-  const finalActivation = activation as IActivationResult | null;
-  logger.info('tenant: created', { tenantId, withPlan: finalActivation !== null, actorId });
-  return { ...created, subscription: finalActivation?.subscription ?? null };
+  logger.info('tenant: created', { tenantId, actorId });
+  return created;
 }

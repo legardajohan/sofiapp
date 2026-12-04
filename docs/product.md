@@ -23,8 +23,18 @@ personalizados por tenant**, no como columnas fijas del esquema.
 - Aislamiento de datos por discriminador `tenantId` (base compartida, esquema compartido).
 - Dominio único (p. ej. `sofiapp.com`). El tenant del usuario se resuelve en el login a partir
   del JWT; **no** hay subdominios por empresa.
-- **Activación de planes 100% manual** por el Superadministrador (sin pasarela de cobro de
-  suscripción en el MVP).
+- **Pago primero** (ADR 0025, sustituye a la activación 100 % manual del MVP). El alta es así:
+  1. El Superadministrador crea la empresa y su **usuario principal**, sin plan.
+  2. El usuario principal entra y aterriza en Facturación, con el resto de la app deshabilitado.
+  3. Elige su plan y periodo y paga en Wompi (ADR 0021).
+  4. El pago aprobado activa la suscripción y se habilita todo: si la empresa aún no conectó
+     WhatsApp, la lleva a configurarlo; si ya lo hizo, al inicio.
+- **Sin suscripción vigente no se opera.** No hay periodo de gracia ni prueba gratuita. Una empresa
+  sin plan o con el plan vencido solo puede pagar: el principal ve Facturación; el resto de sus
+  usuarios ve «Tu empresa no tiene un plan activo, contacta a tu administrador». Los mensajes de sus
+  clientes se siguen guardando, pero la IA no responde y las campañas no salen.
+- La **activación manual** del Superadministrador («Activar o renovar», «Cambiar plan») se conserva
+  como salida para transferencias y cortesías, desde el detalle de la empresa, nunca al crearla.
 
 ## 3. Roles y permisos
 
@@ -33,7 +43,7 @@ de datos y nunca accede a la plataforma.
 
 | Rol | Función | Accede al panel | Notas |
 |---|---|---|---|
-| **Superadministrador** | Dueño de la plataforma. Crea y suspende empresas (tenants), **activa planes manualmente**, ve métricas globales cross-tenant. | Sí | `User` **global sin `tenantId`**; sus rutas saltan `requireTenant`. |
+| **Superadministrador** | Dueño de la plataforma. Crea empresas (tenants) **sin plan** junto con su usuario principal, las suspende, activa planes a mano como excepción (la empresa paga su plan, ADR 0025), ve métricas globales cross-tenant. | Sí | `User` **global sin `tenantId`**; sus rutas saltan `requireTenant`. |
 | **Administrador** | Crea y gestiona Coordinadores y Asesores (alta, edición, contraseña, activar/desactivar, eliminar) y reparte asesores entre coordinadores. A otros Administradores solo si el usuario principal le concede el permiso **gestionar administradores**. El **usuario principal** es el Administrador que crea el superadmin al dar de alta la empresa: nadie de la empresa lo toca, él solo cambia su contraseña con la actual y, si la olvida, solo el superadmin la restablece. | Sí | `rolEmpresa: 'administrador'` (+ `esPrincipal`, `puedeGestionarAdministradores`; `AUTH-05`, ADR 0018). |
 | **Coordinador** | Opcional: una empresa puede no tener ninguno. Crea asesores (para su equipo, otro o ninguno) y gestiona a los de **su equipo y a los que no tienen coordinador**; puede moverlos a otro coordinador. | Sí | `rolEmpresa: 'coordinador'`. |
 | **Asesor** | Usa todo el panel igual que los demás roles, pero **no entra a Usuarios**. Puede tener coordinador o no. | Sí | `rolEmpresa: 'asesor'`, con `coordinadorId` opcional (su equipo). |
@@ -72,7 +82,7 @@ El motor de IA (Gemini 1.5 Flash) hace **slot filling** sobre la conversación y
 |---|---|---|
 | **INF — Infraestructura y Multi-Tenancy** | MVP | Monorepo, modelo de Tenant, middleware de resolución, esquemas con `tenantId`, deploy, CI/CD. |
 | **AUTH — Autenticación y RBAC** | MVP | JWT con alcance de tenant, motor RBAC (`superadmin`/`admin` + roles de empresa Administrador/Coordinador/Asesor — `AUTH-04`), gestión de usuarios internos por empresa (alta, edición, rol, equipos de coordinador, activar/desactivar con revocación inmediata de sesión — `AUTH-03`/`AUTH-04`). |
-| **SAAS — Panel Superadmin** | MVP | CRUD de empresas, **activación manual de planes**, métricas globales cross-tenant. |
+| **SAAS — Panel Superadmin** | MVP | CRUD de empresas (alta sin plan con usuario principal, ADR 0025), activación manual de planes como excepción, métricas globales cross-tenant. |
 | **M01 — Bandeja Omnicanal (Meta)** | MVP | Webhook multi-tenant, Embedded Signup por empresa, envío outbound, normalización IG/FB, UI de bandeja. |
 | **M02 — Gestión de prospectos por ESTADOS** | MVP | CRUD tenant-scoped, transición de `estadoComercial`, dashboard de conversión. Etapas configurables por tenant (HU-CRM-03) y **embudo con tablero Kanban y drag&drop** (HU-PIPE-01, ver ADR 0007). |
 | **M04 — Motor de IA (Gemini)** | MVP | Slot filling, lead scoring (frío/tibio/caliente), detección de objeción, actualización dinámica, worker BullMQ. |

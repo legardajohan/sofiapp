@@ -45,8 +45,14 @@ import {
   processScheduledStart,
 } from './campaign-broadcast.processor.js';
 import type { LeanCampaign } from '../features/campaign/campaign.types.js';
+import { enableTenantForTest, setSubscriptionState } from '../features/billing/billing.test-helpers.js';
+import { logger } from '../utils/logger.js';
 
 const tenantId = new Types.ObjectId();
+
+beforeEach(async () => {
+  await enableTenantForTest(tenantId.toString());
+});
 
 async function crearProgramada(programadaPara: Date): Promise<Types.ObjectId> {
   const campana = await createScoped(Campaign, tenantId, {
@@ -98,6 +104,77 @@ describe('HU-MARK-03 — processScheduledStart', () => {
     expect(launchCampaign).toHaveBeenCalledTimes(1);
     expect(launchCampaign.mock.calls[0]?.[0]).toBe(tenantId.toString());
     expect((await estadoDe(id)).estado).toBe('en_curso');
+  });
+
+  it('tenant not enabled (ADR 0025): the due scheduled campaign becomes fallida, once and for good', async () => {
+    const info = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    await setSubscriptionState(tenantId.toString(), { estado: 'vencida', vigenciaHasta: null });
+    const hora = new Date(Date.now() - 100);
+    const id = await crearProgramada(hora);
+
+    await processScheduledStart({
+      tenantId: tenantId.toString(),
+      campaignId: id.toString(),
+      programadaParaMs: hora.getTime(),
+    });
+
+    expect(info).toHaveBeenCalledWith('worker: job skipped, tenant not enabled', {
+      tenantId: tenantId.toString(),
+      queue: 'campaign-broadcast',
+      reason: 'tenant_not_enabled',
+      campaignId: id.toString(),
+    });
+    info.mockRestore();
+    const c = await estadoDe(id);
+    expect(c.estado).toBe('fallida');
+    expect(c.motivo).toBe('No enviada: plan inactivo.');
+    expect(c.finalizadaAt).toBeInstanceOf(Date);
+    expect(launchCampaign).not.toHaveBeenCalled();
+    expect(await CampaignRecipient.countDocuments({ tenantId })).toBe(0);
+
+    // A later sweep does not take it again, and paying does not relaunch it.
+    await enableTenantForTest(tenantId.toString());
+    await processCampaignSweep();
+    expect(launchCampaign).not.toHaveBeenCalled();
+    expect((await estadoDe(id)).estado).toBe('fallida');
+  });
+
+  it('tenant not enabled: the sweep also skips it, and a cancelled campaign is not overwritten', async () => {
+    await setSubscriptionState(tenantId.toString(), { estado: 'sin_plan', vigenciaHasta: null });
+    const due = await crearProgramada(new Date(Date.now() - 100));
+    const cancelled = await crearProgramada(new Date(Date.now() - 100));
+
+    // A cancelled campaign is no longer `programada`: nothing may overwrite it.
+    await Campaign.updateOne({ _id: cancelled }, { $set: { estado: 'cancelada' } });
+    await processCampaignSweep();
+
+    expect((await estadoDe(due)).estado).toBe('fallida');
+    expect((await estadoDe(due)).motivo).toBe('No enviada: plan inactivo.');
+    expect((await estadoDe(cancelled)).estado).toBe('cancelada');
+    expect(launchCampaign).not.toHaveBeenCalled();
+  });
+
+  it('the job of a blocked tenant A fails and the one of B starts, in the same sweep', async () => {
+    const tenantB = new Types.ObjectId();
+    await enableTenantForTest(tenantB.toString());
+    await setSubscriptionState(tenantId.toString(), { estado: 'vencida', vigenciaHasta: null });
+    const idA = await crearProgramada(new Date(Date.now() - 100));
+    const campanaB = await createScoped(Campaign, tenantB, {
+      nombre: 'B',
+      filtros: {},
+      templateId: new Types.ObjectId(),
+      parametros: ['hola'],
+      estado: 'programada',
+      programadaPara: new Date(Date.now() - 100),
+      creadaPor: new Types.ObjectId(),
+    });
+
+    await processCampaignSweep();
+
+    expect((await estadoDe(idA)).estado).toBe('fallida');
+    expect(launchCampaign).toHaveBeenCalledTimes(1);
+    expect(launchCampaign.mock.calls[0]?.[0]).toBe(tenantB.toString());
+    expect(launchCampaign.mock.calls[0]?.[2]).toBe(campanaB._id.toString());
   });
 
   it('el job de una hora anterior a una reprogramación es un no-op', async () => {
