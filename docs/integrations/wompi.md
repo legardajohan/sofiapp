@@ -1,8 +1,9 @@
 # Integración con Wompi (pasarela de pagos)
 
 > Referencia técnica de HT-PAY-04 y de las specs que siguen (`docs/plans/01-pasarela.md`). Decisiones de
-> negocio en ADR 0021; excepción de tenant del webhook en ADR 0022. Datos contrastados con
-> `docs.wompi.co/docs/colombia/` el 2026-11-19; lo que no se pudo confirmar va marcado.
+> negocio en ADR 0021; excepción de tenant del webhook en ADR 0022; cobro automático con fuente de pago
+> en ADR 0026 (§12). Datos contrastados con `docs.wompi.co/docs/colombia/` el 2026-11-19 (§1–§11); lo
+> que no se pudo confirmar va marcado.
 
 ## 1. Entornos y URLs
 
@@ -106,15 +107,18 @@ checkout**. Por eso:
   `/merchants/info`.
 - En `payments.aceptaciones` los dos tokens de Wompi son **opcionales**: solo los tienen los pagos
   anteriores a HU-BILL-08.
-- `obtenerTokensAceptacion()` sigue en `IPaymentProvider` (§9) para el respaldo de abajo.
-- ⚠️ **Por confirmar en sandbox** (HU-BILL-08 / HT-PAY-06): que el Widget muestre y exija la
-  aceptación de Wompi sin tokens del comercio. **Respaldo** si no fuera así (ADR 0024): una línea
-  legal en el resumen («Al pagar aceptas los términos de Wompi», con los `permalink`), el backend
-  obtiene los tokens vigentes de `/merchants/info` y los guarda en `payments.aceptaciones`; las
-  casillas siguen siendo dos.
+- `obtenerTokensAceptacion()` sigue en `IPaymentProvider` (§9): la usan la sonda del panel y la
+  creación de fuentes de pago (§12, ADR 0026).
+- **Confirmado en sandbox el 2026-12-01: el Widget muestra y exige la aceptación de Wompi** sin
+  tokens del comercio (CA 19 de HU-BILL-08, verificado por Johan). El respaldo de ADR 0024 (línea
+  legal y tokens guardados en `payments.aceptaciones`) **no se aplica** al pago con Widget, y
+  HT-PAY-07 se descarta (ADR 0026, decisión 1).
+- **Fuente de pago (ADR 0026).** Crear una fuente por API sí exige los dos tokens de Wompi. Ese flujo
+  muestra la línea legal con los `permalink` y guarda los tokens en `payment_methods.acceptance`, no
+  en `payments` (§12).
 
 Lo que sigue describe el endpoint de tokens y el contrato **anterior** (HU-BILL-02), vigente hasta
-HU-BILL-08 y base del respaldo.
+HU-BILL-08. El endpoint de tokens se reutiliza para las fuentes de pago.
 
 - Endpoint vigente: `GET /merchants/info` con el header `x-merchant-public-key: <llave pública>`.
 - ⚠️ **`GET /merchants/{public_key}` está en desuso** y, según la documentación, deja de estar
@@ -148,6 +152,7 @@ HU-BILL-08 y base del respaldo.
 | Webhook, checksum, cola `payments` | HT-PAY-02 |
 | `aplicarTransaccionProveedor` (`payment.aplicacion.ts`): único lugar que convierte una transacción en una transición (D4, mapa de estados, `ANULADO` sobre `APROBADO` → `requiere_revision`). Lo usa `workers/payment-event.processor.ts`; lo reutilizarán BILL-02 y PAY-03 | HT-PAY-02 |
 | Conciliación y expiración: `reconciliation.service.ts` (consulta por referencia los `PENDIENTE` de más de `PAYMENTS_RECONCILE_PENDING_AFTER_MINUTES`, aplica con `aplicarTransaccionProveedor(..., 'conciliacion')`, expira los vencidos sin transacción y marca `vencida` las suscripciones sin renovar); job `reconcile` de la cola `payments-reconcile` | HT-PAY-03 |
+| Fuente de pago (`payment_methods`), switch de cobro automático y barrido de renovación (cola `subscription-renewal`); la confirmación reutiliza `aplicarTransaccionProveedor` (§12) | HU-BILL-04 (ADR 0026) |
 
 ## Panel de la integración (HU-BILL-01)
 
@@ -177,6 +182,10 @@ Wompi. Los periodos de cobro son cuatro (mensual, trimestral, semestral, anual; 
 | `LEGAL_TERMS_URL` · `LEGAL_PRIVACY_URL` · `LEGAL_DATA_POLICY_URL` | landing oficial `…/#terminos` | Documentos que acepta el admin al pagar (HU-BILL-02). |
 | `LEGAL_TERMS_VERSION` · `LEGAL_POLICY_VERSION` | `2026-11` | Versión vigente; cambiarla obliga a reaceptar. |
 | `BILLING_CHECKOUT_TTL_MIN` | `30` | Minutos de vigencia del intento firmado (entero de 5 a 120). |
+| `LEGAL_RECURRING_URL` | landing oficial `…/#terminos` | Documento de la autorización de cobro recurrente (HU-BILL-04, ADR 0026). |
+| `LEGAL_RECURRING_VERSION` | `2026-12` | Versión vigente de esa autorización. Cambiarla no invalida las tarjetas ya guardadas, y no se sube `LEGAL_TERMS_VERSION`. |
+| `RENEWAL_DAYS_BEFORE` | `3` | Días antes de `vigenciaHasta` en que el barrido cobra la renovación (HU-BILL-04). |
+| `RENEWAL_RETRY_AFTER_HOURS` | `24` | Horas hasta el único reintento de una renovación rechazada (HU-BILL-04). |
 
 Con `PAYMENTS_PROVIDER=wompi` el arranque falla si falta cualquiera (salvo timeout) o si un prefijo no
 corresponde a `WOMPI_ENV`; el mensaje nombra la variable pero nunca imprime su valor.
@@ -193,8 +202,12 @@ Código en `apps/backend/src/integrations/payments/`. Ninguna operación recibe 
 | `consultarTransaccion(id)` | `GET /transactions/{id}` (404 → `AppError` 404) | `Bearer` llave privada |
 | `buscarPorReferencia(ref)` | `GET /transactions?reference=` (vacío/404 → `null`; varias → la más reciente) | `Bearer` llave privada ⚠️ por confirmar |
 | `verificarEvento(body, checksumCabecera?)` | local, síncrona: checksum con `timingSafeEqual` | `WOMPI_EVENTS_SECRET` |
+| `createPaymentSource(token, customerEmail, acceptance)` *(HU-BILL-04)* | `POST /payment_sources` | `Bearer` llave privada |
+| `chargePaymentSource({ paymentSourceId, reference, amountInCents, currency, recurrent })` *(HU-BILL-04)* | `POST /transactions` con `payment_source_id` | `Bearer` llave privada |
 
 `crearIntento` exige referencia válida, monto entero seguro ≥ 1 y `expiraEn` entre 1 minuto y 24 h.
+Las dos operaciones de HU-BILL-04 son `POST`: nacen **sin reintento** (ver la política de abajo) para
+no duplicar una fuente ni un cobro.
 El stub (`createStubPaymentProvider`) expone además `sembrarTransaccion` y `construirEventoFirmado`.
 
 **Política de reintentos:** solo `GET`; hasta 2 reintentos con backoff `250 · 2^n` ms ante error de
@@ -283,3 +296,101 @@ frames anidados en el iframe de Wompi (3-D Secure) no los gobierna esta CSP.
 tipada. `pnpm --filter @sofiapp/web build` termina con `scripts/check-bundle-secrets.mjs`, que falla
 (código 1, sin imprimir el valor) si el bundle contiene `prv_…`, `*_events_…` o `*_integrity_…`, o si
 existe una `VITE_*` con `PRIVATE`, `SECRET`, `INTEGRITY` o `EVENTS` en el nombre.
+
+## 12. Fuentes de pago y cobro recurrente (ADR 0026)
+
+> Base del cobro automático (HU-BILL-04 backend, HU-BILL-12 UI). Esta sección **no** se contrastó en
+> línea con `docs.wompi.co` al redactarla (2026-12-04). Lo marcado con ⚠️ lo confirma HU-BILL-04
+> contra la documentación vigente y en sandbox **antes** de escribir el cliente. Si algo contradice
+> ADR 0026, se detiene y se decide.
+
+### 12.1 Tokenización con el Widget
+
+- El principal escribe la tarjeta en el **Widget de Wompi en modo tokenización**
+  (`https://checkout.wompi.co/widget.js`, con la llave pública). El Widget devuelve un **token de
+  tarjeta de un uso** (`tok_test_…` / `tok_prod_…`) y no crea ninguna transacción.
+- El SPA solo recibe ese token y lo manda a `POST /api/billing/payment-method`. El número, la fecha y
+  el CVC nunca pasan por el SPA ni por el backend (PCI SAQ-A, ADR 0026 §2).
+- **Prohibido:** un formulario propio de tarjeta y `POST /v1/tokens/cards` desde el SPA. Ese endpoint
+  existe con la llave pública, pero pone el número en una página de SofiApp.
+- **Respaldo**, si el Widget no ofrece el modo tokenización: el **Web Checkout** de Wompi, también
+  alojado por Wompi. Nunca un formulario propio.
+- ⚠️ Por confirmar: el nombre exacto del parámetro de la operación de tokenización (atributo `data-*`
+  o la opción del `WidgetCheckout`), la forma del resultado del callback y si el Widget en este modo
+  muestra su propia aceptación.
+- La CSP del SPA (§11) ya admite `checkout.wompi.co` y `*.wompi.co`. Si el modo tokenización carga
+  otros orígenes, HU-BILL-12 los agrega con su test.
+
+### 12.2 Crear la fuente de pago
+
+`POST /v1/payment_sources` con la llave privada (`Bearer`). Cuerpo:
+
+```jsonc
+{
+  "type": "CARD",
+  "token": "tok_test_…",                  // el del Widget; SofiApp no lo guarda
+  "customer_email": "…",                   // correo del principal
+  "acceptance_token": "…",                 // presigned_acceptance de GET /merchants/info
+  "accept_personal_auth": "…"              // presigned_personal_data_auth (Habeas Data)
+}
+```
+
+- **Los dos tokens de aceptación son obligatorios** en este flujo (ADR 0026 §3). El backend los toma
+  de `obtenerTokensAceptacion()` (§6). El usuario los ve antes de guardar: el diálogo muestra «Al
+  guardar tu tarjeta aceptas los términos y la autorización de datos de Wompi», con los dos
+  `permalink`.
+- Además, la **autorización de cobro recurrente** de SofiApp, en una casilla obligatoria:
+  `LEGAL_RECURRING_URL`, `LEGAL_RECURRING_VERSION`, fecha e IP. Una versión distinta de la vigente
+  responde 409.
+- De la respuesta se guarda en `payment_methods` solo `id` (como `providerPaymentSourceId`), la marca,
+  los últimos 4 y el vencimiento si viene. El resto se descarta (ver `docs/data-model.md`).
+- ⚠️ Por confirmar: qué trae `data.public_data` para una tarjeta (marca, `last_four`,
+  `exp_month`/`exp_year`), los valores de `data.status` (`AVAILABLE` u otros) y si la respuesta es
+  síncrona. Sin vencimiento en la respuesta, no hay aviso de tarjeta por vencer.
+- Es un `POST`: **sin reintento** automático (§9). Un timeout se reporta como error y el principal
+  vuelve a intentarlo.
+
+### 12.3 Transacción con la fuente (renovación)
+
+`POST /v1/transactions` con la llave privada. Cuerpo esperado:
+
+```jsonc
+{
+  "amount_in_cents": 11900000,             // del plan, nunca del cliente (ADR 0021 §3)
+  "currency": "COP",
+  "reference": "SOFI-…",                   // referencia nueva por intento (ADR 0021 §8, ADR 0022)
+  "customer_email": "…",
+  "payment_source_id": 12345,              // providerPaymentSourceId de la tarjeta activa del MISMO tenant
+  "payment_method": { "installments": 1 },
+  "recurrent": true,                       // cobro recurrente con tarjeta guardada (COF)
+  "signature": "…"                         // firma de integridad (§3)
+}
+```
+
+- La crea el barrido `subscription-renewal` (HU-BILL-04) después de guardar el `payment`
+  `PENDIENTE` con `origin: 'renewal'`. La confirmación **no cambia**: `transaction.updated` por el
+  webhook (§4), re-consulta y conciliación, todo por `aplicarTransaccionProveedor` (§7).
+- Es un `POST`: **sin reintento** automático. El único reintento es el de negocio (ADR 0026 §8): una
+  vez, `RENEWAL_RETRY_AFTER_HOURS` después, con una referencia nueva.
+- ⚠️ Por confirmar: si la firma de integridad es obligatoria en este flujo (y si lleva
+  `expirationTime`), y si `recurrent: true` exige un procesador concreto (RBM). Si no aplica, la
+  transacción sale sin COF y puede pedir 3DS.
+
+### 12.4 3-D Secure en fuentes de pago
+
+- Un cobro desatendido no puede completar un desafío 3DS: no hay titular presente.
+- El **3DS para fuentes de pago se activa con el equipo de fraude de Wompi**. Es un paso del checklist
+  de salida a producción (HT-PAY-06).
+- ⚠️ Por confirmar: qué estado devuelve una transacción con fuente que Wompi deriva a 3DS, y cuánto
+  dura en `PENDING`. HU-BILL-04 decide cómo lo trata el barrido. Nunca se trata como aprobada sin el
+  evento con checksum válido.
+
+### 12.5 Eventos
+
+- La renovación se confirma con el mismo `transaction.updated` de siempre. Su `reference` resuelve el
+  tenant (ADR 0022).
+- Las fuentes de tarjeta se crean de forma síncrona. Los eventos de tokens que documenta Wompi para
+  otros medios (Nequi, Bancolombia) quedan fuera: solo se aceptan tarjetas.
+- ⚠️ Por confirmar: si Wompi emite eventos propios de la fuente de pago de tarjeta (por ejemplo, un
+  cambio de estado). Si los hay y la renovación los necesita, HU-BILL-04 los deja de marcar como «no
+  soportado» en el webhook. Si no, siguen registrándose sin efecto.
