@@ -46,6 +46,7 @@ import {
 } from './campaign-broadcast.processor.js';
 import type { LeanCampaign } from '../features/campaign/campaign.types.js';
 import { enableTenantForTest, setSubscriptionState } from '../features/billing/billing.test-helpers.js';
+import { logger } from '../utils/logger.js';
 
 const tenantId = new Types.ObjectId();
 
@@ -106,6 +107,7 @@ describe('HU-MARK-03 — processScheduledStart', () => {
   });
 
   it('tenant not enabled (ADR 0025): the due scheduled campaign becomes fallida, once and for good', async () => {
+    const info = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
     await setSubscriptionState(tenantId.toString(), { estado: 'vencida', vigenciaHasta: null });
     const hora = new Date(Date.now() - 100);
     const id = await crearProgramada(hora);
@@ -116,6 +118,13 @@ describe('HU-MARK-03 — processScheduledStart', () => {
       programadaParaMs: hora.getTime(),
     });
 
+    expect(info).toHaveBeenCalledWith('worker: job skipped, tenant not enabled', {
+      tenantId: tenantId.toString(),
+      queue: 'campaign-broadcast',
+      reason: 'tenant_not_enabled',
+      campaignId: id.toString(),
+    });
+    info.mockRestore();
     const c = await estadoDe(id);
     expect(c.estado).toBe('fallida');
     expect(c.motivo).toBe('No enviada: plan inactivo.');

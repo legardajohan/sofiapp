@@ -227,16 +227,18 @@ export async function processInboundJob(data: InboundJobData): Promise<void> {
           await encolarIngestaDeMedia(tenantId, String(saved._id), clienteId.toString());
         }
 
-        if (
-          cliente.iaHabilitada &&
-          (autoReplyAllowed ??= await isTenantEnabledForJob('inbound-message', tenantId))
-        ) {
+        if (cliente.iaHabilitada) {
           try {
-            await responderAutomaticamente(tenantId, clienteId.toString(), {
-              tipo: msg.type,
-              mensajeId: msg.id,
-              ...(msg.text?.body ? { texto: msg.text.body } : {}),
-            });
+            // The enablement read lives inside this try: if it fails we fail closed (no
+            // auto-reply) instead of retrying the whole ingestion.
+            autoReplyAllowed ??= await isTenantEnabledForJob('inbound-message', tenantId);
+            if (autoReplyAllowed) {
+              await responderAutomaticamente(tenantId, clienteId.toString(), {
+                tipo: msg.type,
+                mensajeId: msg.id,
+                ...(msg.text?.body ? { texto: msg.text.body } : {}),
+              });
+            }
           } catch (err: unknown) {
             // Que el bot no arranque no deshace lo que ya pasó: el mensaje está guardado y en la
             // bandeja. Tumbar el job entero no recupera nada, y con `attempts` > 1 reintentaría

@@ -202,6 +202,28 @@ describe('processInboundJob — decide si Sofi responde (HU-IA-02)', () => {
     info.mockRestore();
   });
 
+  it('enablement check throwing: message is stored, no auto-reply is queued and the job does not fail', async () => {
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const gate = vi.spyOn(enablement, 'isTenantEnabled').mockRejectedValue(new Error('db down'));
+    await crearCliente(tenantId, true);
+
+    await expect(
+      processInboundJob({
+        tenantId: tenantId.toString(),
+        payload: payload([{ id: 'wamid.G1', type: 'text', body: 'Hola' }]),
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(await Message.countDocuments({ tenantId, metaMessageId: 'wamid.G1' })).toBe(1);
+    expect(mockNotifyInbound).toHaveBeenCalledTimes(1);
+    expect(mockAdd).not.toHaveBeenCalled();
+    expect(mockEjecutarFlujo).not.toHaveBeenCalled();
+    expect(mockReplyFromIa).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalled();
+    gate.mockRestore();
+    error.mockRestore();
+  });
+
   it('un audio no encola auto-reply pero sí acusa recibo, en vez de callar', async () => {
     await crearCliente(tenantId, true);
 
