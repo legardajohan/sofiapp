@@ -42,7 +42,8 @@ export function useUnlockAfterPayment(attempt: IAttemptStatus | undefined): void
         toast.success('Tu plan ya está activo');
         navigate(target, { replace: true });
       } catch {
-        /* /auth/me failed: stay on the page; the next 402 or tab focus revalidates */
+        // /auth/me failed: stay on the page (the next 402 or tab focus revalidates) but tell the user.
+        toast.error('No pudimos actualizar tu sesión. Recarga la página.');
       }
     })();
   }, [approved, queryClient, navigate]);

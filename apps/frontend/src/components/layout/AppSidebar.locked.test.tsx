@@ -19,11 +19,11 @@ beforeEach(() => {
   } as never);
 });
 
-function mount(locked: boolean): void {
+function mount(locked: boolean, defaultOpen = true): void {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <SidebarProvider>
+        <SidebarProvider defaultOpen={defaultOpen}>
           <AppSidebar locked={locked} />
         </SidebarProvider>
       </MemoryRouter>
@@ -44,6 +44,14 @@ describe('AppSidebar locked', () => {
   it('shows the tooltip on keyboard focus', async () => {
     mount(true);
     const wrapper = screen.getByText('Bandeja omnicanal').closest('span[tabindex="0"]') as HTMLElement;
+    act(() => wrapper.focus());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Activa tu plan para usar esta sección');
+  });
+
+  it('shows the tooltip on keyboard focus with the sidebar collapsed', async () => {
+    mount(true, false);
+    const wrapper = screen.getByText('Bandeja omnicanal').closest('span[tabindex="0"]') as HTMLElement;
+    expect(wrapper.querySelector('[aria-disabled="true"]')).not.toBeNull();
     act(() => wrapper.focus());
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Activa tu plan para usar esta sección');
   });

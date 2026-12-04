@@ -12,7 +12,7 @@ import type { IAttemptStatus } from '../types/index.js';
 
 vi.mock('@/features/auth/api', () => ({ fetchMe: vi.fn(), logout: vi.fn() }));
 vi.mock('@/features/channels/api', () => ({ getWhatsAppStatus: vi.fn() }));
-vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../api.js', () => ({ fetchAttemptStatus: vi.fn() }));
 
 const REF = 'SOFI-AAAAAAAAAAAAAAAAAAAAAAAA';
@@ -87,6 +87,14 @@ describe('BillingReturnPage unlock', () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.getByTestId('location')).toHaveTextContent('/settings/billing/return');
     expect(fetchMe).not.toHaveBeenCalled();
+  });
+
+  it('shows an error toast and stays when the session refresh fails', async () => {
+    vi.mocked(fetchMe).mockRejectedValue(http(500));
+    mount();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('No pudimos actualizar tu sesión. Recarga la página.'));
+    expect(screen.getByTestId('location')).toHaveTextContent('/settings/billing/return');
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('stays when /auth/me still says the subscription is required', async () => {
