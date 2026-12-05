@@ -24,6 +24,11 @@ const EXEMPT: ReadonlyArray<readonly [ExpressRouter, string, string]> = [
   [billingRoutes, 'post', '/attempts'],
   [billingRoutes, 'get', '/attempts/:reference'],
   [billingRoutes, 'get', '/payments'],
+  // HU-BILL-04 (ADR 0026 §10)
+  [billingRoutes, 'get', '/payment-method'],
+  [billingRoutes, 'post', '/payment-method'],
+  [billingRoutes, 'delete', '/payment-method'],
+  [billingRoutes, 'patch', '/subscription/auto-renew'],
   [invoiceRoutes, 'get', '/invoices/:invoiceId/files/:kind'],
 ];
 

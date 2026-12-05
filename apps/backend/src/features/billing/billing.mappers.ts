@@ -7,6 +7,8 @@ import type {
   IFiscalProfileResponse,
   IPaymentHistoryItem,
   IPayment,
+  IPaymentMethod,
+  IPaymentMethodResponse,
   IPaymentResponse,
   ISubscription,
   ISubscriptionResponse,
@@ -35,6 +37,7 @@ export function aPaymentResponse(pago: PagoLean): IPaymentResponse {
     expiraEn: pago.expiraEn.toISOString(),
     finalizadoEn: pago.finalizadoEn ? pago.finalizadoEn.toISOString() : null,
     createdAt: pago.createdAt.toISOString(),
+    origin: pago.origin ?? 'checkout',
   };
 }
 
@@ -154,6 +157,7 @@ export function toPaymentHistoryItem(
     method: payment.metodo,
     createdAt: payment.createdAt,
     finishedAt: payment.finalizadoEn,
+    origin: payment.origin,
     invoice,
   };
 }
@@ -178,3 +182,21 @@ export function toFiscalProfileResponse(
 
 /** Profile returned when the tenant has not saved one yet: it is not persisted. */
 export type IPrefilledFiscalProfile = Omit<IFiscalProfile, 'updatedAt'> & { updatedAt: null };
+
+// ─── HU-BILL-04 ──────────────────────────────────────────────────────────────────────
+
+/** Allow-list: never the Wompi source id, the acceptance tokens or who saved it. */
+export function toPaymentMethodResponse(
+  m: Pick<IPaymentMethod, 'brand' | 'last4' | 'expMonth' | 'expYear' | 'createdAt'> & {
+    _id: { toString(): string };
+  },
+): IPaymentMethodResponse {
+  return {
+    id: m._id.toString(),
+    brand: m.brand,
+    last4: m.last4,
+    expMonth: m.expMonth,
+    expYear: m.expYear,
+    createdAt: m.createdAt.toISOString(),
+  };
+}
