@@ -6,7 +6,7 @@
 > [ADR 0026](../../adr/0026-cobro-automatico-con-fuente-de-pago.md), que manda sobre este documento,
 > y `docs/integrations/wompi.md` §12. Solo backend: la UI es HU-BILL-12, la spec siguiente.
 
-**Estado:** creado
+**Estado:** implementado
 
 > **Idioma (regla 8 del `CLAUDE.md`).** Todo lo que esta spec define va en inglés: colección
 > `payment_methods` y sus campos, `payments.origin|renewalFor|renewalAttempt|paymentMethodId`,
@@ -209,7 +209,8 @@ Hoy SofiApp solo cobra con el Widget de Wompi, con el principal presente. El cam
    tarjeta, el `bin`, el titular ni el cuerpo de Wompi. El switch no cambia.
 4. **Reemplazo.** Guardar una segunda tarjeta deja la anterior `removed` (con `removedAt` y
    `removedBy`) y la nueva `active`, en una transacción: nunca hay dos activas (índice único
-   parcial), tampoco con dos `POST` concurrentes (el perdedor responde `409`).
+   parcial), tampoco con dos `POST` concurrentes (el perdedor responde `409`, o, si la transacción
+   se reintenta tras el conflicto de escritura, reemplaza a la primera: en ambos casos queda una sola activa).
 5. **Validaciones del `POST`.** Versión recurrente distinta de la vigente → `409` sin llamar a Wompi.
    Body con claves extra, sin `cardToken` o con un token de otro entorno (`tok_prod_` en sandbox) →
    `400` sin llamar a Wompi. Tarjeta que no es Visa ni Mastercard → `422` y no se guarda. Wompi

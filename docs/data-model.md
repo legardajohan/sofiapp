@@ -167,7 +167,8 @@
   estado: "PENDIENTE" | "APROBADO" | "RECHAZADO" | "ANULADO" | "ERROR" | "EXPIRADO",
   metodo: String | null,          // CARD, PSE, NEQUI…
   detalleProveedor: String | null,        // máx. 500
-  aceptaciones: {                 // términos y Habeas Data de SofiApp (ADR 0024)
+  aceptaciones: {                 // términos y Habeas Data de SofiApp (ADR 0024). Obligatorio salvo
+                                  // en origin "renewal" (HU-BILL-04): ahí está AUSENTE
     versionTerminosSofi, versionPoliticaDatos, aceptadoEn: Date, ip: String,
     tokenAceptacionWompi?, tokenDatosPersonalesWompi?   // opcionales desde ADR 0024: la aceptación de
                                   // Wompi la recoge su Widget; solo los traen los pagos anteriores
@@ -185,7 +186,8 @@
   // ADR 0026 (HU-BILL-04): cobro automático. Campos nuevos en inglés (regla 8).
   origin: "checkout" | "renewal", // default "checkout"; los pagos anteriores se leen como "checkout"
   renewalFor: Date | null,        // solo renewal: la vigenciaHasta que se renueva (identifica el ciclo)
-  renewalAttempt: 1 | 2 | null,   // solo renewal: 1 = cobro, 2 = único reintento tras RECHAZADO/ERROR
+  renewalAttempt: 1 | 2 | null,   // solo renewal: 1 = cobro, 2 = único reintento tras cualquier final
+                                  // no aprobado (RECHAZADO, ERROR, EXPIRADO o ANULADO)
   paymentMethodId: ObjectId | null,   // solo renewal: ref PaymentMethod con la que se cobró
   createdAt, updatedAt
 }
@@ -200,8 +202,15 @@
 > `estado: 'PENDIENTE'`. `amountInCents` y `precio.*` salen del mismo string COP con `decimal.js`.
 > Un pago `renewal` cobra el mismo plan y periodo de la suscripción al precio actual (snapshot en
 > `precio`), y se confirma por el mismo camino que un `checkout` (`aplicarTransaccionProveedor`). El
-> detalle de `expiraEn`, `intentadoPor`, `aceptaciones` y `fiscalData` en un pago `renewal` lo fija
-> HU-BILL-04.
+> **Detalle del pago `renewal` (HU-BILL-04):** `expiraEn` = creación + 60 min (constante
+> `RENEWAL_PAYMENT_TTL_MINUTES`: supera con holgura el timeout del `POST` y libera pronto el índice de un
+> solo `PENDIENTE`); `intentadoPor` = `createdBy` de la tarjeta con la que se cobra; `aceptaciones`
+> **ausente** (el cobro se apoya en la autorización recurrente de la tarjeta, enlazada por
+> `paymentMethodId` → `payment_methods.acceptance`; copiar las del último pago inventaría una
+> aceptación); `fiscalData` = copia del perfil fiscal vigente al crear el pago, como el `checkout`. Un
+> `POST` a Wompi fallido deja el pago `PENDIENTE` y la conciliación lo expira tras `expiraEn`; ese
+> `EXPIRADO` cuenta como fallo para el reintento. Un intento manual nunca reutiliza ni expira un
+> `renewal` `PENDIENTE` (409).
 
 ## payment_methods  (tarjeta guardada para el cobro automático — HU-BILL-04, ADR 0026)
 ```js

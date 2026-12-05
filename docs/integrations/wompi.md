@@ -185,7 +185,8 @@ Wompi. Los periodos de cobro son cuatro (mensual, trimestral, semestral, anual; 
 | `LEGAL_RECURRING_URL` | landing oficial `…/#terminos` | Documento de la autorización de cobro recurrente (HU-BILL-04, ADR 0026). |
 | `LEGAL_RECURRING_VERSION` | `2026-12` | Versión vigente de esa autorización. Cambiarla no invalida las tarjetas ya guardadas, y no se sube `LEGAL_TERMS_VERSION`. |
 | `RENEWAL_DAYS_BEFORE` | `3` | Días antes de `vigenciaHasta` en que el barrido cobra la renovación (HU-BILL-04). |
-| `RENEWAL_RETRY_AFTER_HOURS` | `24` | Horas hasta el único reintento de una renovación rechazada (HU-BILL-04). |
+| `RENEWAL_RETRY_AFTER_HOURS` | `24` | Horas hasta el único reintento de una renovación fallida (HU-BILL-04). Entero de 1 a 72 y menor que `RENEWAL_DAYS_BEFORE × 24`, o el arranque falla. |
+| `RATE_LIMIT_PAYMENT_METHOD_MAX` | `5` | Guardados de tarjeta por tenant del token cada 10 min (HU-BILL-04). |
 
 Con `PAYMENTS_PROVIDER=wompi` el arranque falla si falta cualquiera (salvo timeout) o si un prefijo no
 corresponde a `WOMPI_ENV`; el mensaje nombra la variable pero nunca imprime su valor.
@@ -202,13 +203,18 @@ Código en `apps/backend/src/integrations/payments/`. Ninguna operación recibe 
 | `consultarTransaccion(id)` | `GET /transactions/{id}` (404 → `AppError` 404) | `Bearer` llave privada |
 | `buscarPorReferencia(ref)` | `GET /transactions?reference=` (vacío/404 → `null`; varias → la más reciente) | `Bearer` llave privada ⚠️ por confirmar |
 | `verificarEvento(body, checksumCabecera?)` | local, síncrona: checksum con `timingSafeEqual` | `WOMPI_EVENTS_SECRET` |
-| `createPaymentSource(token, customerEmail, acceptance)` *(HU-BILL-04)* | `POST /payment_sources` | `Bearer` llave privada |
-| `chargePaymentSource({ paymentSourceId, reference, amountInCents, currency, recurrent })` *(HU-BILL-04)* | `POST /transactions` con `payment_source_id` | `Bearer` llave privada |
+| `createPaymentSource(token, customerEmail, acceptance)` *(HU-BILL-04)* | `POST /payment_sources` (token de otro entorno → 400 sin red) | `Bearer` llave privada |
+| `getPaymentSource(id)` *(HU-BILL-04)* | `GET /payment_sources/{id}`: estado y `public_data` (`bin`, `last_four`, `exp_month`, `exp_year`; `null` si faltan) | `Bearer` llave privada |
+| `chargePaymentSource({ paymentSourceId, reference, amountInCents, currency, customerEmail, recurrent })` *(HU-BILL-04)* | `POST /transactions` con `payment_source_id` numérico, `installments: 1` y firma sin expiración | `Bearer` llave privada |
 
 `crearIntento` exige referencia válida, monto entero seguro ≥ 1 y `expiraEn` entre 1 minuto y 24 h.
 Las dos operaciones de HU-BILL-04 son `POST`: nacen **sin reintento** (ver la política de abajo) para
 no duplicar una fuente ni un cobro.
 El stub (`createStubPaymentProvider`) expone además `sembrarTransaccion` y `construirEventoFirmado`.
+
+**Política de `POST` (HU-BILL-04):** un solo intento, nunca reintentado (ni timeout, ni red, ni 429, ni
+5xx). `400`/`422` → `AppError` 422 «La pasarela rechazó la operación» (el servicio lo traduce a su
+mensaje); el resto se mapea como en `GET`. Log solo `{ ruta, status }`.
 
 **Política de reintentos:** solo `GET`; hasta 2 reintentos con backoff `250 · 2^n` ms ante error de
 red, timeout, 429 y 5xx. Timeout final → 504; red/5xx/429 agotados y 4xx inesperado → 502;
@@ -223,6 +229,10 @@ Propios, no de Wompi: validan la fórmula documentada, no su aceptación por Wom
   `COP`, `expirationTime=2026-11-19T20:28:50.000Z`, secreto `test_integrity_secretodeprueba`:
   `printf '%s' 'SOFI-AAAAAAAAAAAAAAAAAAAAAAAA11900000COP2026-11-19T20:28:50.000Ztest_integrity_secretodeprueba' | sha256sum`
   → `4c0eb341acc4a19d56488b7e42fb5b37424b5790709d64202d777823a8722a39`.
+- **Firma sin expiración** (cobro con fuente, HU-BILL-04) — `reference=SOFI-BBBBBBBBBBBBBBBBBBBBBBBB`,
+  `amountInCents=11900000`, `COP`, secreto `test_integrity_VECTOR`:
+  `printf '%s' 'SOFI-BBBBBBBBBBBBBBBBBBBBBBBB11900000COPtest_integrity_VECTOR' | sha256sum`
+  → `bf3ba9d4a2905e11685f3ea987e6b3649f1f1ea558f1e73d43422b9532ea096f`.
 - **Checksum de evento** — propiedades `transaction.id`, `transaction.status`,
   `transaction.amount_in_cents` = `1234-1668624786-37890`, `APPROVED`, `11900000`, `timestamp=1668624786`,
   secreto `test_events_secretodeprueba`:
@@ -256,6 +266,7 @@ Nginx; `2` con Cloudflare proxied delante. Un valor mayor del real permite falsi
 |---|---|---|---|
 | Webhook `/api/webhooks/wompi` | IP (`req.ip`) | 1 min · `RATE_LIMIT_WEBHOOK_PAGOS_MAX` (120) | `rl:pagos:webhook:` |
 | Creación de intentos | `tenantId` **del token** | 10 min · `RATE_LIMIT_INTENTOS_MAX` (10) | `rl:pagos:intentos:` |
+| Guardar tarjeta (HU-BILL-04) | `tenantId` **del token** | 10 min · `RATE_LIMIT_PAYMENT_METHOD_MAX` (5) | `rl:billing:payment-method:` |
 
 El del webhook se monta antes de `express.json()` (corta el abuso sin parsear el cuerpo). El de
 intentos va entre `authorize` y `validate` y solo lee `req.user`: ni cabeceras ni cuerpo cambian la
@@ -299,10 +310,10 @@ existe una `VITE_*` con `PRIVATE`, `SECRET`, `INTEGRITY` o `EVENTS` en el nombre
 
 ## 12. Fuentes de pago y cobro recurrente (ADR 0026)
 
-> Base del cobro automático (HU-BILL-04 backend, HU-BILL-12 UI). Esta sección **no** se contrastó en
-> línea con `docs.wompi.co` al redactarla (2026-12-04). Lo marcado con ⚠️ lo confirma HU-BILL-04
-> contra la documentación vigente y en sandbox **antes** de escribir el cliente. Si algo contradice
-> ADR 0026, se detiene y se decide.
+> Base del cobro automático (HU-BILL-04 backend, HU-BILL-12 UI). HU-BILL-04 la contrastó con la
+> documentación vigente de Wompi el 2026-12-04 (plan de HU-BILL-04 §0). Quedan ⚠️ el modo
+> tokenización del Widget (HU-BILL-12), si el `customer_email` del cobro debe coincidir con el de la
+> fuente y qué devuelve un cobro no-COF derivado a 3DS: los cierran la prueba de contrato y HT-PAY-06.
 
 ### 12.1 Tokenización con el Widget
 
@@ -344,9 +355,15 @@ existe una `VITE_*` con `PRIVATE`, `SECRET`, `INTEGRITY` o `EVENTS` en el nombre
   responde 409.
 - De la respuesta se guarda en `payment_methods` solo `id` (como `providerPaymentSourceId`), la marca,
   los últimos 4 y el vencimiento si viene. El resto se descarta (ver `docs/data-model.md`).
-- ⚠️ Por confirmar: qué trae `data.public_data` para una tarjeta (marca, `last_four`,
-  `exp_month`/`exp_year`), los valores de `data.status` (`AVAILABLE` u otros) y si la respuesta es
-  síncrona. Sin vencimiento en la respuesta, no hay aviso de tarjeta por vencer.
+- **Verificado (2026-12-04):** la respuesta del `POST` es `{ id, public_data: { type }, type, status }`
+  y **no** trae datos de la tarjeta; se leen con `GET /v1/payment_sources/{id}`, cuyo `public_data` trae
+  `bin`, `last_four`, `exp_month`, `exp_year` y `card_holder`. **No hay `brand` documentado:** la marca
+  se deriva del `bin` (Visa `4…`; Mastercard `51–55…` o `2221–2720…`; otra → `422`). `bin` y
+  `card_holder` nunca se guardan. Estados: `AVAILABLE`, `PENDING`, `DECLINED`, `ERROR`, `VOIDED`; solo
+  `AVAILABLE` se guarda. Si nace `PENDING` se consulta cada 2 s hasta 10 s; si sigue `PENDING` (desafío
+  3DS al titular) responde `422` y no guarda nada (decisión 2026-12-05). Token no aprobado →
+  `UNPROCESSABLE` → `422`. Con `exp_month`/`exp_year` la UI avisa si la tarjeta vence antes del
+  próximo cobro (`cardExpiresBeforeNextCharge`).
 - Es un `POST`: **sin reintento** automático (§9). Un timeout se reporta como error y el principal
   vuelve a intentarlo.
 
@@ -372,18 +389,24 @@ existe una `VITE_*` con `PRIVATE`, `SECRET`, `INTEGRITY` o `EVENTS` en el nombre
   webhook (§4), re-consulta y conciliación, todo por `aplicarTransaccionProveedor` (§7).
 - Es un `POST`: **sin reintento** automático. El único reintento es el de negocio (ADR 0026 §8): una
   vez, `RENEWAL_RETRY_AFTER_HOURS` después, con una referencia nueva.
-- ⚠️ Por confirmar: si la firma de integridad es obligatoria en este flujo (y si lleva
-  `expirationTime`), y si `recurrent: true` exige un procesador concreto (RBM). Si no aplica, la
-  transacción sale sin COF y puede pedir 3DS.
+- **Verificado (2026-12-04):** `recurrent: true` marca el cobro como COF (mismo monto periódico),
+  solo para Visa/Mastercard con procesador RBM; si no aplica, sale como no-COF. La firma aparece en el
+  ejemplo y no se dice si es obligatoria con COF: SofiApp la envía **siempre**, sin `expirationTime`
+  (vector en §10). El `customer_email` del cobro es el `billingEmail` del perfil fiscal congelado en el
+  pago (`payment_methods` no guarda correos).
+- ⚠️ Queda para la prueba de contrato / HT-PAY-06: si Wompi exige que ese correo coincida con el de la
+  fuente (si lo exige, se usa el correo actual del `createdBy` de la tarjeta) y qué devuelve un cobro
+  no-COF derivado a 3DS.
 
 ### 12.4 3-D Secure en fuentes de pago
 
 - Un cobro desatendido no puede completar un desafío 3DS: no hay titular presente.
 - El **3DS para fuentes de pago se activa con el equipo de fraude de Wompi**. Es un paso del checklist
   de salida a producción (HT-PAY-06).
-- ⚠️ Por confirmar: qué estado devuelve una transacción con fuente que Wompi deriva a 3DS, y cuánto
-  dura en `PENDING`. HU-BILL-04 decide cómo lo trata el barrido. Nunca se trata como aprobada sin el
-  evento con checksum válido.
+- Un cobro que queda `PENDING` (3DS u otra espera) es «en curso» para el barrido: no crea otro
+  intento, la conciliación nunca lo expira y lo cierran el webhook o la conciliación. Con 3RI
+  (cobros iniciados por el comercio, Mastercard) no se espera desafío. Si nunca se resuelve y la
+  vigencia pasa, aplica el vencimiento de siempre. Nunca se trata como aprobado sin la API.
 
 ### 12.5 Eventos
 
@@ -391,6 +414,8 @@ existe una `VITE_*` con `PRIVATE`, `SECRET`, `INTEGRITY` o `EVENTS` en el nombre
   tenant (ADR 0022).
 - Las fuentes de tarjeta se crean de forma síncrona. Los eventos de tokens que documenta Wompi para
   otros medios (Nequi, Bancolombia) quedan fuera: solo se aceptan tarjetas.
-- ⚠️ Por confirmar: si Wompi emite eventos propios de la fuente de pago de tarjeta (por ejemplo, un
-  cambio de estado). Si los hay y la renovación los necesita, HU-BILL-04 los deja de marcar como «no
-  soportado» en el webhook. Si no, siguen registrándose sin efecto.
+- **Verificado (2026-12-04):** Wompi solo emite `transaction.updated`, `nequi_token.updated` y
+  `bancolombia_transfer_token.updated`; **ninguno** para fuentes de tarjeta. El webhook no cambia: los
+  dos últimos siguen registrándose como no soportados.
+- No hay endpoint documentado para anular una fuente: borrar la tarjeta es lógico en SofiApp y la
+  fuente queda inservible sin la llave privada.

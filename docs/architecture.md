@@ -37,6 +37,9 @@ posible, inmutabilidad, inyección de dependencias para testear.
                          │   • payments       (eventos del webhook Wompi) │
                          │   • payments-reconcile (conciliación y vencida,│
                          │     HT-PAY-03; job repetible, concurrency 1)   │
+                         │   • subscription-renewal (cobro automático,   │
+                         │     HU-BILL-04; barrido cada hora + cobros,    │
+                         │     concurrency 1, sin reintento de BullMQ)    │
                          └───────────────┬───────────────────────────────┘
             Redis (ioredis) ◀────────────┤  SOLO colas (sin caché semántica en MVP)
             MongoDB Atlas  ◀─────────────┤  datos (tenant-scoped)
