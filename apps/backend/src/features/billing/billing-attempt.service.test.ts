@@ -60,8 +60,8 @@ describe('createAttempt — HU-BILL-02', () => {
       documentNumber: '900123456',
       legalName: 'Empresa de Prueba SAS',
     });
-    expect(payment?.aceptaciones.ip).toBe(ACTOR.ip);
-    expect(payment?.aceptaciones.aceptadoEn).toBeInstanceOf(Date);
+    expect(payment?.aceptaciones?.ip).toBe(ACTOR.ip);
+    expect(payment?.aceptaciones?.aceptadoEn).toBeInstanceOf(Date);
     expect(String(payment?.intentadoPor)).toBe(ACTOR.userId);
     const expected = before + env.BILLING_CHECKOUT_TTL_MIN * 60_000;
     expect(Math.abs((payment?.expiraEn.getTime() ?? 0) - expected)).toBeLessThan(10_000);

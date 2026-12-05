@@ -2,9 +2,12 @@ import { z } from 'zod';
 import { esReferenciaValida } from '../../features/billing/payment.reference.js';
 import { AppError } from '../../utils/AppError.js';
 import type {
+  ChargePaymentSourceParams,
   CrearIntentoParams,
   DatosCheckout,
   IPaymentProvider,
+  PaymentSourceAcceptance,
+  ProviderPaymentSource,
   TokensAceptacion,
   TransaccionProveedor,
 } from './payment-provider.interface.js';
@@ -12,6 +15,7 @@ import { mapearEstadoWompi } from './wompi.estado.js';
 import { verificarEventoWompi } from './wompi.event.js';
 import { createWompiHttpClient, type WompiHttpDeps } from './wompi.http.client.js';
 import { firmarIntegridad } from './wompi.signature.js';
+import { PaymentSourceSchema, toProviderPaymentSource } from './wompi.payment-source.js';
 
 export interface WompiConfig {
   env: 'sandbox' | 'production';
@@ -79,6 +83,16 @@ function validarIntento(p: CrearIntentoParams, ahora: number): void {
   if (Number.isNaN(diff) || diff < MIN_EXPIRACION_MS || diff > MAX_EXPIRACION_MS) {
     throw new AppError('La caducidad del pago debe estar entre 1 minuto y 24 horas', 400);
   }
+}
+
+const TOKEN_PREFIX = { sandbox: 'tok_test_', production: 'tok_prod_' } as const;
+
+function validateCharge(p: ChargePaymentSourceParams): void {
+  if (!esReferenciaValida(p.reference)) throw new AppError('Referencia de pago inválida', 400);
+  if (!Number.isSafeInteger(p.amountInCents) || p.amountInCents < 1) {
+    throw new AppError('Monto inválido', 400);
+  }
+  if (!/^\d+$/.test(p.paymentSourceId)) throw new AppError('Medio de pago inválido', 400);
 }
 
 export function createWompiProvider(cfg: WompiConfig, deps: WompiHttpDeps = {}): IPaymentProvider {
@@ -156,6 +170,66 @@ export function createWompiProvider(cfg: WompiConfig, deps: WompiHttpDeps = {}):
 
     verificarEvento(body, checksumCabecera) {
       return verificarEventoWompi(body, checksumCabecera, cfg.eventsSecret);
+    },
+
+    async createPaymentSource(
+      token: string,
+      customerEmail: string,
+      acceptance: PaymentSourceAcceptance,
+    ): Promise<ProviderPaymentSource> {
+      // A token of the other environment never leaves SofiApp.
+      if (!token.startsWith(TOKEN_PREFIX[cfg.env])) {
+        throw new AppError('Token de tarjeta inválido', 400);
+      }
+      const json = await http.post(
+        '/payment_sources',
+        {
+          type: 'CARD',
+          token,
+          customer_email: customerEmail,
+          acceptance_token: acceptance.acceptanceToken,
+          accept_personal_auth: acceptance.personalDataAuthToken,
+        },
+        { headers: authPrivada },
+      );
+      const parsed = PaymentSourceSchema.safeParse(json);
+      if (!parsed.success) throw respuestaInesperada();
+      return toProviderPaymentSource(parsed.data.data);
+    },
+
+    async getPaymentSource(id: string): Promise<ProviderPaymentSource> {
+      if (!/^\d+$/.test(id)) throw new AppError('Medio de pago inválido', 400);
+      const json = await http.get(`/payment_sources/${id}`, { headers: authPrivada });
+      const parsed = PaymentSourceSchema.safeParse(json);
+      if (!parsed.success) throw respuestaInesperada();
+      return toProviderPaymentSource(parsed.data.data);
+    },
+
+    async chargePaymentSource(p: ChargePaymentSourceParams): Promise<TransaccionProveedor> {
+      validateCharge(p);
+      const json = await http.post(
+        '/transactions',
+        {
+          amount_in_cents: p.amountInCents,
+          currency: p.currency,
+          reference: p.reference,
+          customer_email: p.customerEmail,
+          payment_method: { installments: 1 },
+          payment_source_id: Number(p.paymentSourceId),
+          recurrent: p.recurrent,
+          // Always signed, without expiration (API transaction, HU-BILL-04 plan §0).
+          signature: firmarIntegridad({
+            reference: p.reference,
+            amountInCents: p.amountInCents,
+            currency: p.currency,
+            integritySecret: cfg.integritySecret,
+          }),
+        },
+        { headers: authPrivada },
+      );
+      const parsed = UnaTransaccionSchema.safeParse(json);
+      if (!parsed.success) throw respuestaInesperada();
+      return aTransaccion(parsed.data.data);
     },
   };
 }

@@ -25,6 +25,9 @@ import type {
 type PagoLean = IPayment & { _id: Types.ObjectId };
 
 const MAX_INTENTOS_REFERENCIA = 3;
+
+export const PENDING_PAYMENT_EXISTS = 'Ya hay un pago pendiente';
+export const RENEWAL_CHARGE_EXISTS = 'Ese cobro de renovación ya existe';
 const MAX_DETALLE = 500;
 
 interface ErrorDuplicado {
@@ -65,7 +68,14 @@ export async function crearPagoPendiente(
           ivaPct: IVA_PCT,
         },
         estado: 'PENDIENTE',
-        aceptaciones: dto.aceptaciones,
+        ...(dto.origin === 'renewal'
+          ? {
+              origin: 'renewal',
+              renewalFor: dto.renewalFor,
+              renewalAttempt: dto.renewalAttempt,
+              paymentMethodId: new Types.ObjectId(dto.paymentMethodId),
+            }
+          : { origin: 'checkout', aceptaciones: dto.aceptaciones }),
         ...(dto.fiscalData ? { fiscalData: dto.fiscalData } : {}),
         expiraEn: dto.expiraEn,
         intentadoPor: new Types.ObjectId(dto.intentadoPor),
@@ -73,7 +83,11 @@ export async function crearPagoPendiente(
       return aPaymentResponse(doc.toObject() as unknown as PagoLean);
     } catch (err) {
       if (esDuplicado(err, 'estado')) {
-        throw new AppError('Ya hay un pago pendiente', 409);
+        throw new AppError(PENDING_PAYMENT_EXISTS, 409);
+      }
+      // HU-BILL-04: the renewal cycle index. Distinguishable so the renewal job knows which one hit.
+      if (esDuplicado(err, 'renewalFor')) {
+        throw new AppError(RENEWAL_CHARGE_EXISTS, 409);
       }
       if (esDuplicado(err, 'reference') && intento < MAX_INTENTOS_REFERENCIA) continue;
       throw err;

@@ -27,6 +27,27 @@ describe('firmarIntegridad', () => {
   });
 });
 
+describe('firmarIntegridad without expirationTime (HU-BILL-04, payment-source charge)', () => {
+  const NO_EXPIRY = {
+    reference: 'SOFI-BBBBBBBBBBBBBBBBBBBBBBBB',
+    amountInCents: 11900000,
+    currency: 'COP',
+    integritySecret: 'test_integrity_VECTOR',
+  };
+
+  it('matches the wompi.md §10 vector: SHA256(reference + amount + currency + secret)', () => {
+    expect(firmarIntegridad(NO_EXPIRY)).toBe(
+      'bf3ba9d4a2905e11685f3ea987e6b3649f1f1ea558f1e73d43422b9532ea096f',
+    );
+  });
+
+  it('differs from the signature with an expiry', () => {
+    expect(firmarIntegridad({ ...NO_EXPIRY, expirationTime: '2026-11-19T20:28:50.000Z' })).not.toBe(
+      firmarIntegridad(NO_EXPIRY),
+    );
+  });
+});
+
 describe('calcularChecksumEvento', () => {
   it('coincide con el vector del plan', () => {
     expect(

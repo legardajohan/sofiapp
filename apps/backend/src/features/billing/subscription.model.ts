@@ -1,6 +1,16 @@
 import { Schema, model } from 'mongoose';
 import { ESTADOS_SUSCRIPCION, ORIGENES_SUSCRIPCION, PERIODOS_COBRO } from '@sofiapp/shared';
+import { RENEWAL_ISSUE_CODES } from './billing.types.js';
 import type { ISubscriptionDocument } from './billing.types.js';
+
+// HU-BILL-04: why the renewal could not be charged (no price for the period, inactive plan).
+const RenewalIssueSchema = new Schema(
+  {
+    code: { type: String, enum: RENEWAL_ISSUE_CODES, required: true },
+    detectedAt: { type: Date, required: true },
+  },
+  { _id: false },
+);
 
 const SubscriptionSchema = new Schema<ISubscriptionDocument>(
   {
@@ -14,6 +24,7 @@ const SubscriptionSchema = new Schema<ISubscriptionDocument>(
     origen: { type: String, enum: [...ORIGENES_SUSCRIPCION, null], default: null },
     ultimoPagoId: { type: Schema.Types.ObjectId, ref: 'Payment', default: null },
     renovacionAutomatica: { type: Boolean, default: false },
+    renewalIssue: { type: RenewalIssueSchema, default: null },
     activatedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     activatedAt: { type: Date, default: null },
     planChangedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },

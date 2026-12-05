@@ -3,10 +3,15 @@ import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.j
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import { requirePrincipal } from '../../middlewares/require-principal.middleware.js';
-import { crearLimitadorIntentosPago } from '../../middlewares/rate-limit.middleware.js';
+import {
+  createPaymentMethodLimiter,
+  crearLimitadorIntentosPago,
+} from '../../middlewares/rate-limit.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import { asyncHandler } from '../../middlewares/async-handler.middleware.js';
 import {
+  autoRenewSchema,
+  savePaymentMethodSchema,
   createAttemptSchema,
   emptySchema,
   fiscalProfileSchema,
@@ -15,6 +20,10 @@ import {
 } from './billing.validation.js';
 import {
   createAttemptController,
+  getPaymentMethodController,
+  removePaymentMethodController,
+  savePaymentMethodController,
+  setAutoRenewController,
   getAttemptStatusController,
   getFiscalProfileController,
   getSubscriptionController,
@@ -59,5 +68,34 @@ router.get(
   asyncHandler(getAttemptStatusController),
 );
 router.get('/payments', ...base, validate(listPaymentsSchema), asyncHandler(listPaymentsController));
+
+// HU-BILL-04 (ADR 0026 §10): saved card and automatic-renewal switch. Principal only and exempt from
+// `requireCurrentSubscription`, like the rest of billing: a blocked tenant may set up its renewal.
+router.get(
+  '/payment-method',
+  ...base,
+  validate(emptySchema),
+  asyncHandler(getPaymentMethodController),
+);
+// Third use of the HT-PAY-05 exception: the limiter goes before `validate`.
+router.post(
+  '/payment-method',
+  ...base,
+  createPaymentMethodLimiter(),
+  validate(savePaymentMethodSchema),
+  asyncHandler(savePaymentMethodController),
+);
+router.delete(
+  '/payment-method',
+  ...base,
+  validate(emptySchema),
+  asyncHandler(removePaymentMethodController),
+);
+router.patch(
+  '/subscription/auto-renew',
+  ...base,
+  validate(autoRenewSchema),
+  asyncHandler(setAutoRenewController),
+);
 
 export default router;

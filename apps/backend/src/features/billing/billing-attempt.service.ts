@@ -3,7 +3,6 @@ import { env } from '../../config/env.js';
 import { getPaymentProvider } from '../../integrations/payments/payment-provider.factory.js';
 import type { DatosCheckout } from '../../integrations/payments/payment-provider.interface.js';
 import { countScoped, findOneScoped, findScoped } from '../../repositories/base.repository.js';
-import { aCentavos } from '../../services/pricing/money.util.js';
 import { AppError } from '../../utils/AppError.js';
 import { logger } from '../../utils/logger.js';
 import { Plan } from '../plan/plan.model.js';
@@ -15,6 +14,7 @@ import { crearPagoPendiente, obtenerPagoPorReferencia, transicionarPago } from '
 import { toAttemptStatus, toPaymentHistoryItem, aPaymentResponse } from './billing.mappers.js';
 import { reserveStatusCheck } from './billing-status-poll.throttle.js';
 import { getFiscalSnapshot } from './billing-fiscal-profile.service.js';
+import { resolvePlanPrice } from './billing-plan-price.js';
 import { validateAcceptances } from './billing-terms.service.js';
 import { isLowerTier, isSubscriptionCurrent } from './billing-plan-rules.js';
 import { obtenerSuscripcion } from './subscription.service.js';
@@ -82,6 +82,10 @@ async function resolvePreviousPending(
     .lean<PaymentLean>()
     .exec();
   if (!previous) return null;
+  // HU-BILL-04: an automatic charge in progress is never reused, queried or expired from here.
+  if (previous.origin === 'renewal') {
+    throw new AppError('Estamos procesando el cobro automático de tu plan. Espera unos minutos', 409);
+  }
 
   const remaining = previous.expiraEn.getTime() - Date.now();
   if (
@@ -128,17 +132,18 @@ export async function createAttempt(
   actor: AttemptActor,
   dto: CreateAttemptDTO,
 ): Promise<DatosCheckout> {
-  // `Plan` is a global catalog: it takes no scope.
-  const plan = await Plan.findOne({ _id: dto.planId, activo: true }).lean().exec();
-  if (!plan) throw new AppError('El plan no está disponible', 409);
-  const price = plan.precios?.[dto.period];
-  if (price === undefined || price === null) {
-    throw new AppError('El plan no está disponible en ese periodo', 409);
+  const price = await resolvePlanPrice(dto.planId, dto.period);
+  if (!price.ok) {
+    throw new AppError(
+      price.reason === 'plan_inactive'
+        ? 'El plan no está disponible'
+        : 'El plan no está disponible en ese periodo',
+      409,
+    );
   }
-  const totalCop = price.toString();
-  const amountInCents = aCentavos(totalCop);
+  const { totalCop, amountInCents } = price;
 
-  await assertTierAllowed(tenantId, plan.tier);
+  await assertTierAllowed(tenantId, price.tier);
 
   const fiscal = await getFiscalSnapshot(tenantId);
   if (!fiscal) throw new AppError('Completa tus datos de facturación', 409);
@@ -156,7 +161,7 @@ export async function createAttempt(
   const expiresAt = new Date(Date.now() + env.BILLING_CHECKOUT_TTL_MIN * 60_000);
   const payment = await crearPagoPendiente(tenantId, {
     planId: dto.planId,
-    planVersion: plan.numeroVersion ?? 1,
+    planVersion: price.planVersion,
     periodo: dto.period,
     precioTotalCop: totalCop,
     // Boundary: the persisted acceptances keep the legacy (HT-PAY-04) field names.
