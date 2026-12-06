@@ -6,21 +6,34 @@
 > (HU-BILL-04 ya fusionada). Solo frontend: el patrón de 6 archivos del backend no aplica y no hay
 > dependencias nuevas.
 
-## 0. Punto abierto: modo de tokenización del Widget
+## 0. Modo de tokenización del Widget: opción B, verificar en sandbox antes del adaptador
 
-Es el único ⚠️ que bloquea el código del adaptador (no el resto). Ver la nota «Pendiente de
-decisión» de `spec.md`. Antes de escribir `lib/wompi-tokenize.ts`:
+Decidido (spec, decisión 14): Widget por `<script data-widget-operation="tokenize">` dentro de un
+`<form>`, el único modo de tokenización que documenta Wompi (fuentes de pago, «Widget en modo de
+tokenización», consultado el 2026-12-05). `WidgetCheckout` de JS no tokeniza (su callback solo trae
+`result.transaction`), así que `lib/wompi-widget.ts` y `openCheckout` no sirven para esto. La
+documentación no dice el nombre del campo del token ni el prefijo de sandbox. Antes de escribir
+`lib/wompi-tokenize.ts`, en sandbox con `pub_test_…` y la tarjeta 4242:
 
-1. Consultar en `docs.wompi.co/docs/colombia/` la página del Widget & Web Checkout y la de fuentes de
-   pago/tokenización: nombre exacto de la operación (opción de `WidgetCheckout` o atributo
-   `data-widget-operation`), forma del resultado (callback o campo del formulario), si en ese modo el
-   Widget pide `amountInCents`, `reference` o firma, y si muestra su propia aceptación.
-2. Probarlo en sandbox con `pub_test_…` y la tarjeta 4242: el token debe empezar por `tok_test_` y
-   `POST /api/billing/payment-method` debe responder `201`.
-3. Anotar el resultado en `docs/integrations/wompi.md` §12.1 (cerrar el ⚠️) y ajustar
-   `types/wompi-widget.d.ts`.
-4. Si funciona A o B, el adaptador sigue §2.4. Si no, **detenerse**: el respaldo C (Web Checkout)
-   cambia el flujo y se decide con Johan antes de seguir.
+1. Montar el `<form>` con el `<script>` (`data-render="button"`, `data-widget-operation="tokenize"`,
+   `data-public-key`) en una página de prueba local (sin commit) y anotar:
+   - el **nombre del campo** que agrega el Widget con el token (y qué otros campos agrega, que se
+     descartan);
+   - el **prefijo** del token de sandbox (debe cumplir `^tok_(test|prod)_`, la regex del backend);
+   - **cómo envía** el formulario: evento `submit` (`requestSubmit`, clic en un `submit`) o
+     `HTMLFormElement.submit()`, que no dispara el evento;
+   - si el botón que pinta el script abre el Widget con un `click()` programático;
+   - si el Widget avisa de alguna forma cuando se cierra sin tokenizar;
+   - si convive con el `widget.js` que ya cargó `loadWidget()` para pagar (mismo `src`);
+   - los orígenes que carga (para la CSP, §3).
+2. Con el token, `POST /api/billing/payment-method` debe responder `201`.
+3. Anotar todo en `docs/integrations/wompi.md` §12.1 (cerrar el ⚠️) y fijar el nombre del campo en
+   una constante de `lib/wompi-tokenize.ts`.
+4. **Detenerse y devolver `NEEDS_DECISION`** si el token no se puede leer sin navegar, si el prefijo
+   de sandbox no cumple la regex del backend o si el Widget no se puede abrir sin pintar el botón de
+   Wompi dentro del diálogo (eso cambiaría la decisión 3 y el CA 4). El respaldo es **C, el Web
+   Checkout** (ADR 0026 §2), que cambia los CA 3–6 y se decide con Johan. Nunca un formulario propio
+   de tarjeta ni `POST /v1/tokens/cards`.
 
 ## 1. Archivos a crear / tocar
 
@@ -28,13 +41,13 @@ decisión» de `spec.md`. Antes de escribir `lib/wompi-tokenize.ts`:
 apps/frontend/src/features/billing/
 ├── types/
 │   ├── index.ts                                # TOCAR: tipos espejo de HU-BILL-04 (§2.1)
-│   └── wompi-widget.d.ts                       # TOCAR: config/resultado del modo tokenización (según §0)
+│   └── wompi-widget.d.ts                       # SIN CAMBIOS: el modo <script> no usa la API JS
 ├── api.ts                                      # TOCAR: 4 funciones nuevas (§2.2)
 ├── hooks/
 │   └── useBilling.ts                           # TOCAR: clave payment-method + 4 hooks (§2.3)
 ├── lib/
-│   ├── wompi-widget.ts                         # SIN CAMBIOS: se reutiliza loadWidget()
-│   ├── wompi-tokenize.ts                       # NUEVO: tokenizeCard(publicKey) (§2.4)
+│   ├── wompi-widget.ts                         # SIN CAMBIOS: sigue solo para pagar (openCheckout)
+│   ├── wompi-tokenize.ts                       # NUEVO: tokenizeCard(publicKey), form + <script> (§2.4)
 │   ├── wompi-tokenize.test.ts                  # NUEVO
 │   ├── auto-renew.ts                           # NUEVO: reglas puras (§2.5)
 │   ├── auto-renew.test.ts                      # NUEVO
@@ -58,7 +71,7 @@ apps/frontend/src/features/billing/
 └── billing.test-fixtures.ts                    # TOCAR: subscription con autoRenew/renewal; paymentMethodView
 
 apps/frontend/
-├── vercel.json                                 # TOCAR solo si §0 encuentra orígenes nuevos
+├── vercel.json                                 # TOCAR solo si §0 encuentra orígenes nuevos (§3, CSP)
 └── src/lib/vercel-config.test.ts               # TOCAR en ese caso
 
 docs/integrations/wompi.md                      # TOCAR: §12.1 con lo verificado
@@ -164,28 +177,46 @@ a `reset()`; la mutación se crea con `gcTime: 0`. El test de CA 6 recorre
 ### 2.4 Adaptador del Widget (`lib/wompi-tokenize.ts`)
 
 ```ts
+const WIDGET_SRC = 'https://checkout.wompi.co/widget.js';
+/** Name of the field the widget appends with the token. Verified in sandbox (§0); not documented. */
+const TOKEN_FIELD = '<from §0>';
 const CARD_TOKEN = /^tok_(test|prod)_[A-Za-z0-9_-]{1,120}$/;  // same shape the backend validates
 
 export type TokenizeResult = { status: 'token'; token: string } | { status: 'closed' };
 
 /**
- * Opens Wompi's widget in tokenization mode (ADR 0026 §2). Card data stays in Wompi's iframe: this
- * module only ever sees the single-use token. It never logs nor stores it.
+ * Opens Wompi's widget in tokenization mode (ADR 0026 §2) through the documented
+ * `<form><script data-widget-operation="tokenize"></form>` embed. Card data stays in Wompi's iframe:
+ * this module only ever reads the single-use token field. It never logs nor stores it.
  */
 export async function tokenizeCard(publicKey: string): Promise<TokenizeResult>;
 
-/** Pure: extracts the token from whatever the widget returns; anything else → null. */
-export function extractCardToken(result: unknown): string | null;
+/** Pure: reads TOKEN_FIELD from the submitted form data; missing or invalid → null. */
+export function extractCardToken(data: FormData): string | null;
 ```
 
-- Reutiliza `loadWidget()` de `lib/wompi-widget.ts` (un solo `<script>`).
-- La forma concreta (opción A u opción B de `spec.md`) se fija en §0. `extractCardToken` busca el
-  token solo en las rutas que §0 confirme (por ejemplo `result.token.id` o el valor del campo del
-  formulario) y lo valida con `CARD_TOKEN`; cualquier otra cosa → `null` → `tokenizeCard` lanza
-  `Error('Invalid card token')` (mensaje fijo, sin el valor).
-- Si el Widget se cierra sin resultado → `{ status: 'closed' }` (si §0 muestra que el Widget no avisa
-  del cierre, el flujo simplemente queda a la espera y el diálogo ofrece «Cancelar»).
-- Nunca `console.*` con el resultado.
+Funcionamiento (opción B, spec decisión 14):
+
+- Crea un contenedor propio en `document.body`, **fuera** del `Dialog` de Radix (que ya está cerrado
+  en el estado `widget`), visualmente oculto (`sr-only` o equivalente; no `display: none` si §0 ve que
+  impide el clic), con un `<form method="POST">` y, dentro, un `<script>` **nuevo** con `src =
+  WIDGET_SRC`, `data-render="button"`, `data-widget-operation="tokenize"` y `data-public-key`. No
+  reutiliza `loadWidget()`: el script lee sus `data-*` del propio elemento, así que cada llamada monta
+  el suyo. El `action` es una ruta del mismo origen (cubierta por `form-action 'self'`); nunca se
+  llega a enviar.
+- Cuando el script pinta su botón, lo pulsa con `click()` para abrir el Widget (§0 confirma que
+  funciona; si no, se detiene, ver §0.4).
+- **Intercepta el envío sin navegar:** listener de `submit` en el formulario con `preventDefault()`
+  y, si §0 muestra que el Widget llama a `HTMLFormElement.submit()` (que no dispara el evento),
+  además se sustituye ese método en **la instancia** del formulario por uno que no navega. En ambos
+  caminos se construye `new FormData(form)` y se pasa a `extractCardToken`.
+- `extractCardToken` lee **solo** `TOKEN_FIELD` y lo valida con `CARD_TOKEN`; ignora los demás campos
+  que agregue el Widget. `null` → `tokenizeCard` lanza `Error('Invalid card token')` (mensaje fijo,
+  sin el valor).
+- Siempre (token, cierre o error) desmonta el contenedor, con lo que el campo del token sale del DOM.
+- Si el Widget avisa del cierre sin tokenizar → `{ status: 'closed' }`. Si §0 muestra que no avisa, el
+  flujo queda a la espera y el diálogo ofrece «Cancelar», que desmonta el contenedor.
+- Nunca `console.*` con lo que entrega el Widget.
 
 ### 2.5 Reglas puras (`lib/auto-renew.ts`)
 
@@ -328,6 +359,16 @@ la tarjeta (la sección maneja su propio error).
   consulta + `GET` de la fuente. 30 s cubre el peor caso con margen. Un timeout del cliente no
   significa que la tarjeta no se guardó: el estado de error dice «No sabemos si se guardó tu tarjeta.
   Revisa en unos segundos» y revalida `payment-method` antes de ofrecer otro intento.
+- **CSP.** La de `vercel.json` (HT-PAY-05) ya cubre el modo B: `script-src` y `frame-src` admiten
+  `https://checkout.wompi.co`, `connect-src` admite `https://*.wompi.co` y `form-action` admite
+  `'self'` y `https://checkout.wompi.co`. El formulario no navega y su `action` es del mismo origen,
+  así que no hace falta otro destino en `form-action`. Si §0 ve otros orígenes (por ejemplo, un
+  `script-src` o `frame-src` distinto que cargue el modo tokenización), se agregan a `vercel.json` y
+  a `vercel-config.test.ts` con el mismo criterio de lista cerrada; si no, los dos quedan sin cambios
+  y su test sigue en verde. Nada de `'unsafe-inline'` en `script-src`: el `<script>` se crea con
+  `src`, no inline.
+- **Token en el DOM.** Mientras el formulario está montado, el campo del token vive en el DOM. El
+  adaptador lo desmonta al leerlo (o al cerrar o fallar), y el token no se copia a ningún otro sitio.
 - **Token de un uso.** Wompi no acepta el mismo token dos veces; por eso no hay reintento ni botón
   «Reintentar» con el mismo token: todo nuevo intento pasa por el Widget.
 - **`legal.wompi: null`.** Si Wompi no responde al leer los `permalink`, el backend tampoco podrá crear

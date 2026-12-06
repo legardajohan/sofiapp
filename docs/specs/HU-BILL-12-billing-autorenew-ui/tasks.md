@@ -7,15 +7,25 @@
 
 ## 0. Antes de escribir código
 
-- [ ] **Modo de tokenización del Widget** (`plan.md` §0, «Pendiente de decisión» de `spec.md`):
-  - [ ] consultar la documentación vigente de Wompi (Widget & Web Checkout, fuentes de pago): nombre
-        de la operación, forma del resultado, si pide monto/referencia/firma y si muestra su aceptación;
-  - [ ] probarlo en sandbox con `pub_test_…` y la 4242: token `tok_test_…` y `201` en
-        `POST /api/billing/payment-method`;
-  - [ ] anotar el resultado en `docs/integrations/wompi.md` §12.1 (cerrar el ⚠️) y qué opción se usa
-        (A o B);
-  - [ ] anotar los orígenes que carga el Widget en ese modo (para la CSP);
-  - [ ] **si ni A ni B funcionan, detenerse** y escalar la opción C (Web Checkout) a Johan.
+- [ ] **Verificar en sandbox el modo de tokenización decidido (opción B, `spec.md` decisión 14,
+      `plan.md` §0)** antes de escribir `lib/wompi-tokenize.ts`, con `pub_test_…` y la 4242, en una
+      página de prueba local sin commit (`<form method="POST">` + `<script src=".../widget.js"
+      data-render="button" data-widget-operation="tokenize" data-public-key="pub_test_…">`):
+  - [ ] **nombre del campo** que agrega el Widget con el token (no está documentado) y qué otros
+        campos agrega;
+  - [ ] **prefijo del token de sandbox** (no está documentado; debe cumplir `^tok_(test|prod)_`);
+  - [ ] cómo envía el formulario (evento `submit` o `HTMLFormElement.submit()`) y que con
+        `preventDefault` (y, si hace falta, el `submit()` de la instancia sustituido) el token se lee
+        **sin navegar**;
+  - [ ] que el botón que pinta el script abre el Widget con `click()` desde un contenedor oculto fuera
+        del `Dialog`, si avisa al cerrarse sin tokenizar y si convive con el `widget.js` de pago;
+  - [ ] con el token, `POST /api/billing/payment-method` responde `201`;
+  - [ ] orígenes que carga el Widget en este modo (para la CSP: `script-src`, `frame-src`,
+        `connect-src`, `form-action`);
+  - [ ] anotar todo en `docs/integrations/wompi.md` §12.1 (cerrar el ⚠️);
+  - [ ] **si B no entrega el token sin navegar, si el prefijo no cumple la regex o si el Widget no se
+        abre sin pintar el botón de Wompi en el diálogo: detenerse y devolver `NEEDS_DECISION`** con el
+        respaldo C (Web Checkout, ADR 0026 §2). Nunca un formulario propio de tarjeta.
 - [ ] **Regla 7:** invocar `emil-design-eng`, `impeccable:impeccable` y
       `frontend-design:frontend-design`, y anotar sus criterios para:
   - [ ] `AutoRenewSection` (jerarquía aviso → tarjeta → switch → próximo cobro);
@@ -31,8 +41,7 @@
 - [ ] `types/index.ts` (TOCAR): `PaymentOrigin`, `CardBrand`, `RenewalIssueCode`, `IRenewalFailure`,
       `IRenewalStatus`, `ISavedCard`, `IPaymentMethodView`, `SavePaymentMethodPayload`;
       `ISubscription` + `autoRenew`, `renewal`; `IPaymentHistoryItem` + `origin` (plan §2.1).
-- [ ] `types/wompi-widget.d.ts` (TOCAR): la configuración y el resultado del modo tokenización según
-      la tarea 0, sin `any`.
+- [ ] `types/wompi-widget.d.ts`: sin cambios (el modo `<script>` no usa la API JS del Widget).
 - [ ] `api.ts` (TOCAR): `SAVE_CARD_TIMEOUT_MS`, `fetchPaymentMethod`, `savePaymentMethod` (timeout
       30 s), `removePaymentMethod`, `setAutoRenew`. Rutas sin `/api`.
 - [ ] `hooks/useBilling.ts` (TOCAR): `BILLING_KEYS.paymentMethod`, `usePaymentMethod`,
@@ -47,8 +56,13 @@
       `getRenewalNotices`, `getNextChargeText`, `isSectionVisible` y la constante del mensaje del 409
       de versión (plan §2.5–§2.6).
 - [ ] `lib/format.ts` (TOCAR): `CARD_BRAND_LABEL`, `formatCardExpiry`, `formatDateTime` (Bogotá).
-- [ ] `lib/wompi-tokenize.ts` (NUEVO): `tokenizeCard(publicKey)` y `extractCardToken(result)` con la
-      regex del token, reutilizando `loadWidget()`. Sin `console.*`; error con mensaje fijo.
+- [ ] `lib/wompi-tokenize.ts` (NUEVO, plan §2.4): `tokenizeCard(publicKey)` monta en `document.body`
+      un contenedor oculto con `<form method="POST">` (action del mismo origen) y un `<script>` nuevo
+      con `data-render="button"`, `data-widget-operation="tokenize"` y `data-public-key`; pulsa el
+      botón que pinta; intercepta el envío (`preventDefault` y, si la tarea 0 lo pide, el `submit()`
+      de la instancia); `extractCardToken(formData)` lee solo `TOKEN_FIELD` (nombre verificado en la
+      tarea 0) y lo valida con la regex; desmonta el contenedor siempre. No usa `loadWidget()` ni
+      `WidgetCheckout`. Sin `console.*`; error con mensaje fijo.
 
 ## 3. UI (con los criterios de la tarea 0)
 
@@ -79,8 +93,10 @@
       `AutoRenewSection` tras el plan actual y pasa `chargeInProgress`.
 - [ ] Revisar cada componente nuevo o tocado en light y dark, con foco visible, transiciones ≤ 200 ms y
       `motion-reduce`. Cero `bg-[#…]`/`text-[#…]`.
-- [ ] CSP: si la tarea 0 encontró orígenes nuevos, agregarlos a `apps/frontend/vercel.json` y a
-      `src/lib/vercel-config.test.ts`.
+- [ ] CSP (plan §3): confirmar que `vercel.json` ya admite `https://checkout.wompi.co` en `script-src`,
+      `frame-src` y `form-action`, y `https://*.wompi.co` en `connect-src`. Si la tarea 0 encontró
+      orígenes nuevos, agregarlos a `apps/frontend/vercel.json` y a `src/lib/vercel-config.test.ts`;
+      si no, ambos sin cambios y el test en verde. Sin `'unsafe-inline'` en `script-src`.
 
 ## 4. Tests (Vitest + Testing Library)
 
@@ -91,10 +107,14 @@
   - [ ] `getNextChargeText`: futuro, pasado sin fallo → `imminent`, pasado con fallo → `null`, switch
         apagado → `null` (CA 11);
   - [ ] `isSectionVisible` (CA 1).
-- [ ] `lib/wompi-tokenize.test.ts`: `extractCardToken` acepta `tok_test_…`/`tok_prod_…` y rechaza
-      otros strings, objetos sin token y `undefined`; `tokenizeCard` con `window.WidgetCheckout` falso
-      devuelve el token, `closed` al cerrar, y lanza con un resultado inválido sin incluir el valor en
-      el mensaje; ningún `console.*` (espía) (CA 6).
+- [ ] `lib/wompi-tokenize.test.ts`: `extractCardToken` acepta `tok_test_…`/`tok_prod_1_…` en
+      `TOKEN_FIELD`, ignora los demás campos y devuelve `null` con el campo ausente, vacío o con otro
+      formato; `tokenizeCard` con un Widget simulado en jsdom (el `<script>` no se descarga: el test
+      pinta el botón, agrega el campo y envía el formulario) monta el `<script>` con los tres `data-*`
+      y la llave, devuelve el token, deja el evento `defaultPrevented` y no navega (también por el
+      camino de `submit()` si aplica), desmonta el contenedor tras token, cierre y error, devuelve
+      `closed` al cerrar y lanza con un token inválido sin incluir el valor en el mensaje; ningún
+      `console.*` (espía) (CA 6 y 19).
 - [ ] `components/auto-renew/AutoRenewSection.test.tsx` (`tokenizeCard` mockeado, `apiClient` espiado):
   - [ ] CA 2: con y sin tarjeta; vencimiento visible solo con `expMonth`/`expYear`;
   - [ ] CA 3: «Continuar con Wompi» deshabilitado sin casilla; con `legal.wompi: null` sigue
@@ -130,8 +150,9 @@
 
 ## 5. Docs
 
-- [ ] `docs/integrations/wompi.md` §12.1: modo de tokenización verificado (tarea 0) y, si cambió, la
-      lista de orígenes de la CSP en §11.
+- [ ] `docs/integrations/wompi.md` §12.1: modo de tokenización B verificado en la tarea 0 (embed
+      `<form>` + `<script>`, nombre del campo, prefijo de sandbox, forma de envío, que `WidgetCheckout`
+      no tokeniza) y, si cambió, la lista de orígenes de la CSP en §11.
 - [ ] `apps/frontend/CLAUDE.md`: nota «Cobro automático (HU-BILL-12)» en el App Shell / Facturación:
       la tarjeta se escribe solo en el Widget de Wompi (`lib/wompi-tokenize.ts`), el token no se guarda
       ni se registra, y está prohibido un formulario propio de tarjeta.

@@ -132,24 +132,37 @@ HU-BILL-04 dejó el backend del cobro automático: la tarjeta (`payment_methods`
 13. **Adaptador único del Widget.** Todo lo que depende de la forma exacta del modo tokenización vive
     en `lib/wompi-tokenize.ts` (`tokenizeCard(publicKey)`), que devuelve `{ status: 'token', token }`,
     `{ status: 'closed' }` o lanza. Acepta solo un string que cumpla `^tok_(test|prod)_[A-Za-z0-9_-]+$`
-    y descarta el resto del resultado del Widget. El resto de la UI no conoce el Widget.
+    y descarta el resto de lo que entregue el Widget. El resto de la UI no conoce el Widget.
+14. **Modo de tokenización: Widget por `<script>` dentro de un `<form>` (opción B, decidida por Johan
+    el 2026-12-05).** Es el único modo de tokenización que documenta Wompi
+    ([fuentes de pago](https://docs.wompi.co/docs/colombia/fuentes-de-pago/), sección «Widget en modo
+    de tokenización», consultada el 2026-12-05):
 
-> **Pendiente de decisión (modo de tokenización del Widget).** No se pudo verificar en la
-> documentación vigente de Wompi cómo se pide la operación de tokenización al Widget ni la forma de
-> su resultado (`docs/integrations/wompi.md` §12.1, ⚠️ heredado de HU-BILL-04 plan §0). Opciones, en
-> orden de preferencia:
-> - **A (recomendada):** el `WidgetCheckout` de JS con la operación de tokenización (p. ej.
->   `widgetOperation: 'tokenize'`), cuyo callback entrega el token. Encaja con el `openCheckout`
->   actual y no cambia el flujo de esta spec.
-> - **B:** el Widget por `<script data-widget-operation="tokenize">` dentro de un `<form>` propio
->   montado en el diálogo; la UI intercepta el `submit` (sin navegar) y lee solo el campo del token.
->   Mismo flujo de usuario que A; cambia solo el adaptador.
-> - **C (respaldo del ADR 0026 §2):** el Web Checkout de Wompi, también alojado por Wompi. Implica una
->   redirección y una página de retorno, así que cambia los CA 3–6 y obliga a revisar esta spec.
-> - Nunca un formulario propio ni `POST /v1/tokens/cards` desde el SPA.
->
-> La tarea 0 de `tasks.md` lo verifica (documentación y sandbox) **antes** de escribir el adaptador y
-> lo deja en `wompi.md` §12.1. Si ni A ni B funcionan, la implementación se detiene y se decide C.
+    ```html
+    <form method="POST" action="...">
+      <script src="https://checkout.wompi.co/widget.js" data-render="button"
+              data-widget-operation="tokenize" data-public-key="pub_test_..."></script>
+    </form>
+    ```
+
+    El token llega «dentro de la respuesta», es decir, en un campo que el Widget agrega al formulario
+    al enviarlo; la documentación **no** dice el nombre del campo. `new WidgetCheckout({...})` (el que
+    usa `openCheckout` para pagar) **no** tokeniza: su callback solo trae `result.transaction`. Los
+    tokens de aceptación no salen del Widget: el backend los pide aparte a `GET /merchants/info`,
+    como ya hace. Los ejemplos de la doc usan el prefijo `tok_prod_1_…`; el de sandbox no está
+    documentado (el backend acepta `^tok_(test|prod)_`).
+
+    Por eso el adaptador monta ese `<form>` con el `<script>`, **intercepta el envío**
+    (`preventDefault`, sin navegar), lee **solo** el campo del token que inyecte el Widget, lo valida
+    con la regex y desmonta el formulario. La tarea 0 de `tasks.md` verifica en sandbox, **antes** de
+    escribir el adaptador, el nombre del campo, el prefijo del token de sandbox, cómo envía el Widget
+    el formulario y cómo se abre desde el botón que pinta, y lo deja en `docs/integrations/wompi.md`
+    §12.1.
+
+    Si B no entrega el token sin navegar (o el prefijo de sandbox no cumple la regex del backend), la
+    implementación **se detiene** y devuelve la decisión a Johan, con el respaldo del ADR 0026 §2:
+    **C, el Web Checkout de Wompi** (redirección y página de retorno; cambia los CA 3–6). Nunca un
+    formulario propio de tarjeta ni `POST /v1/tokens/cards` desde el SPA.
 
 ## Alcance
 
@@ -163,13 +176,16 @@ HU-BILL-04 dejó el backend del cobro automático: la tarjeta (`payment_methods`
 - `hooks/useBilling.ts`: `BILLING_KEYS.paymentMethod`, `usePaymentMethod`, `useSavePaymentMethod`,
   `useRemovePaymentMethod`, `useSetAutoRenew`.
 - `lib/`: `wompi-tokenize.ts` (adaptador), `auto-renew.ts` (`getAutoRenewAvailability`,
-  `getRenewalNotices`, `getNextChargeText`, `cardLabel`), y el tipo del Widget en
-  `types/wompi-widget.d.ts`.
+  `getRenewalNotices`, `getNextChargeText`, `cardLabel`). `types/wompi-widget.d.ts` no cambia: el modo
+  por `<script>` no usa la API JS del Widget.
 - Componentes: `AutoRenewSection`, `SavedCardSummary`, `SavedCardDialog`, `RemoveCardDialog`,
   `AutoRenewSwitch`, `RenewalNotices`; cambios en `BillingPage`, `CurrentPlanCard` (deshabilitar con
   cobro en curso) y `PaymentHistoryTable` (badge).
-- CSP: si el modo tokenización carga orígenes que `vercel.json` no admite, se agregan con su test
-  (`vercel-config.test.ts`).
+- CSP: la de `vercel.json` ya admite `https://checkout.wompi.co` en `script-src`, `frame-src` y
+  `form-action`, y `https://*.wompi.co` en `connect-src` (HT-PAY-05). El formulario de tokenización
+  no navega, así que no necesita otro destino en `form-action`. Si la tarea 0 ve que el modo
+  tokenización carga otros orígenes, se agregan con su test (`vercel-config.test.ts`); sin cambios, el
+  test existente sigue en verde.
 - Docs: `docs/integrations/wompi.md` §12.1 (cerrar el ⚠️ con lo verificado), `apps/frontend/CLAUDE.md`
   (nota del cobro automático en Facturación) y la guía `PRUEBA-MANUAL-PASARELA.md` §2 y §4 (pasos por
   la UI en vez de `curl`).
@@ -260,9 +276,13 @@ HU-BILL-04 dejó el backend del cobro automático: la tarjeta (`payment_methods`
     `src/components/ui/` (instalando con `shadcn@3.8.5` el que falte). Cero colores arbitrarios. La
     sección, los diálogos, los avisos y el badge quedan prolijos en light y dark, con foco visible; las
     animaciones duran ≤ 200 ms y respetan `motion-reduce`.
-19. **SAQ-A.** Ningún archivo del SPA contiene un formulario o `input` de número de tarjeta, CVC o
-    vencimiento, ni llama a `/v1/tokens/cards`. La CSP (`vercel.json`) admite lo que cargue el modo
-    tokenización y su test lo comprueba. `check-bundle-secrets` sigue en verde.
+19. **SAQ-A.** Ningún archivo del SPA contiene un `input` de número de tarjeta, CVC o vencimiento, ni
+    llama a `/v1/tokens/cards`. El único `<form>` del flujo es el contenedor del `<script>` del Widget
+    en `lib/wompi-tokenize.ts`: no tiene campos propios de tarjeta, su envío se intercepta
+    (`preventDefault`) sin navegar y de lo que agrega el Widget solo se lee el campo del token. La CSP
+    (`vercel.json`) admite `https://checkout.wompi.co` en `script-src`, `frame-src` y `form-action`, y
+    cualquier otro origen que la tarea 0 vea en el modo tokenización; `vercel-config.test.ts` lo
+    comprueba. `check-bundle-secrets` sigue en verde.
 20. **Aislamiento multi-tenant.** No hay código de backend nuevo. La UI solo usa los cuatro endpoints
     de HU-BILL-04 y `GET /billing/subscription`/`GET /billing/payments`, que toman el `tenantId` del
     token y ya tienen sus tests de aislamiento (HU-BILL-04 CA 23). Ninguna petición nueva envía
