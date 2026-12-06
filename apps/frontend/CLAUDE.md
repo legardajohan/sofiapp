@@ -188,7 +188,7 @@ apiClient.interceptors.response.use((r) => r, onResponseError);
 - Guardas de ruta y de componente que **ocultan** acciones según `rol` del usuario.
 - La UI nunca es la única defensa: el backend siempre re-valida con `authorize([roles])`.
 - Rol → vistas:
-  - `superadmin`: panel `/admin` (empresas, planes, métricas globales).
+  - `superadmin`: panel `/admin` (empresas, planes, ingresos, métricas globales).
   - `admin`: bandeja omnicanal, leads, clientes — todo dentro del tenant. El **rol de empresa**
     (`rolEmpresa`: Administrador/Coordinador/Asesor, `AUTH-04`, ADR 0017) decide el resto con los
     helpers de `lib/roles.ts` (gemelos de `authorize-rol-empresa` del backend) y los guards

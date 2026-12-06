@@ -9,7 +9,7 @@
 > [HU-BILL-04](../HU-BILL-04-automatic-renewal-backend/spec.md) (`payments.origin`,
 > `renovacionAutomatica`, `renewalIssue`). Dinero según el [ADR 0005](../../adr/0005-decimal-money.md).
 
-**Estado:** creado
+**Estado:** implementado
 
 > **Idioma (regla 8 del `CLAUDE.md`).** Todo lo que esta spec define va en inglés: feature
 > `admin-revenue`, ruta `/api/admin/revenue`, claves JSON (`mrr`, `monthCharges`, `expiringSoon`…),

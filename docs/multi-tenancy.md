@@ -115,6 +115,15 @@ propio código:
    (`/api/admin/invoices/:tenantId/:invoiceId`), igual que la asignación de plan. Su índice
    `{ status, createdAt }` no empieza por `tenantId` a propósito. Test de aislamiento:
    `invoice.isolation.test.ts`.
+   Tercera lectura cross-tenant (HU-SAAS-07): `admin-revenue.service.ts` (`GET /api/admin/revenue`)
+   lee `Tenant`, `Plan`, `Subscription`, `Payment` e `Invoice` sin `*Scoped` para el panel de ingresos
+   del superadmin (MRR, cobros del mes, vencidas, sin plan, por vencer, facturas por emitir). Proyecta
+   lo mínimo (`nombre`, `slug`, `estado` del tenant; plan, periodo, vigencia, `origen`, cobro
+   automático y `renewalIssue.code` de la suscripción; montos del pago) y devuelve agregados y filas
+   por empresa con esos pocos datos. **Nunca** devuelve perfil fiscal, `fiscalData`, `buyer`, NIT,
+   contacto, datos de la tarjeta, referencias ni ids de pago, ni montos por empresa; las facturas
+   salen solo agregadas. Un `ultimoPagoId` que pertenezca a otro tenant no suma al MRR. Es de solo
+   lectura. Test de aislamiento: `admin-revenue.isolation.test.ts`.
 4. **Barrido de recordatorios de inactividad (HU-FLOW-02)** — `flow.reminder.service.ts:buscarCandidatos`
    consulta `Cliente.find({...})` sin `tenantId` en el filtro: el barrido periódico (job `sweep` de
    la cola `flow-runtime`) es cross-tenant por naturaleza, una sola pasada para toda la plataforma.
