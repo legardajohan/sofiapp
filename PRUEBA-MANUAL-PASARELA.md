@@ -25,7 +25,24 @@ Cualquier CVC de 3 dígitos y fecha futura.
 - [ ] Repetir con **4111**: el pago queda rechazado, la suscripción **no** cambia y se puede reintentar.
 - [ ] Iniciar un pago y cerrar el Widget sin pagar: a los 30 min el pago pendiente se cierra solo.
 
-## 2. Tarjeta guardada y switch (solo API: la UI llega con HU-BILL-12)
+## 2. Tarjeta guardada y switch
+
+> `VITE_WOMPI_PUBLIC_KEY` del frontend debe ser del **mismo entorno** que `WOMPI_ENV` del backend
+> (`pub_test_` con sandbox); si no, el guardado responde 400 «Token de tarjeta inválido».
+
+### 2.A Por la UI (`/settings/billing`, sección «Cobro automático»)
+
+- [ ] Sin tarjeta: el switch está apagado y deshabilitado; al pasar el ratón o enfocarlo con teclado dice «Guarda una tarjeta para activar el cobro automático».
+- [ ] «Agregar tarjeta» abre el diálogo; «Continuar con Wompi» sigue deshabilitado hasta marcar la casilla; el diálogo no tiene campos de tarjeta.
+- [ ] «Continuar con Wompi» cierra el diálogo y abre el Widget de Wompi; escribe la 4242 (CVC 123, fecha futura). **Anota el prefijo del token** si lo ves en la pestaña Red (debe ser `tok_test_…`).
+- [ ] Al terminar aparece «Validando tu tarjeta…», el toast «Tarjeta guardada» y «Visa •••• 4242» con su vencimiento. El switch sigue apagado.
+- [ ] Cerrar el Widget sin tarjeta (Esc o la X): no pasa nada, vuelves al diálogo de consentimiento (puede tardar ~1 s).
+- [ ] Encender el switch: toast «Cobro automático activado» y «Próximo cobro: {fecha} · {monto}». Apagarlo: «Cobro automático desactivado».
+- [ ] «Cambiar» abre el diálogo con «Cambiar tarjeta»; con otra tarjeta reemplaza la anterior y no toca el switch.
+- [ ] Sin datos de facturación completos (con tarjeta): el switch está deshabilitado con su tooltip.
+- [ ] Revisa todo en **light y dark**, y que el historial marque con «Cobro automático» los cobros del barrido.
+
+### 2.B Alternativa por API (`curl`)
 
 Usa el token JWT del principal (`Authorization: Bearer <jwt>`) contra `http://localhost:4000`.
 
@@ -74,6 +91,10 @@ Necesita la suscripción `activa`, el switch encendido y una tarjeta guardada.
 - [ ] Hay un pago manual `PENDIENTE` en curso → el barrido no cobra.
 
 ## 4. Borrar la tarjeta
+
+- [ ] Por la UI: «Eliminar» → «¿Eliminar tu tarjeta?» → «Cancelar» no hace nada; «Eliminar tarjeta» muestra «Tarjeta eliminada. El cobro automático quedó apagado» y el switch queda apagado y deshabilitado.
+
+Por API:
 
 - [ ] `DELETE /api/billing/payment-method` → 204, y `autoRenew` pasa a `false` en la misma operación.
 - [ ] `DELETE` otra vez → **404**.

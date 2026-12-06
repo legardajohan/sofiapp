@@ -8,7 +8,7 @@
 > `/api/billing/payment-method`, `/api/billing/subscription/auto-renew`, `GET /api/billing/subscription`
 > y `GET /api/billing/payments`). **Solo frontend**: no cambia ningún endpoint.
 
-**Estado:** creado
+**Estado:** implementado
 
 > **Idioma (regla 8 del `CLAUDE.md`).** Componentes, hooks, tipos, claves de query, props, archivos,
 > comentarios y nombres de tests en inglés (`AutoRenewSection`, `SavedCardDialog`, `usePaymentMethod`,

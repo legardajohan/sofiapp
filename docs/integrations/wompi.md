@@ -311,8 +311,8 @@ existe una `VITE_*` con `PRIVATE`, `SECRET`, `INTEGRITY` o `EVENTS` en el nombre
 ## 12. Fuentes de pago y cobro recurrente (ADR 0026)
 
 > Base del cobro automático (HU-BILL-04 backend, HU-BILL-12 UI). HU-BILL-04 la contrastó con la
-> documentación vigente de Wompi el 2026-12-04 (plan de HU-BILL-04 §0). Quedan ⚠️ el modo
-> tokenización del Widget (HU-BILL-12), si el `customer_email` del cobro debe coincidir con el de la
+> documentación vigente de Wompi el 2026-12-04 (plan de HU-BILL-04 §0). Quedan ⚠️ la
+> verificación en sandbox del modo tokenización del Widget (§12.1), si el `customer_email` del cobro debe coincidir con el de la
 > fuente y qué devuelve un cobro no-COF derivado a 3DS: los cierran la prueba de contrato y HT-PAY-06.
 
 ### 12.1 Tokenización con el Widget
@@ -326,11 +326,25 @@ existe una `VITE_*` con `PRIVATE`, `SECRET`, `INTEGRITY` o `EVENTS` en el nombre
   existe con la llave pública, pero pone el número en una página de SofiApp.
 - **Respaldo**, si el Widget no ofrece el modo tokenización: el **Web Checkout** de Wompi, también
   alojado por Wompi. Nunca un formulario propio.
-- ⚠️ Por confirmar: el nombre exacto del parámetro de la operación de tokenización (atributo `data-*`
-  o la opción del `WidgetCheckout`), la forma del resultado del callback y si el Widget en este modo
-  muestra su propia aceptación.
-- La CSP del SPA (§11) ya admite `checkout.wompi.co` y `*.wompi.co`. Si el modo tokenización carga
-  otros orígenes, HU-BILL-12 los agrega con su test.
+- **Modo elegido (HU-BILL-12, opción B).** El único modo de tokenización documentado es el embed
+  `<form method="POST" action="…"><script src="https://checkout.wompi.co/widget.js" data-render="button"
+  data-widget-operation="tokenize" data-public-key="pub_…"></script></form>`. `new WidgetCheckout({…})`
+  (el de `openCheckout`, para pagar) no tokeniza. El SPA lo monta en `lib/wompi-tokenize.ts`
+  (`tokenizeCard(publicKey)`) dentro de un contenedor oculto fuera del `Dialog`, pulsa el botón que
+  pinta el script y **intercepta el envío** sin navegar.
+- **Lo que hace el Widget (leído del bundle público `widget.js`, 2026-12-05).** Al terminar
+  (`finishtokenization`) cierra su modal y agrega al formulario dos campos ocultos,
+  `payment_source_token` (el token) y `payment_source_type`, y llama a `HTMLFormElement.submit()`, que
+  **no dispara el evento `submit`**: por eso el adaptador sustituye `submit` en la instancia del
+  formulario y además escucha el evento. Solo se lee `payment_source_token` y se valida con
+  `^tok_(test|prod)_…`; lo demás se descarta. El botón del script lleva un `click` que abre el modal,
+  así que un `click()` programático lo abre. No hay evento de cierre sin tokenizar: el adaptador
+  detecta que el modal `.waybox-modal` vuelve a `hidden` (≈1 s después de cerrar) y resuelve `closed`.
+- ⚠️ **Sin confirmar en sandbox (lo verifica Johan en el navegador):** el prefijo exacto del token de
+  sandbox (se espera `tok_test_…`; si no cumple la regex, el adaptador lo rechaza), que el cierre se
+  detecte como se describe y que el modo no cargue otros orígenes aparte de `checkout.wompi.co`. Si el
+  modo tokenización cargara otro origen, se agrega a la CSP (§11) con su test.
+- La CSP del SPA (§11) ya admite `checkout.wompi.co` y `*.wompi.co`.
 
 ### 12.2 Crear la fuente de pago
 
