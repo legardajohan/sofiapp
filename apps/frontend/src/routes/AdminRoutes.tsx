@@ -5,6 +5,7 @@ import { AdminTenantsPage } from '../features/admin-tenants/pages/AdminTenantsPa
 import { AdminPlansPage } from '../features/admin-plans/pages/AdminPlansPage.js';
 import { AdminBillingPage } from '../features/admin-billing/pages/AdminBillingPage.js';
 import { AdminInvoicesPage } from '../features/admin-invoices/pages/AdminInvoicesPage.js';
+import { AdminRevenuePage } from '../features/admin-revenue/pages/AdminRevenuePage.js';
 import { Loading } from '../components/Loading.js';
 
 // Diferida: arrastra recharts, que Empresas y Planes no necesitan descargar (HU-SAAS-03).
@@ -27,6 +28,7 @@ export default function AdminRoutes() {
       <Route path="plans" element={<AdminPlansPage />} />
       <Route path="billing" element={<AdminBillingPage />} />
       <Route path="invoices" element={<AdminInvoicesPage />} />
+      <Route path="revenue" element={<AdminRevenuePage />} />
       <Route
         path="metrics"
         element={
