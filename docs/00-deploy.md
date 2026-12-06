@@ -205,7 +205,7 @@ openssl rand -hex 24   # → META_VERIFY_TOKEN (cualquier cadena secreta)
 | Auth | `JWT_SECRET`, `CSRF_SECRET`, `JWT_EXPIRES_IN=8h`, `COOKIE_DOMAIN=.<dominio>`, `COOKIE_SAMESITE=lax` | sí |
 | Superadmin | `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` | **sí en production**: el arranque siembra el superadmin y sin ellas falla |
 | Datos | `MONGODB_URI`, `REDIS_URL` | sí |
-| Pagos (Wompi) | `API_PUBLIC_URL` (dirección pública del backend, sin barra final; el panel de pagos la usa para mostrar la URL de eventos `…/api/webhooks/wompi` que se registra en Wompi). Opcional, pero sin ella el panel la marca como no configurada | no |
+| Pagos (Wompi) | `PAYMENTS_PROVIDER=wompi`, `WOMPI_ENV=production`, `WOMPI_PUBLIC_KEY=pub_prod_…`, `WOMPI_PRIVATE_KEY=prv_prod_…`, `WOMPI_EVENTS_SECRET=prod_events_…`, `WOMPI_INTEGRITY_SECRET=prod_integrity_…`, `WOMPI_REDIRECT_URL=https://app.<dominio>/settings/billing/return`, `WOMPI_HTTP_TIMEOUT_MS=8000` (defecto), `API_PUBLIC_URL=https://api.<dominio>` (sin barra final) | sí para cobrar: con `PAYMENTS_PROVIDER=wompi` las cuatro llaves y la URL de retorno son obligatorias, y los prefijos deben ser de producción (`pub_prod_`, `prv_prod_`, `prod_events_`, `prod_integrity_`); el panel de la integración (superadmin) las muestra «presentes y bien formadas». Con el defecto `stub` no se cobra nada. `API_PUBLIC_URL` es opcional, pero sin ella el panel no muestra la URL de eventos `…/api/webhooks/wompi` que se registra en el panel de **producción** de Wompi. Checklist completo en `docs/integrations/wompi.md` §13 |
 | Facturación (HU-BILL-02) | `LEGAL_TERMS_URL`, `LEGAL_PRIVACY_URL`, `LEGAL_DATA_POLICY_URL`, `LEGAL_TERMS_VERSION`, `LEGAL_POLICY_VERSION`, `BILLING_CHECKOUT_TTL_MIN` | no, traen defaults (la landing oficial, versión `2026-11` y 30 min). Cuando exista el dominio definitivo de la política, se cambian las URL **sin tocar código**; subir la versión obliga a todos los tenants a reaceptar. `WOMPI_REDIRECT_URL` debe apuntar a `<frontend>/settings/billing/return` (el backend le agrega `?ref=`) |
 | Meta | `META_APP_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_GRAPH_VERSION`, `TENANT_TOKEN_ENC_KEY` | sí (`META_APP_ID` es opcional técnicamente, pero sin ella el Embedded Signup responde 503) |
 | Gemini | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_EMBED_MODEL`, `LLM_TIMEOUT_MS` | `GEMINI_API_KEY` sí; el resto trae defaults |
@@ -274,7 +274,7 @@ openssl rand -hex 24   # → META_VERIFY_TOKEN (cualquier cadena secreta)
    | `VITE_META_APP_ID` | id de la app de Meta |
    | `VITE_META_CONFIG_ID` | id de la configuración de *Facebook Login for Business* (Fase 8.4) |
    | `VITE_META_GRAPH_VERSION` | igual a `META_GRAPH_VERSION` |
-   | `VITE_WOMPI_PUBLIC_KEY` | llave **pública** de Wompi (`pub_test_…` / `pub_prod_…`). Es la única variable de Wompi permitida en el frontend |
+   | `VITE_WOMPI_PUBLIC_KEY` | llave **pública** de Wompi: en producción `pub_prod_…` (`pub_test_…` solo en sandbox y debe ser del mismo entorno que `WOMPI_ENV`). Es la única variable de Wompi permitida en el frontend. Cambiarla exige redeploy |
    > Las `VITE_*` se **incrustan al compilar**: cambiarlas exige redeploy. Nunca pongas un secreto
    > en una `VITE_*`, porque queda público en el bundle. `pnpm build` ejecuta
    > `scripts/check-bundle-secrets.mjs`: si existe una `VITE_*` con `PRIVATE`, `SECRET`, `INTEGRITY` o
@@ -370,6 +370,17 @@ Checklist antes de dar acceso al cliente:
       `TEMPLATE_SYNC_INTERVAL_MS`).
 - [ ] Campaña pequeña a 2–3 contactos de prueba.
 - [ ] **Aislamiento:** con un segundo tenant de prueba, comprobar que ninguno ve datos del otro.
+
+**Smoke test de pagos (HT-PAY-06).** Procedimiento y casillas en `docs/integrations/wompi.md` §13
+(checklist de producción en §13.3, smoke test en §13.5, residuo en §13.6). Resumen:
+
+- [ ] Checklist de producción de `wompi.md` §13.3 recorrido (llaves, URL de eventos, CSP, RBM, 3DS).
+- [ ] Panel de la integración: llaves «presentes y bien formadas» y sonda `ok`.
+- [ ] Plan «Smoke test (interno)» inactivo y empresa interna sin plan, con perfil fiscal completo.
+- [ ] Cobro real con el monto mínimo que acepte Wompi: pago `APROBADO` por webhook, suscripción `activa`,
+      factura `pending_issue` y cobro visible en «Cobros del mes».
+- [ ] Cobro reversado en el panel de Wompi; residuo anotado como «smoke test, reversado, no emitir» y
+      factura sin emitir.
 
 ---
 

@@ -6,7 +6,8 @@
 > producto.** Si el checklist encuentra un defecto, se anota y se corrige en su propia spec o fix (D11),
 > nunca dentro de esta.
 
-**Estado:** creado
+**Estado:** implementado
+> Pendiente de ejecución por Johan: criterios 1 (recorrido y marcado del checklist), 4, 5, 6, 7, 8, 9 y 10 (tasks 5 a 8b). Los criterios 2, 3 y 11 y las tasks 0 a 4 y 9 quedan hechos.
 
 ## Objetivo
 
@@ -204,21 +205,21 @@ Ninguno nuevo. Se ejercitan los existentes:
 
 ## Tasks (ejecutar con /sdd-implement)
 
-- [ ] **0. Precondición.** Confirmar que HU-BILL-04, HU-BILL-12 y HU-SAAS-07 están implementadas en la
+- [x] **0. Precondición.** (Hecho: HU-BILL-04/12/SAAS-07 en `implementado`; `features/billing/lib/wompi-tokenize.ts` usa `data-widget-operation="tokenize"` dentro de un `<form>`; sin defecto.) Confirmar que HU-BILL-04, HU-BILL-12 y HU-SAAS-07 están implementadas en la
       rama base. Leer `lib/wompi-tokenize.ts` y anotar si usa `data-widget-operation="tokenize"` dentro
       de un `<form>`; si no, registrar el defecto (fix de HU-BILL-12).
-- [ ] **1. `wompi.md` §13 «Salida a producción».** Checklist del CA 1 con casillas, fecha y
+- [x] **1. `wompi.md` §13 «Salida a producción».** Checklist del CA 1 con casillas, fecha y
       responsable; los cuatro hechos verificados el 2026-12-05 con su fuente; tabla «Defectos
       encontrados»; enlace a `PRUEBA-MANUAL-PASARELA.md`; procedimiento del smoke test (decisión 4) y
       subsección «Residuo del smoke test» (decisión 6) con los campos `tenantId`, `reference` y factura,
       la nota «smoke test, reversado, no emitir», la corrección del MRR al vencer y la casilla de la
       confirmación del contador (sin nota crédito).
-- [ ] **2. `wompi.md` §12.1 y §12.3.** Quitar el ⚠️ del modo tokenización con el hecho verificado;
+- [x] **2. `wompi.md` §12.1 y §12.3.** Quitar el ⚠️ del modo tokenización con el hecho verificado;
       anotar la condición RBM y 3RI.
-- [ ] **3. `00-deploy.md`.** Fase 5: fila de Pagos (Wompi) con todas las variables de `env.ts` y sus
+- [x] **3. `00-deploy.md`.** Fase 5: fila de Pagos (Wompi) con todas las variables de `env.ts` y sus
       valores de producción; Fase 7: `VITE_WOMPI_PUBLIC_KEY` con `pub_prod_…`; Fase 11: casillas del
       smoke test de pagos con enlace a §13.
-- [ ] **4. `PRUEBA-MANUAL-PASARELA.md`.** Agregar los casos de la decisión 3 (PSE, duplicado, CSP,
+- [x] **4. `PRUEBA-MANUAL-PASARELA.md`.** Agregar los casos de la decisión 3 (PSE, duplicado, CSP,
       prueba de contrato, preguntas de §12.3, renovación por la UI) sin duplicar los existentes.
 - [ ] **5. Pruebas en sandbox** (Johan las ejecuta; el agente prepara y registra): marcar resultados y
       cerrar o anotar las incógnitas en `wompi.md` §4, §9, §12.3.
@@ -230,6 +231,6 @@ Ninguno nuevo. Se ejercitan los existentes:
       y la factura como «smoke test, reversado, no emitir»; comprobar que la factura sigue
       `pending_issue` y no se emitió; registrar con fecha la confirmación del contador de que no
       requiere nota crédito (si dice lo contrario, va a «Defectos encontrados»).
-- [ ] **9. Cierre.** `pnpm --filter @sofiapp/api typecheck` y
+- [x] **9. Cierre.** `pnpm --filter @sofiapp/api typecheck` y
       `pnpm --filter @sofiapp/web build && pnpm --filter @sofiapp/web lint` en verde; `**Estado:**`
       actualizado.

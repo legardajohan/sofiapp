@@ -101,5 +101,56 @@ Por API:
 
 ## 5. Pendiente de confirmar en sandbox (anota lo que veas)
 
+Anota lo observado (fecha y resultado) en `docs/integrations/wompi.md` §12.3 y §13.4, y quita el ⚠️ que cierres.
+
 - [ ] ¿El cobro recurrente exige que el correo coincida con el usado al guardar la tarjeta?
-- [ ] ¿Algún cobro con tarjeta guardada queda `PENDING` pidiendo 3DS?
+      Observado: ____
+- [ ] ¿Algún cobro con tarjeta guardada queda `PENDING` pidiendo 3DS (no-COF)? ¿Qué estado devuelve?
+      Observado: ____
+
+> Las secciones 6 a 10 las agrega HT-PAY-06. Los resultados van en la tabla de
+> `docs/integrations/wompi.md` §13.4 (fecha y observado), no aquí.
+
+## 6. PSE pendiente que se concilia solo
+
+Wompi sandbox: PSE con banco de prueba «que aprueba»; puede quedar `PENDING` un rato.
+
+- [ ] Sin túnel (sin webhook), paga con PSE y deja el pago `PENDIENTE`; no hagas nada más.
+- [ ] El barrido `payments-reconcile` del worker (cada `PAYMENTS_RECONCILE_EVERY_MINUTES`, sobre pagos
+      pendientes de más de `PAYMENTS_RECONCILE_PENDING_AFTER_MINUTES`) lo pasa a `APROBADO` sin
+      intervención: suscripción `activa` y factura por emitir.
+- [ ] Con el banco «que rechaza»: el pago queda `RECHAZADO` y la suscripción no cambia.
+
+## 7. Evento duplicado
+
+Necesita túnel (ngrok) con `<url>/api/webhooks/wompi` registrada en el panel de sandbox.
+
+- [ ] Haz un pago aprobado (4242) y anota la `vigenciaHasta` resultante.
+- [ ] En el panel de Wompi, reenvía el **mismo** evento `transaction.updated`.
+- [ ] La vigencia **no** se suma otra vez y `payment_events` tiene el evento **una sola vez**.
+
+## 8. Renovación por la UI (HU-BILL-12 fusionada)
+
+Complementa §2.A y §3 (que ya cubren guardar tarjeta, switch y barrido).
+
+- [ ] Guarda la tarjeta con el Widget en modo tokenización (4242), enciende el switch y fuerza el barrido
+      como en §3: renovación **aprobada** (suma desde `vigenciaHasta`, nueva factura por emitir).
+- [ ] Reemplaza la tarjeta por la **4111** y fuerza el barrido: renovación **rechazada** con su único
+      reintento (§3, «Fallo y reintento»).
+- [ ] Si Wompi no deja **guardar** la 4111 (`422`), usa la tarjeta de sandbox que Wompi documente para
+      rechazar cobros posteriores; si no hay ninguna, anótalo como **no verificable en sandbox**.
+- [ ] Confirma `TOKEN_FIELD`: en la pestaña Red, el campo del token se llama `payment_source_token` y
+      el prefijo es `tok_test_…` (deducido de `widget.js`; ver `wompi.md` §12.1).
+
+## 9. CSP del SPA contra el Widget
+
+- [ ] En un *preview* de Vercel con la consola abierta: el pago con Widget (§1) y la tokenización (§2.A)
+      no muestran violaciones de CSP. Anota cualquier origen bloqueado: se agrega a la CSP con su test.
+
+## 10. Prueba de contrato (nunca ejecutada)
+
+- [ ] Con llaves de sandbox en el entorno: `WOMPI_CONTRACT_TEST=1 pnpm --filter @sofiapp/api test -- wompi.contract`
+      (opcionales `WOMPI_CONTRACT_TX_ID` / `WOMPI_CONTRACT_TX_REF` y
+      `WOMPI_CONTRACT_EVENT_BODY` / `WOMPI_CONTRACT_EVENT_CHECKSUM`).
+- [ ] Cierra los ⚠️ de `wompi.md`: mayúsculas del checksum (§4), autenticación de
+      `GET /transactions?reference=` (§9) y estados adicionales (§5). Anota lo observado.

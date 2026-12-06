@@ -123,7 +123,8 @@ HU-BILL-08. El endpoint de tokens se reutiliza para las fuentes de pago.
 - Endpoint vigente: `GET /merchants/info` con el header `x-merchant-public-key: <llave pública>`.
 - ⚠️ **`GET /merchants/{public_key}` está en desuso** y, según la documentación, deja de estar
   disponible el 31 de octubre de 2026. No usarlo (la hoja de ruta lo citaba; HT-PAY-01 y HU-BILL-01
-  deben usar `/merchants/info`).
+  deben usar `/merchants/info`). **Verificado (HT-PAY-06, 2026-12-05):** el código ya usa
+  `/merchants/info`; no hay defecto.
 - Respuesta: `data.presigned_acceptance` (`acceptance_token`, `permalink`, `type: END_USER_POLICY`) y
   `data.presigned_personal_data_auth` (`acceptance_token`, `permalink`, `type: PERSONAL_DATA_AUTH`).
 - Al crear una transacción o fuente de pago se envían como `acceptance_token` y
@@ -311,9 +312,11 @@ existe una `VITE_*` con `PRIVATE`, `SECRET`, `INTEGRITY` o `EVENTS` en el nombre
 ## 12. Fuentes de pago y cobro recurrente (ADR 0026)
 
 > Base del cobro automático (HU-BILL-04 backend, HU-BILL-12 UI). HU-BILL-04 la contrastó con la
-> documentación vigente de Wompi el 2026-12-04 (plan de HU-BILL-04 §0). Quedan ⚠️ la
-> verificación en sandbox del modo tokenización del Widget (§12.1), si el `customer_email` del cobro debe coincidir con el de la
-> fuente y qué devuelve un cobro no-COF derivado a 3DS: los cierran la prueba de contrato y HT-PAY-06.
+> documentación vigente de Wompi el 2026-12-04 (plan de HU-BILL-04 §0). El modo tokenización del
+> Widget quedó verificado contra la documentación el 2026-12-05 (§12.1); quedan ⚠️ el nombre y el
+> prefijo del token en sandbox (§12.1), si el `customer_email` del cobro debe coincidir con el de la
+> fuente y qué devuelve un cobro no-COF derivado a 3DS: los cierran la prueba de contrato y la
+> checklist de HT-PAY-06 (§13).
 
 ### 12.1 Tokenización con el Widget
 
@@ -340,10 +343,17 @@ existe una `VITE_*` con `PRIVATE`, `SECRET`, `INTEGRITY` o `EVENTS` en el nombre
   `^tok_(test|prod)_…`; lo demás se descarta. El botón del script lleva un `click` que abre el modal,
   así que un `click()` programático lo abre. No hay evento de cierre sin tokenizar: el adaptador
   detecta que el modal `.waybox-modal` vuelve a `hidden` (≈1 s después de cerrar) y resuelve `closed`.
-- ⚠️ **Sin confirmar en sandbox (lo verifica Johan en el navegador):** el prefijo exacto del token de
-  sandbox (se espera `tok_test_…`; si no cumple la regex, el adaptador lo rechaza), que el cierre se
-  detecte como se describe y que el modo no cargue otros orígenes aparte de `checkout.wompi.co`. Si el
-  modo tokenización cargara otro origen, se agrega a la CSP (§11) con su test.
+- **Modo de tokenización verificado (HT-PAY-06, 2026-12-05, `docs.wompi.co`, página «Fuentes de
+  pago»):** el Widget tokeniza solo con `<script data-widget-operation="tokenize">` dentro de un
+  `<form>`, que es exactamente lo que monta `lib/wompi-tokenize.ts` (`script.dataset.widgetOperation =
+  'tokenize'` dentro de un `<form method="POST">`). Ya no hay ⚠️ sobre el modo.
+- ⚠️ **Sin confirmar en sandbox (lo verifica Johan en el navegador, §13):** (1) que el campo oculto que
+  el Widget agrega al formulario se llame `payment_source_token` (`TOKEN_FIELD` en
+  `wompi-tokenize.ts`: se **dedujo de `widget.js`**, la documentación no lo nombra); (2) el prefijo
+  exacto del token de sandbox (se espera `tok_test_…`; si no cumple la regex, el adaptador lo rechaza);
+  (3) que el cierre se detecte como se describe; y (4) que el modo no cargue otros orígenes aparte de
+  `checkout.wompi.co`. Si el modo tokenización cargara otro origen, se agrega a la CSP (§11) con su
+  test. Si el campo se llamara distinto, es un defecto de HU-BILL-12 (se corrige en su propio fix).
 - La CSP del SPA (§11) ya admite `checkout.wompi.co` y `*.wompi.co`.
 
 ### 12.2 Crear la fuente de pago
@@ -408,9 +418,15 @@ existe una `VITE_*` con `PRIVATE`, `SECRET`, `INTEGRITY` o `EVENTS` en el nombre
   ejemplo y no se dice si es obligatoria con COF: SofiApp la envía **siempre**, sin `expirationTime`
   (vector en §10). El `customer_email` del cobro es el `billingEmail` del perfil fiscal congelado en el
   pago (`payment_methods` no guarda correos).
-- ⚠️ Queda para la prueba de contrato / HT-PAY-06: si Wompi exige que ese correo coincida con el de la
-  fuente (si lo exige, se usa el correo actual del `createdBy` de la tarjeta) y qué devuelve un cobro
-  no-COF derivado a 3DS.
+- **Condición RBM (verificada 2026-12-05, «Fuentes de pago»):** `recurrent: true` solo aplica COF con
+  Visa/Mastercard y procesador **RBM**; si no, la transacción sale **sin COF y sin error**. Por eso el
+  checklist de §13 pide confirmar con Wompi que el comercio procesa por RBM. En Mastercard, los cobros
+  automáticos con 3DS usan **3RI** (página «Fuentes de pago con 3DS»), que también se solicita al equipo
+  de fraude de Wompi.
+- ⚠️ Queda para la prueba de contrato / HT-PAY-06 (casos en `PRUEBA-MANUAL-PASARELA.md` §5): si
+  Wompi exige que ese correo coincida con el de la fuente (si lo exige, se usa el correo actual del
+  `createdBy` de la tarjeta) y qué devuelve un cobro no-COF derivado a 3DS (`PENDING` u otro). Johan
+  anota lo observado aquí y quita este ⚠️.
 
 ### 12.4 3-D Secure en fuentes de pago
 
@@ -433,3 +449,147 @@ existe una `VITE_*` con `PRIVATE`, `SECRET`, `INTEGRITY` o `EVENTS` en el nombre
   dos últimos siguen registrándose como no soportados.
 - No hay endpoint documentado para anular una fuente: borrar la tarjeta es lógico en SofiApp y la
   fuente queda inservible sin la llave privada.
+
+## 13. Salida a producción (HT-PAY-06)
+
+> Checklist operativo para cobrar de verdad con Wompi. **Solo documentación y verificación**: no hay
+> código nuevo. Un defecto que aparezca se anota en «Defectos encontrados» y se corrige en su propia
+> spec o fix (plan 06, D11), nunca aquí. Un defecto **bloqueante** (impide cobrar bien o pone en riesgo
+> datos) detiene el smoke test real hasta que su fix se fusione. Cada casilla se marca con fecha,
+> responsable y lo observado. **Las casillas las marca quien ejecuta la verificación (Johan); este
+> documento las deja sin marcar.**
+>
+> La guía de pruebas en sandbox es una sola: [`PRUEBA-MANUAL-PASARELA.md`](../../PRUEBA-MANUAL-PASARELA.md)
+> (raíz). No se duplica aquí.
+
+### 13.1 Hechos de Wompi verificados el 2026-12-05 (`docs.wompi.co`)
+
+| Hecho | Fuente | Efecto en el checklist |
+|---|---|---|
+| `recurrent: true` solo aplica COF con Visa/Mastercard y procesador **RBM**; si no, la transacción sale **sin COF y sin error** | «Fuentes de pago» | Confirmar RBM con Wompi (13.3) |
+| El **3DS para fuentes de pago** se solicita al **equipo de fraude de Wompi**; en Mastercard aplica **3RI** para cobros automáticos | «Fuentes de pago con 3DS» | Solicitud enviada y respuesta con fecha (13.3) |
+| `GET /merchants/:llave` dejó de existir el **2026-10-31**; se usa `GET /merchants/info`. Verificado en el código: `obtenerTokensAceptacion()` (`apps/backend/src/integrations/payments/wompi.provider.ts`) llama a `/merchants/info` con `x-merchant-public-key` y su test lo comprueba | «Tokens de aceptación» | Sin defecto; casilla verificada (13.3) |
+| El Widget tokeniza solo con `<script data-widget-operation="tokenize">` dentro de un `<form>`. Verificado en el código: `apps/frontend/src/features/billing/lib/wompi-tokenize.ts` usa esa forma (HU-BILL-12, opción B) | «Fuentes de pago» | Sin defecto; casilla verificada (13.3) |
+
+### 13.2 Pasos previos de Johan (solo se verifican; HT-PAY-06 no los ejecuta)
+
+| Paso | Fecha | Evidencia | Hecho |
+|---|---|---|---|
+| Cadenas de los planes 03, 04, 05 y 06 fusionadas en `develop` y `main` (merge commits presentes) | | | [ ] |
+| `migrate:plan-catalog` aplicado en producción: superadmin → Planes muestra Starter, Pro y Enterprise con su nivel y «Pro» destacado (o el `--dry-run` no reporta cambios pendientes) | | | [ ] |
+| Precios por periodo cargados: `GET /api/billing/plans` no deja un plan activo sin precio mensual | | | [ ] |
+| Aviso enviado a las empresas en `prueba` sin plan (confirmación de Johan) | | | [ ] |
+| Datos fiscales del emisor (`INVOICE_ISSUER_*`, `INVOICE_VAT_RATE_PCT`) confirmados por el contador (confirmación de Johan) | | | [ ] |
+
+### 13.3 Checklist de producción
+
+Formato: casilla · verificación · fecha · responsable · observado.
+
+- [ ] Llaves de producción con prefijos válidos (`pub_prod_`, `prv_prod_`, `prod_events_`,
+      `prod_integrity_`), `WOMPI_ENV=production`, `PAYMENTS_PROVIDER=wompi`. El panel de la integración
+      (`GET /api/admin/billing/integracion`, HU-BILL-01) las muestra «presentes y bien formadas» y la
+      sonda (`POST /api/admin/billing/integracion/prueba`) responde `ok`. Fecha: ____ · Resp.: ____ · Obs.: ____
+- [ ] `VITE_WOMPI_PUBLIC_KEY=pub_prod_…` en Vercel (Production), con redeploy, y `check-bundle-secrets`
+      en verde en el build. Fecha: ____ · Resp.: ____ · Obs.: ____
+- [ ] URL de eventos `API_PUBLIC_URL/api/webhooks/wompi` registrada en el panel de **producción** de
+      Wompi, y `WOMPI_REDIRECT_URL` = `https://app.<dominio>/settings/billing/return`.
+      Fecha: ____ · Resp.: ____ · Obs.: ____
+- [ ] CSP de `apps/frontend/vercel.json` desplegada con el dominio real de la API, sin violaciones con el
+      Widget (pago y tokenización), probada en un *preview* con la consola abierta.
+      Fecha: ____ · Resp.: ____ · Obs.: ____
+- [ ] Rate limits activos (webhook, intentos, guardar tarjeta) con Redis en política `noeviction`.
+      Fecha: ____ · Resp.: ____ · Obs.: ____
+- [ ] `TRUST_PROXY_HOPS` correcto para la topología real (1 con Nginx; 2 con Cloudflare proxied).
+      Fecha: ____ · Resp.: ____ · Obs.: ____
+- [ ] Worker corriendo con las colas `payments`, `payments-reconcile` y `subscription-renewal`.
+      Fecha: ____ · Resp.: ____ · Obs.: ____
+- [ ] Procesador **RBM** confirmado con Wompi para COF (Visa/Mastercard). Fecha: ____ · Resp.: ____ · Obs.: ____
+- [ ] **3DS para fuentes de pago** (3RI en Mastercard) solicitado al equipo de fraude de Wompi, con la
+      respuesta anotada. Fecha: ____ · Resp.: ____ · Obs.: ____
+- [ ] Cuenta bancaria registrada y comercio aprobado por Wompi. Fecha: ____ · Resp.: ____ · Obs.: ____
+- [ ] `obtenerTokensAceptacion()` usa `GET /merchants/info` (verificado en el código el 2026-12-05, 13.1).
+      Fecha: ____ · Resp.: ____
+- [ ] El Widget tokeniza con `data-widget-operation="tokenize"` dentro de un `<form>` (verificado en
+      `lib/wompi-tokenize.ts` el 2026-12-05, 13.1). Fecha: ____ · Resp.: ____
+- [ ] Nombre del campo del token (`TOKEN_FIELD = 'payment_source_token'`, deducido de `widget.js`)
+      confirmado en sandbox (§12.1). Fecha: ____ · Resp.: ____ · Obs.: ____
+
+### 13.4 Pruebas en sandbox (guía: `PRUEBA-MANUAL-PASARELA.md`)
+
+| Prueba | Guía | Fecha | Resultado observado | Hecho |
+|---|---|---|---|---|
+| Pago aprobado (4242) | §1 | | | [ ] |
+| Pago rechazado (4111) | §1 | | | [ ] |
+| PSE pendiente que se concilia solo | §6 | | | [ ] |
+| Evento duplicado sin doble suma | §7 | | | [ ] |
+| Renovación aprobada (suma desde `vigenciaHasta`, crea factura) | §3 y §8 | | | [ ] |
+| Renovación rechazada con un único reintento | §3 y §8 | | | [ ] |
+| CSP del SPA contra el Widget (pago y tokenización) | §9 | | | [ ] |
+| Prueba de contrato (`WOMPI_CONTRACT_TEST=1`) | §10 | | | [ ] |
+| Preguntas abiertas de §12.3 (correo, no-COF con 3DS) | §5 | | | [ ] |
+
+Incógnitas por cerrar con lo observado (al cerrarlas se quita el ⚠️ y se actualiza el texto):
+
+- [ ] Mayúsculas del checksum (§4). Observado: ____
+- [ ] Autenticación de `GET /transactions?reference=` (§9). Observado: ____
+- [ ] Estados adicionales de la transacción (§5). Observado: ____
+- [ ] Correo del cobro con fuente (§12.3). Observado: ____
+- [ ] Cobro no-COF derivado a 3DS (§12.3). Observado: ____
+
+### 13.5 Smoke test real (monto mínimo, plan de prueba inactivo)
+
+Solo se hace sin defectos bloqueantes abiertos (tabla 13.7). El monto es el **mínimo que acepte Wompi**
+en producción: se confirma en la documentación o el panel de Wompi el día de la prueba (esta spec no lo
+fija). **Monto usado:** ____ · **Fecha:** ____
+
+`POST /api/billing/attempts` rechaza un plan inactivo (409 «El plan no está disponible»), pero la
+aprobación activa con el snapshot del pago sin exigir que el plan siga activo. Por eso, sin tocar código:
+
+1. [ ] Superadmin crea el plan **«Smoke test (interno)»**, **inactivo**, con precio mensual = monto
+       mínimo (COP con IVA), sin `featured`.
+2. [ ] Superadmin crea una empresa interna **sin plan**, con su usuario principal y el perfil fiscal
+       completo (datos de SofiApp, no de un cliente).
+3. [ ] Superadmin **activa** el plan; el principal abre «Ver planes», elige ese plan en mensual y pulsa
+       «Pagar» (se crea el intento firmado). **Inmediatamente** el superadmin **desactiva** el plan.
+4. [ ] El principal paga en el Widget con una tarjeta real dentro del TTL del intento
+       (`BILLING_CHECKOUT_TTL_MIN`, 30 min).
+5. [ ] Verificación: pago `APROBADO` **por webhook** (no solo por conciliación); suscripción `activa`
+       con su vigencia; factura `pending_issue` en el panel del superadmin; el cobro aparece en «Cobros
+       del mes» de `GET /api/saas/revenue` (HU-SAAS-07).
+6. [ ] Aislamiento: el principal de **otra** empresa no ve la tarjeta, el pago ni la factura en
+       Facturación; el panel de ingresos los muestra solo como agregados.
+7. [ ] Johan reversa la transacción en el panel de Wompi. Si Wompi envía `VOIDED`, el pago **sigue
+       `APROBADO`** y el evento queda `requiere_revision` (§5); se verifica y se anota. Si el reverso
+       no genera evento, se anota también. Observado: ____
+8. [ ] La empresa interna deja el cobro automático apagado y sin tarjeta; vence y se bloquea sola.
+
+Resultado del smoke test: ____
+
+### 13.6 Residuo del smoke test (decisión 6, opción A: se acepta y se documenta)
+
+Tras el reverso quedan datos reales de un cobro que ya no existe: el pago `APROBADO`, la suscripción
+`activa` de la empresa interna (suma al MRR hasta que venza) y una factura `pending_issue`. `invoices`
+solo tiene `pending_issue` e `issued`, así que la factura seguirá en la lista del superadmin y en la
+antigüedad de facturas de HU-SAAS-07. **No se toca código ni se editan datos a mano en producción.**
+
+| Dato | Valor | Nota |
+|---|---|---|
+| `tenantId` de la empresa interna | | smoke test, reversado, no emitir |
+| `reference` del pago | | smoke test, reversado, no emitir |
+| Número o id de la factura | | smoke test, reversado, no emitir |
+
+- [ ] La factura **no se emite** ante la DIAN y sigue `pending_issue`. Fecha: ____
+- [ ] El MRR se corrige solo cuando vence la suscripción de la empresa interna (un mes), sin
+      intervención. Constancia (fecha de vencimiento): ____
+- [ ] **Confirmación del contador:** una factura nunca emitida de un cobro reversado **no exige nota
+      crédito**. Fecha: ____ · Contador: ____. Si dice lo contrario, se registra en 13.7 para resolverlo
+      fuera de esta spec.
+
+### 13.7 Defectos encontrados
+
+Ninguno se corrige dentro de HT-PAY-06. Un bloqueante detiene el smoke test real.
+
+| # | Síntoma | Bloqueante | Spec o fix sugerido | Estado |
+|---|---|---|---|---|
+| 1 | Dos tests de `campaign.schedule.test.ts` fallan de noche porque dependen de la hora del reloj (ajeno a pagos). **A confirmar** | No | Fix propio de campañas (hacer el test independiente de la hora) | A confirmar |
+| 2 | `TOKEN_FIELD = 'payment_source_token'` se dedujo de `widget.js`; la documentación de Wompi no nombra el campo. **A confirmar en sandbox** | Sí, si el nombre es otro (la tokenización no funcionaría) | Fix de HU-BILL-12 si difiere | A confirmar |
