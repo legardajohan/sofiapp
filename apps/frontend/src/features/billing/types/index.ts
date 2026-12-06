@@ -31,6 +31,50 @@ export interface ICatalogPlan {
   prices: Partial<Record<PeriodoCobro, ICatalogPrice>>;
 }
 
+export type PaymentOrigin = 'checkout' | 'renewal';
+export type CardBrand = 'VISA' | 'MASTERCARD';
+export type RenewalIssueCode = 'price_missing' | 'plan_inactive';
+
+/** HU-BILL-04 mirror: the last failed automatic charge. */
+export interface IRenewalFailure {
+  attempt: 1 | 2;
+  failedAt: string;
+  /** When the single retry runs; null when no retry is left. */
+  retryAt: string | null;
+}
+
+export interface IRenewalStatus {
+  nextChargeAt: string | null;
+  /** ADR 0005: money as a string. */
+  nextChargeAmountCop: string | null;
+  inProgress: boolean;
+  lastFailure: IRenewalFailure | null;
+  issue: RenewalIssueCode | null;
+  cardExpiresBeforeNextCharge: boolean;
+}
+
+export interface ISavedCard {
+  id: string;
+  brand: CardBrand;
+  last4: string;
+  expMonth: number | null;
+  expYear: number | null;
+  createdAt: string;
+}
+
+export interface IPaymentMethodView {
+  card: ISavedCard | null;
+  legal: {
+    recurring: { url: string; version: string };
+    wompi: { termsUrl: string; personalDataUrl: string } | null;
+  };
+}
+
+export interface SavePaymentMethodPayload {
+  cardToken: string;
+  recurringAuthorizationVersion: string;
+}
+
 export interface ISubscription {
   estado: EstadoSuscripcion;
   planId: string | null;
@@ -45,6 +89,9 @@ export interface ISubscription {
   plan: ICatalogPlan | null;
   /** Whole days left while `activa`; 0 when already past; null otherwise. */
   daysRemaining: number | null;
+  /** HU-BILL-04: automatic renewal switch. */
+  autoRenew: boolean;
+  renewal: IRenewalStatus;
 }
 
 export interface IFiscalProfile {
@@ -132,6 +179,7 @@ export interface IPaymentHistoryItem {
   createdAt: string;
   finishedAt: string | null;
   invoice: IInvoiceSummary | null;
+  origin: PaymentOrigin;
 }
 
 export interface IPaginatedPayments {

@@ -36,6 +36,15 @@ function sub(overrides: Partial<ISubscription> = {}): ISubscription {
     pendingReactivation: false,
     plan: plan('p2', 2),
     daysRemaining: 63,
+    autoRenew: false,
+    renewal: {
+      nextChargeAt: null,
+      nextChargeAmountCop: null,
+      inProgress: false,
+      lastFailure: null,
+      issue: null,
+      cardExpiresBeforeNextCharge: false,
+    },
     ...overrides,
   };
 }

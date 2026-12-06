@@ -5,16 +5,21 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query';
+import axios from 'axios';
 import { toast } from 'sonner';
 import { motivo } from '@/features/leads/lib/errors';
 import {
   createAttempt,
   fetchAttemptStatus,
   fetchFiscalProfile,
+  fetchPaymentMethod,
   fetchPayments,
   fetchPlans,
   fetchSubscription,
   fetchTerms,
+  removePaymentMethod,
+  savePaymentMethod,
+  setAutoRenew,
   updateFiscalProfile,
 } from '../api.js';
 import type {
@@ -25,8 +30,11 @@ import type {
   ICheckoutData,
   IFiscalProfileState,
   IPaginatedPayments,
+  IPaymentMethodView,
+  ISavedCard,
   ISubscription,
   ITerms,
+  SavePaymentMethodPayload,
 } from '../types/index.js';
 
 export const BILLING_KEYS = {
@@ -34,6 +42,7 @@ export const BILLING_KEYS = {
   plans: ['billing', 'plans'],
   profile: ['billing', 'fiscal-profile'],
   terms: ['billing', 'terms'],
+  paymentMethod: ['billing', 'payment-method'],
   attempt: (ref: string) => ['billing', 'attempt', ref],
   payments: (page: number) => ['billing', 'payments', page],
 } as const;
@@ -115,5 +124,69 @@ export function usePayments(page: number): UseQueryResult<IPaginatedPayments> {
     queryKey: BILLING_KEYS.payments(page),
     queryFn: () => fetchPayments(page, 10),
     placeholderData: (prev) => prev,
+  });
+}
+
+export function usePaymentMethod(options: { enabled?: boolean } = {}): UseQueryResult<IPaymentMethodView> {
+  return useQuery({
+    queryKey: BILLING_KEYS.paymentMethod,
+    queryFn: fetchPaymentMethod,
+    staleTime: 30_000,
+    enabled: options.enabled ?? true,
+  });
+}
+
+/**
+ * Saves the tokenized card. No retry (the token is single-use) and `gcTime: 0` so the token held in
+ * `variables` does not linger in the MutationCache; the flow also calls `reset()`. Errors are shown in
+ * place by the dialog, not as a toast.
+ */
+export function useSavePaymentMethod(): UseMutationResult<ISavedCard, unknown, SavePaymentMethodPayload> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: savePaymentMethod,
+    retry: 0,
+    gcTime: 0,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: BILLING_KEYS.paymentMethod });
+      void qc.invalidateQueries({ queryKey: BILLING_KEYS.subscription });
+      toast.success('Tarjeta guardada');
+    },
+  });
+}
+
+export function useRemovePaymentMethod(): UseMutationResult<void, unknown, void> {
+  const qc = useQueryClient();
+  const revalidate = (): void => {
+    void qc.invalidateQueries({ queryKey: BILLING_KEYS.paymentMethod });
+    void qc.invalidateQueries({ queryKey: BILLING_KEYS.subscription });
+  };
+  return useMutation({
+    mutationFn: removePaymentMethod,
+    onSuccess: () => {
+      revalidate();
+      toast.success('Tarjeta eliminada. El cobro automático quedó apagado');
+    },
+    onError: (error) => {
+      if (axios.isAxiosError(error) && error.response?.status === 404) revalidate();
+      toast.error(motivo(error, 'No pudimos eliminar la tarjeta.'));
+    },
+  });
+}
+
+export function useSetAutoRenew(): UseMutationResult<ISubscription, unknown, boolean> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: setAutoRenew,
+    onSuccess: (data, enabled) => {
+      qc.setQueryData(BILLING_KEYS.subscription, data);
+      toast.success(enabled ? 'Cobro automático activado' : 'Cobro automático desactivado');
+    },
+    onError: (error) => {
+      toast.error(motivo(error, 'No pudimos cambiar el cobro automático.'));
+      void qc.invalidateQueries({ queryKey: BILLING_KEYS.paymentMethod });
+      void qc.invalidateQueries({ queryKey: BILLING_KEYS.subscription });
+      void qc.invalidateQueries({ queryKey: BILLING_KEYS.profile });
+    },
   });
 }

@@ -366,6 +366,7 @@ describe('PaymentHistoryTable — invoice column (HU-BILL-07)', () => {
     createdAt: '2026-11-20T15:00:00.000Z',
     finishedAt: '2026-11-20T15:01:00.000Z',
     invoice,
+    origin: 'checkout',
   });
 
   it('shows «En emisión», the number with PDF/XML downloads, and a dash', () => {

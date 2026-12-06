@@ -2,6 +2,9 @@ import type {
   ICatalogPlan,
   IFiscalProfileState,
   IPaginatedPayments,
+  IPaymentHistoryItem,
+  IPaymentMethodView,
+  IRenewalStatus,
   ISubscription,
   ITerms,
 } from './types/index.js';
@@ -45,6 +48,15 @@ export const CATALOG: ICatalogPlan[] = [PLAN_1, PLAN_2, PLAN_3];
 
 const DAY = 86_400_000;
 
+export const EMPTY_RENEWAL: IRenewalStatus = {
+  nextChargeAt: null,
+  nextChargeAmountCop: null,
+  inProgress: false,
+  lastFailure: null,
+  issue: null,
+  cardExpiresBeforeNextCharge: false,
+};
+
 export function activeSubscription(overrides: Partial<ISubscription> = {}): ISubscription {
   return {
     estado: 'activa',
@@ -57,6 +69,8 @@ export function activeSubscription(overrides: Partial<ISubscription> = {}): ISub
     pendingReactivation: false,
     plan: PLAN_2,
     daysRemaining: 80,
+    autoRenew: false,
+    renewal: EMPTY_RENEWAL,
     ...overrides,
   };
 }
@@ -72,6 +86,8 @@ export const NO_PLAN: ISubscription = {
   pendingReactivation: false,
   plan: null,
   daysRemaining: null,
+  autoRenew: false,
+  renewal: EMPTY_RENEWAL,
 };
 
 export const COMPLETE_PROFILE: IFiscalProfileState = {
@@ -123,6 +139,39 @@ export const PAYMENTS: IPaginatedPayments = {
       createdAt: '2026-11-20T15:00:00.000Z',
       finishedAt: '2026-11-20T15:01:00.000Z',
       invoice: { id: 'inv1', status: 'issued', number: 'FE-1001', issuedAt: '2026-11-21T10:00:00.000Z' },
+      origin: 'checkout',
     },
   ],
 };
+
+const CHECKOUT_PAYMENT: IPaymentHistoryItem = {
+  reference: 'SOFI-AAAAAAAAAAAAAAAAAAAAAAAA',
+  status: 'APROBADO',
+  period: 'trimestral',
+  plan: { id: 'p2', name: 'Plan p2' },
+  totalCop: '321300.00',
+  method: 'CARD',
+  createdAt: '2026-11-20T15:00:00.000Z',
+  finishedAt: '2026-11-20T15:01:00.000Z',
+  invoice: null,
+  origin: 'checkout',
+};
+
+export const PAYMENTS_WITH_RENEWAL: IPaginatedPayments = {
+  page: 1,
+  limit: 10,
+  total: 2,
+  data: [{ ...CHECKOUT_PAYMENT, reference: 'SOFI-RENEWALRENEWALRENEWAL', origin: 'renewal' }, CHECKOUT_PAYMENT],
+};
+
+export const LEGAL = {
+  recurring: { url: 'https://sofi.test/recurrente', version: '2026-12' },
+  wompi: { termsUrl: 'https://wompi.test/terms', personalDataUrl: 'https://wompi.test/data' },
+};
+
+export const CARD_VIEW: IPaymentMethodView = {
+  card: { id: 'pm1', brand: 'VISA', last4: '4242', expMonth: 12, expYear: 2030, createdAt: '2026-12-01T00:00:00.000Z' },
+  legal: LEGAL,
+};
+
+export const NO_CARD_VIEW: IPaymentMethodView = { card: null, legal: LEGAL };

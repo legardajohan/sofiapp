@@ -1,4 +1,4 @@
-import type { PeriodoCobro } from '../types/index.js';
+import type { CardBrand, PeriodoCobro } from '../types/index.js';
 
 const cop = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -53,4 +53,26 @@ export function daysRemainingText(days: number): string {
 export function validityRangeText(from: string | null, to: string | null): string | null {
   if (!from || !to) return null;
   return `Vigente del ${formatDate(from)} al ${formatDate(to)}`;
+}
+
+const dateTimeFormat = new Intl.DateTimeFormat('es-CO', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZone: 'America/Bogota',
+});
+
+/** Date and time in the Bogotá time zone, e.g. «6 dic 2026, 10:00 a. m.». */
+export function formatDateTime(iso: string): string {
+  return dateTimeFormat.format(new Date(iso));
+}
+
+export const CARD_BRAND_LABEL: Record<CardBrand, string> = { VISA: 'Visa', MASTERCARD: 'Mastercard' };
+
+/** «12/2030», or null when the card has no known expiry. */
+export function formatCardExpiry(month: number | null, year: number | null): string | null {
+  if (month === null || year === null) return null;
+  return `${String(month).padStart(2, '0')}/${year}`;
 }
