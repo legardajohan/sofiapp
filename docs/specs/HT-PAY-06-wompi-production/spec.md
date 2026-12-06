@@ -100,22 +100,18 @@ Ninguno nuevo. Se ejercitan los existentes:
    - datos fiscales del emisor (`INVOICE_ISSUER_*`, `INVOICE_VAT_RATE_PCT`) confirmados por el
      contador (confirmación de Johan, con fecha).
 
-> **Pendiente de decisión (residuo del smoke test).** Tras el reverso quedan datos reales de un cobro
-> que ya no existe: el pago `APROBADO`, la suscripción `activa` de la empresa interna (suma al MRR
-> hasta que venza) y una factura `pending_issue` que nunca debe emitirse ante la DIAN. `invoices` solo
-> tiene `pending_issue` e `issued`: no existe un estado para anularla, y quedaría en la lista del
-> superadmin y en la antigüedad de facturas de HU-SAAS-07 para siempre. Opciones:
-> - **A (recomendada):** aceptar el residuo y documentarlo. La factura **no se emite**; §13 anota el
->   `tenantId`, la `reference` del pago y la factura como «smoke test, reversado, no emitir»; el MRR se
->   corrige solo al vencer (un mes). Sin código y sin edición de datos.
-> - **B:** Johan borra a mano, después del test, la factura y marca la empresa interna en Mongo, con el
->   filtro exacto que §13 documente (`tenantId` + `paymentId`). Limpia el panel, pero es una escritura
->   manual en producción.
-> - **C:** abrir un fix aparte que añada un estado `voided` a `invoices` (y que el panel lo excluya).
->   Es funcionalidad nueva: va fuera de HT-PAY-06 (D11).
->
-> Además, confirmar con el contador que una factura nunca emitida de un cobro reversado no exige nota
-> crédito.
+6. **Residuo del smoke test: se acepta y se documenta (decisión de Johan, opción A).** Tras el reverso
+   quedan datos reales de un cobro que ya no existe: el pago `APROBADO`, la suscripción `activa` de la
+   empresa interna (suma al MRR hasta que venza) y una factura `pending_issue`. `invoices` solo tiene
+   `pending_issue` e `issued`, así que la factura seguirá en la lista del superadmin y en la antigüedad
+   de facturas de HU-SAAS-07. No se toca código ni se editan datos a mano en producción:
+   - §13 anota el `tenantId` de la empresa interna, la `reference` del pago y el número o id de la
+     factura, marcados como «smoke test, reversado, no emitir».
+   - La factura **no se emite** ante la DIAN.
+   - El MRR se corrige solo cuando la suscripción de la empresa interna vence (un mes), sin intervención.
+   - **Verificación con el contador:** Johan confirma con el contador que una factura nunca emitida de
+     un cobro reversado no exige nota crédito, y §13 lo anota con la fecha. Si el contador dice lo
+     contrario, se registra en la tabla «Defectos encontrados» para resolverlo fuera de esta spec.
 
 ## Hechos de Wompi verificados el 2026-12-05 (`docs.wompi.co`) que entran al checklist
 
@@ -173,7 +169,11 @@ Ninguno nuevo. Se ejercitan los existentes:
    a `APROBADO` por webhook, activa la suscripción de la empresa interna, crea la factura
    `pending_issue`, aparece en «Cobros del mes» del panel de ingresos y queda reversado en Wompi; el
    efecto del reverso en SofiApp queda anotado.
-8. **Residuo del smoke test** tratado según la opción que decida Johan (ver «Pendiente de decisión»).
+8. **Residuo del smoke test documentado** (decisión 6): §13 anota el `tenantId`, la `reference` del
+   pago y la factura como «smoke test, reversado, no emitir»; la factura queda `pending_issue` y no se
+   emite; se deja constancia de que el MRR se corrige solo al vencer la suscripción; y queda anotada,
+   con fecha, la confirmación del contador de que esa factura no requiere nota crédito. No hay cambios
+   de código ni ediciones manuales de datos.
 9. **Defectos.** Todo defecto encontrado queda en la tabla de §13 con su spec o fix sugerido; ninguno se
    corrige dentro de HT-PAY-06. El smoke test real no se hace con un defecto bloqueante abierto.
 10. **Aislamiento:** esta spec no añade código. El smoke test usa una empresa interna propia; la
@@ -189,7 +189,8 @@ Ninguno nuevo. Se ejercitan los existentes:
 - Ejecutar los pasos previos de Johan (fusiones, migración, precios, aviso, contador).
 - Reversos, anulaciones o notas crédito desde la UI (plan 06 §1).
 - Desafío 3DS al guardar la tarjeta en la UI (spec propia, cuando Wompi active 3DS para fuentes).
-- Estado nuevo de factura para anularla (opción C del pendiente; sería un fix aparte).
+- Estado nuevo de factura para anularla, o borrar a mano el residuo del smoke test (decisión 6: se
+  acepta y se documenta).
 - Otros medios como fuente de pago, correos de aviso, exportes del panel (plan 06 §1).
 
 ## Dependencias
@@ -209,7 +210,9 @@ Ninguno nuevo. Se ejercitan los existentes:
 - [ ] **1. `wompi.md` §13 «Salida a producción».** Checklist del CA 1 con casillas, fecha y
       responsable; los cuatro hechos verificados el 2026-12-05 con su fuente; tabla «Defectos
       encontrados»; enlace a `PRUEBA-MANUAL-PASARELA.md`; procedimiento del smoke test (decisión 4) y
-      registro del residuo según la opción decidida.
+      subsección «Residuo del smoke test» (decisión 6) con los campos `tenantId`, `reference` y factura,
+      la nota «smoke test, reversado, no emitir», la corrección del MRR al vencer y la casilla de la
+      confirmación del contador (sin nota crédito).
 - [ ] **2. `wompi.md` §12.1 y §12.3.** Quitar el ⚠️ del modo tokenización con el hecho verificado;
       anotar la condición RBM y 3RI.
 - [ ] **3. `00-deploy.md`.** Fase 5: fila de Pagos (Wompi) con todas las variables de `env.ts` y sus
@@ -223,6 +226,10 @@ Ninguno nuevo. Se ejercitan los existentes:
 - [ ] **7. Checklist de producción** recorrido y marcado; defectos a la tabla.
 - [ ] **8. Smoke test real** (decisión 4), solo sin defectos bloqueantes; reverso por Johan; resultado
       anotado en §13.
+- [ ] **8b. Residuo del smoke test** (decisión 6): anotar en §13 el `tenantId`, la `reference` del pago
+      y la factura como «smoke test, reversado, no emitir»; comprobar que la factura sigue
+      `pending_issue` y no se emitió; registrar con fecha la confirmación del contador de que no
+      requiere nota crédito (si dice lo contrario, va a «Defectos encontrados»).
 - [ ] **9. Cierre.** `pnpm --filter @sofiapp/api typecheck` y
       `pnpm --filter @sofiapp/web build && pnpm --filter @sofiapp/web lint` en verde; `**Estado:**`
       actualizado.
