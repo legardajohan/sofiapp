@@ -109,7 +109,14 @@ cerrado.
 
 ## Una sola puerta de salida HTTP
 
-- Todo el tráfico al API pasa por `src/api/apiClient.ts` (axios).
+- Todo el tráfico al API pasa por `src/api/apiClient.ts` (axios), **salvo los features ya
+  extraídos a `@sofiapp/api-client`** (MOB-03: auth y sesión), que van por `src/api/auth-client.ts`
+  (`CookieCsrfTransport` sobre `fetch`). Los dos comparten `API_BASE_URL`, cookies, CSRF
+  (`src/api/cookies.ts`) y la regla del 401 (solo cierra una sesión `authenticated`). La convivencia
+  es temporal y por feature: un feature usa uno u otro, nunca ambos. Los errores de los extraídos
+  son `ApiError` (`isApiError`, `apiErrorMessage` de `@sofiapp/api-client`), no `AxiosError`.
+- La lógica compartida con el móvil (roles, formato, moneda, agenda, grupos de usuarios) se importa
+  de `@sofiapp/core`, no de `src/lib/`. Guía de extracción: `apps/mobile/CLAUDE.md` §6.
 - **El JWT viaja en una cookie `httpOnly`** que el navegador envía solo (`withCredentials: true`).
   El token **nunca** es accesible por JS, por lo que el store **no lo guarda**: solo guarda el
   usuario/`rol` que devuelve `/api/auth/login` o `/api/auth/me`. El **tenant viaja DENTRO del

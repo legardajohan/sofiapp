@@ -5,7 +5,7 @@
 > la guía de extracción de `apps/mobile/CLAUDE.md` §6. Manda el `CLAUDE.md` raíz (regla 8: código en
 > inglés).
 
-**Estado:** creado
+**Estado:** implementado
 
 ## Historia
 

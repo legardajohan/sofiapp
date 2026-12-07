@@ -11,7 +11,7 @@ pnpm-workspace.yaml                                # TOCAR — catalog: react, r
 turbo.json                                         # (sin cambio: build/typecheck/test ya dependen de ^build)
 packages/
 ├── shared/
-│   ├── package.json                               # TOCAR — exports "./auth", dependencia zod (misma versión que el backend)
+│   ├── package.json                               # TOCAR — exports "./auth" y "./groups", dependencia zod (misma versión que el backend)
 │   └── src/auth/
 │       ├── index.ts                               # NUEVO — subruta @sofiapp/shared/auth
 │       ├── roles.ts                               # NUEVO — USER_ROLES, COMPANY_ROLES, UserRole, CompanyRole
@@ -221,6 +221,12 @@ de la raíz `'@sofiapp/shared'`. Se ejecuta como parte del `lint` de ambos paque
   feature.
 - **Sin `tenantId` en ninguna petición** de los paquetes (regla 2).
 - Si `zod` del backend y de `shared` divergen, Zod podría duplicarse: se fija la misma versión.
+- **Desviación (implementación):** `user-groups.ts` necesita el parser de grupos de
+  `destino-usuarios.ts`, que solo se exportaba por la raíz de `shared` (y la raíz exporta billing).
+  Se añadió la subruta `@sofiapp/shared/groups`; el control de paquetes permite `/auth` y `/groups`
+  y sigue prohibiendo la raíz.
+- **Nombres:** la convivencia en la web se llama `authApi` (`src/api/auth-client.ts`), no
+  `authTransport`; el transporte queda privado a ese archivo.
 
 ## Verificación
 

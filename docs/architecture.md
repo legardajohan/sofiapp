@@ -98,9 +98,11 @@ sofiapp/
 ├── docs/ …                         # toda la documentación SDD
 ├── packages/
 │   ├── shared/                     # tipos/DTOs/Zod compartidos back↔front↔móvil
-│   ├── core/                       # (MOB-03) lógica pura sin DOM ni RN: roles, formato, agenda
-│   └── api-client/                 # (MOB-03) funciones del API + hooks TanStack Query,
-│                                   #   con transporte inyectable (cookie+CSRF web / Bearer móvil)
+│   ├── core/                       # (MOB-03) lógica pura sin DOM ni RN: roles, formato,
+│   │                               #   moneda, agenda, grupos de usuarios
+│   └── api-client/                 # (MOB-03) funciones del API (hoy auth y sesión) con
+│                                   #   transporte inyectable (cookie+CSRF web / Bearer móvil);
+│                                   #   hooks de TanStack Query cuando el móvil los necesite
 ├── apps/
 │   ├── backend/
 │   │   ├── CLAUDE.md
