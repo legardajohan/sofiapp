@@ -6,7 +6,7 @@ import { ContactPanel } from './ContactPanel.js';
 import { fetchContactHistory } from '../api.js';
 import { useInboxStore } from '../useInboxStore.js';
 import type { ContactHistoryDTO } from '../types.js';
-import { MOTIVO_DATOS_SENSIBLES } from '@/lib/roles';
+import { SENSITIVE_DATA_REASON } from '@sofiapp/core';
 
 // Mockeamos la capa de API para no tocar red ni el apiClient real.
 vi.mock('../api.js', () => ({
@@ -203,7 +203,7 @@ describe('ContactPanel — la vista unificada no duplica ni filtra de más (HU-I
     renderPanel(true);
     await screen.findByText('Andrés Quintero');
 
-    expect(screen.getByText(MOTIVO_DATOS_SENSIBLES)).toBeInTheDocument();
+    expect(screen.getByText(SENSITIVE_DATA_REASON)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /generar resumen/i })).not.toBeInTheDocument();
   });
 });

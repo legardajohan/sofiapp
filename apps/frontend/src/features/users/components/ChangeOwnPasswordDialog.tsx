@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import axios from 'axios';
+import { isApiError } from '@sofiapp/api-client';
 import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -73,7 +73,7 @@ export function ChangeOwnPasswordDialog({ open, onOpenChange }: Props): React.Re
         onSuccess: () => onOpenChange(false),
         onError: (error) => {
           // 400 = la actual no coincide: el error va junto a su campo, no en un toast.
-          if (axios.isAxiosError(error) && error.response?.status === 400) {
+          if (isApiError(error) && error.status === 400) {
             setErrorActual(motivoError(error, 'La contraseña actual no es correcta.'));
             return;
           }

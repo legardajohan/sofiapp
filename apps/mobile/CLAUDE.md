@@ -72,6 +72,33 @@ igual en el móvil.
 4. Nada de billing en `core` ni en `api-client`.
 5. Tipos y esquemas de peticiones/respuestas van a `@sofiapp/shared`; los DTOs se derivan de Zod.
 
+Hoy (MOB-03) ya están extraídos auth, sesión, roles, formato, moneda, agenda y grupos de usuarios.
+Para extraer un feature nuevo, en este orden y en un solo cambio:
+
+1. **`@sofiapp/shared/<feature>`.** Los esquemas Zod del cuerpo de cada petición y los tipos de
+   respuesta van a una **subruta** (`src/<feature>/index.ts` + `exports["./<feature>"]` en su
+   `package.json`). Nunca a la raíz: la raíz exporta billing. El backend compone esos esquemas en
+   su `*.validation.ts` (`z.object({ body: ..., params: ..., query: ... })`) y sus DTOs pasan a ser
+   alias de los tipos compartidos. Los campos legados en español se dejan tal cual (regla 8).
+2. **`@sofiapp/core`.** La lógica pura que ambas apps necesitan (cálculos, etiquetas, filtros), con
+   nombres en inglés. Sin `document`, `window`, `localStorage`, React Native ni Expo; nada de
+   billing. Genérica sobre el tipo de dato si hoy depende de un DTO de la web. Con sus tests.
+3. **`@sofiapp/api-client`.** Un `create<Feature>Api(transport: HttpTransport)` con una función por
+   endpoint (rutas sin `/api`), sin `tenantId` en ninguna petición (regla 2). Los errores son
+   `ApiError`; `apiErrorMessage(error, fallback)` da el texto del API.
+4. **Web.** El `api.ts` del feature delega en la nueva API con las mismas firmas; los imports de
+   `src/lib/*` pasan a `@sofiapp/core` y el archivo viejo se borra. Si el feature mira errores con
+   `axios.isAxiosError`, se cambia a `isApiError`/`apiErrorMessage`.
+5. **Verificación.** `pnpm --filter @sofiapp/core test lint`, `pnpm --filter @sofiapp/api-client
+   test lint` (el `lint` es `scripts/check-shared-packages.mjs`: falla con APIs de plataforma,
+   billing o la raíz de `shared`), build + lint + test de la web y typecheck + test del backend.
+
+El móvil arma su transporte con `createBearerTransport({ baseUrl, fetch, tokenStore,
+onAccessEvent })`: el `TokenStore` guarda el access token en memoria y el refresh en el
+almacenamiento seguro; `onAccessEvent` traduce `session-ended` al login y `access-unavailable` al
+mensaje único de §4. El transporte renueva una sola vez ante varios 401 simultáneos (MOB-01 no tiene
+ventana de gracia) y reintenta cada petición una vez.
+
 ## 7. Push y privacidad
 
 - Payload solo con tipo de evento e IDs; sin texto del mensaje ni datos del contacto (ADR 0006,

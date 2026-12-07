@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import type { UserDTO } from '@/features/users/types';
-import type { FiltroRolUsuario } from '@/lib/grupos-usuarios';
+import type { UserRoleFilter } from '@sofiapp/core';
 import { RolUsuarioFilter } from './RolUsuarioFilter';
 
 // AUTH-06 (ajuste) — filtro «rol + persona» de reportes y «Ver asignación».
@@ -32,8 +32,8 @@ const USUARIOS: UserDTO[] = [
   u('aaaaaaaaaaaaaaaaaaaaaaa3', 'Beto', 'asesor'),
 ];
 
-function Montar({ onChange }: { onChange: (v: FiltroRolUsuario) => void }): React.ReactElement {
-  const [v, setV] = useState<FiltroRolUsuario>({ grupo: undefined, persona: undefined });
+function Montar({ onChange }: { onChange: (v: UserRoleFilter) => void }): React.ReactElement {
+  const [v, setV] = useState<UserRoleFilter>({ group: undefined, person: undefined });
   return (
     <RolUsuarioFilter
       idPrefix="t"
@@ -56,7 +56,7 @@ describe('RolUsuarioFilter', () => {
 
     await userEvent.click(screen.getByLabelText('Quiénes'));
     await userEvent.click(await screen.findByRole('option', { name: 'Asesores' }));
-    expect(onChange).toHaveBeenLastCalledWith({ grupo: 'rol:asesor', persona: undefined });
+    expect(onChange).toHaveBeenLastCalledWith({ group: 'rol:asesor', person: undefined });
     expect(screen.getByLabelText('Persona')).toBeEnabled();
 
     await userEvent.click(screen.getByLabelText('Persona'));
@@ -64,7 +64,7 @@ describe('RolUsuarioFilter', () => {
     expect(screen.getByRole('option', { name: 'Beto' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Carla' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('option', { name: 'Beto' }));
-    expect(onChange).toHaveBeenLastCalledWith({ grupo: 'rol:asesor', persona: USUARIOS[3]!.id });
+    expect(onChange).toHaveBeenLastCalledWith({ group: 'rol:asesor', person: USUARIOS[3]!.id });
   });
 
   it('el grupo de un coordinador lo incluye a él y a sus asesores; cambiar de rol limpia la persona', async () => {
@@ -81,7 +81,7 @@ describe('RolUsuarioFilter', () => {
 
     await userEvent.click(screen.getByLabelText('Quiénes'));
     await userEvent.click(await screen.findByRole('option', { name: 'Toda la empresa' }));
-    expect(onChange).toHaveBeenLastCalledWith({ grupo: undefined, persona: undefined });
+    expect(onChange).toHaveBeenLastCalledWith({ group: undefined, person: undefined });
     expect(screen.getByLabelText('Persona')).toBeDisabled();
   });
 });

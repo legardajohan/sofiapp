@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/select';
 import { useTenantUsersConInactivos } from '../../users/hooks/useTenantUsers.js';
 import { UserSelectItems } from '@/components/users/UserSelectItems';
-import { puedeConfigurar } from '@/lib/roles';
+import { canConfigure } from '@sofiapp/core';
 import { useAuthStore } from '@/stores/authStore';
 import { useEstados } from '../../estados/hooks/useEstados.js';
 import { NuevoEstadoDialog } from './NuevoEstadoDialog.js';
@@ -56,7 +56,7 @@ function Campo({
 
 export function LeadsFilters({ filtros, onChange, onClear }: Props): React.ReactElement {
   const usuarios = useTenantUsersConInactivos();
-  const gestionaCatalogos = puedeConfigurar(useAuthStore((s) => s.user));
+  const gestionaCatalogos = canConfigure(useAuthStore((s) => s.user));
   const estados = useEstados();
   const semaforos = useSemaforos();
   const etiquetas = useTags();

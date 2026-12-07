@@ -1,5 +1,5 @@
 import { apiClient } from '../../api/apiClient.js';
-import { zonaDelNavegador } from '@/lib/agenda';
+import { deviceTimeZone } from '@sofiapp/core';
 import type {
   ActividadPage,
   ActivosDTO,
@@ -83,7 +83,7 @@ export async function posponerPendiente(
 ): Promise<OrganizadorPendienteDTO> {
   const { data } = await apiClient.post<OrganizadorPendienteDTO>(
     `/organizador/pendientes/${id}/posponer`,
-    { ...input, tz: zonaDelNavegador() },
+    { ...input, tz: deviceTimeZone() },
   );
   return data;
 }

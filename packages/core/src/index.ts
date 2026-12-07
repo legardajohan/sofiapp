@@ -1,0 +1,30 @@
+// `@sofiapp/core` (MOB-03, ADR 0027 D2): pure client logic shared by web and mobile.
+// No DOM, no React Native, no billing.
+export {
+  USER_ROLE_LABEL,
+  COMPANY_ROLE_LABEL,
+  COMPANY_ROLES,
+  roleLabel,
+  nameWithRole,
+  hasCompanyRole,
+  SENSITIVE_DATA_ROLES,
+  REPORTS_ROLES,
+  USER_MANAGEMENT_ROLES,
+  SETTINGS_ROLES,
+  canSeeSensitiveData,
+  canSeeReports,
+  canManageUsers,
+  canConfigure,
+  isAdministrator,
+  isCoordinator,
+  SENSITIVE_DATA_REASON,
+  managesAdministrators,
+  canGrantAdminPermission,
+  creatableRoles,
+} from './roles.js';
+export { formatInteger, formatPercent, formatShortTime } from './format.js';
+export { formatCurrency, formatNumber } from './currency.js';
+export type { Currency } from './currency.js';
+export { deviceTimeZone, toCivilDay, fromCivilDay, isOverdue, dayLabel, scheduleLabel } from './agenda.js';
+export { groupByRole, describeAssignmentTarget, groupOptions, membersOf, groupForBackend } from './user-groups.js';
+export type { IGroupableUser, UserSection, GroupOption, UserRoleFilter } from './user-groups.js';

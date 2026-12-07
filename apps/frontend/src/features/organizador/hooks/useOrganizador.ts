@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import axios from 'axios';
 import { PENDIENTES_KEY } from '@/features/contacts/hooks/useNotas';
 import { errorMessage, esSinPermiso } from '@/features/contacts/lib/errors';
-import { puedeVerDatosSensibles } from '@/lib/roles';
+import { canSeeSensitiveData } from '@sofiapp/core';
 import { useAuthStore } from '@/stores/authStore';
 import {
   cerrarConMotivo,
@@ -43,7 +43,7 @@ const reintento = (fallos: number, error: unknown): boolean => !esSinPermiso(err
 /** ¿El usuario puede usar el Organizador? Mismo gate que leer notas (RN8 de HU-PDF-01). */
 export function usePuedeUsarOrganizador(): boolean {
   const user = useAuthStore((s) => s.user);
-  return puedeVerDatosSensibles(user);
+  return canSeeSensitiveData(user);
 }
 
 export function usePreferenciaOrganizador() {

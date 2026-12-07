@@ -1,5 +1,5 @@
 import { apiClient } from '../../api/apiClient.js';
-import { zonaDelNavegador } from '@/lib/agenda';
+import { deviceTimeZone } from '@sofiapp/core';
 import type { ContactCardDTO } from '@/features/inbox/types';
 import type {
   BorradoOpcionDTO,
@@ -39,7 +39,7 @@ export async function fetchNotas(clienteId: string, page = 1): Promise<NotasPage
 export async function createNota(clienteId: string, nota: NuevaNota): Promise<NotaDTO> {
   const { data } = await apiClient.post<NotaDTO>(`/clientes/${clienteId}/notas`, {
     ...nota,
-    tz: zonaDelNavegador(),
+    tz: deviceTimeZone(),
   });
   return data;
 }
@@ -52,7 +52,7 @@ export async function updateNota(
 ): Promise<NotaDTO> {
   const { data } = await apiClient.patch<NotaDTO>(
     `/clientes/${clienteId}/notas/${notaId}`,
-    { ...cambios, tz: zonaDelNavegador() },
+    { ...cambios, tz: deviceTimeZone() },
   );
   return data;
 }

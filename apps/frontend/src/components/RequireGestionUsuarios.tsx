@@ -1,6 +1,6 @@
 import { Navigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore.js';
-import { puedeGestionarUsuarios } from '@/lib/roles';
+import { canManageUsers } from '@sofiapp/core';
 
 /**
  * Guard de UI de la gestión de usuarios (AUTH-03/AUTH-04). Va DENTRO de `RequireRole`: este solo
@@ -12,5 +12,5 @@ export function RequireGestionUsuarios({
   children: React.ReactNode;
 }): React.ReactElement {
   const user = useAuthStore((s) => s.user);
-  return puedeGestionarUsuarios(user) ? <>{children}</> : <Navigate to="/" replace />;
+  return canManageUsers(user) ? <>{children}</> : <Navigate to="/" replace />;
 }

@@ -1,7 +1,7 @@
 import { Building2, DollarSign, Megaphone, MessageSquare, Target, Users, type LucideIcon } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { KpiCell, KpiStripCard, KpiStripSkeleton } from '@/components/charts/KpiCell';
-import { formatEntero, formatPorcentaje } from '../lib/format.js';
+import { formatInteger, formatPercent } from '../lib/format.js';
 import type { GlobalMetricsConsolidado } from '../types/index.js';
 
 interface Props {
@@ -39,35 +39,35 @@ export function KpiStrip({ consolidado, isLoading, conRango }: Props): React.Rea
       icon: Building2,
       label: 'Empresas',
       valor: c.empresas.total,
-      detalle: `${formatEntero(c.empresas.porEstado.activo)} activas, ${formatEntero(c.empresas.porEstado.prueba)} en prueba`,
+      detalle: `${formatInteger(c.empresas.porEstado.activo)} activas, ${formatInteger(c.empresas.porEstado.prueba)} en prueba`,
     },
     {
       key: 'usuarios',
       icon: Users,
       label: 'Usuarios',
       valor: c.usuarios.total,
-      detalle: `${formatEntero(c.usuarios.activos)} activos`,
+      detalle: `${formatInteger(c.usuarios.activos)} activos`,
     },
     {
       key: 'conversaciones',
       icon: MessageSquare,
       label: 'Conversaciones',
       valor: c.conversaciones.total,
-      detalle: `${formatEntero(c.conversaciones.activas)} con mensajes ${conRango ? 'en el periodo' : 'en 30 días'}`,
+      detalle: `${formatInteger(c.conversaciones.activas)} con mensajes ${conRango ? 'en el periodo' : 'en 30 días'}`,
     },
     {
       key: 'leads',
       icon: Target,
       label: 'Leads',
       valor: c.leads,
-      detalle: `${formatEntero(c.mensajes.inbound + c.mensajes.outbound)} mensajes${enPeriodo}`,
+      detalle: `${formatInteger(c.mensajes.inbound + c.mensajes.outbound)} mensajes${enPeriodo}`,
     },
     {
       key: 'campanas',
       icon: Megaphone,
       label: 'Campañas',
       valor: c.campanas.total,
-      detalle: `${formatEntero(c.campanas.porEstado.completada)} completadas`,
+      detalle: `${formatInteger(c.campanas.porEstado.completada)} completadas`,
     },
   ];
 
@@ -78,7 +78,7 @@ export function KpiStrip({ consolidado, isLoading, conRango }: Props): React.Rea
           key={celda.key}
           icon={celda.icon}
           label={celda.label}
-          value={formatEntero(celda.valor)}
+          value={formatInteger(celda.valor)}
           detail={celda.detalle}
         />
       ))}
@@ -88,13 +88,13 @@ export function KpiStrip({ consolidado, isLoading, conRango }: Props): React.Rea
         accent
         icon={DollarSign}
         label="Ventas"
-        value={formatEntero(c.ventas)}
-        detail={`${formatPorcentaje(c.tasaConversion)} de los leads${enPeriodo}`}
+        value={formatInteger(c.ventas)}
+        detail={`${formatPercent(c.tasaConversion)} de los leads${enPeriodo}`}
       >
         <Progress
           value={Math.min(100, c.tasaConversion * 100)}
           className="mt-1 h-1.5 bg-primary/15"
-          aria-label={`Conversión de leads a ventas: ${formatPorcentaje(c.tasaConversion)}`}
+          aria-label={`Conversión de leads a ventas: ${formatPercent(c.tasaConversion)}`}
         />
       </KpiCell>
     </KpiStripCard>

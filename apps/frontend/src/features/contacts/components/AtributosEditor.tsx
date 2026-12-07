@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { MOTIVO_DATOS_SENSIBLES, puedeConfigurar } from '@/lib/roles';
+import { SENSITIVE_DATA_REASON, canConfigure } from '@sofiapp/core';
 import { useAuthStore } from '@/stores/authStore';
 import { camposPorKey, useContactFields } from '../hooks/useContactFields.js';
 import type { AtributoInput } from '../types.js';
@@ -44,7 +44,7 @@ export function AtributosEditor({
 }: Props): React.ReactElement {
   const [gestorAbierto, setGestorAbierto] = useState(false);
   // El catálogo de campos es configuración de la empresa (AUTH-04): solo el Administrador lo edita.
-  const gestionaCatalogo = puedeConfigurar(useAuthStore((s) => s.user));
+  const gestionaCatalogo = canConfigure(useAuthStore((s) => s.user));
   // Con archivados: un contacto puede conservar un campo que ya se retiró del catálogo, y hay que
   // poder resolver su nombre.
   const { data: campos = [] } = useContactFields(true);
@@ -187,7 +187,7 @@ export function AtributosEditor({
                 )}
 
                 {bloqueada && (
-                  <p className="text-[11px] text-muted-foreground">{MOTIVO_DATOS_SENSIBLES}</p>
+                  <p className="text-[11px] text-muted-foreground">{SENSITIVE_DATA_REASON}</p>
                 )}
               </li>
             );

@@ -14,7 +14,7 @@ import { useAdvisorActivity } from '../hooks/useAdvisorActivity.js';
 import { useActivityParams } from '../hooks/use-activity-params.js';
 import { ZONA_DEL_VISOR } from '../lib/zona-visor.js';
 import { RolUsuarioFilter } from '@/components/users/RolUsuarioFilter';
-import { grupoParaBackend } from '@/lib/grupos-usuarios';
+import { groupForBackend } from '@sofiapp/core';
 import { useTenantUsersConInactivos } from '@/features/users/hooks/useTenantUsers';
 import { useFiltroRolUsuarioParam } from '../hooks/use-grupo-param.js';
 
@@ -40,7 +40,7 @@ export function AdvisorReportPage(): React.ReactElement {
   const quienes = useFiltroRolUsuarioParam('grupo', 'persona');
   const filtroActividad = useFiltroRolUsuarioParam('actividadGrupo', 'asesor');
   const filtroTabla = useFiltroRolUsuarioParam('tablaGrupo', 'tablaPersona');
-  const grupo = grupoParaBackend(quienes.value);
+  const grupo = groupForBackend(quienes.value);
   // Indicadores y barras: lo que diga «Quiénes» (lo valida el backend).
   const { data, dataUpdatedAt, isPending, isError, refetch } = useAdvisorReport({
     ...period.rango,
@@ -55,7 +55,7 @@ export function AdvisorReportPage(): React.ReactElement {
     granularidad: filtros.granularidad,
     ...(ZONA_DEL_VISOR ? { tz: ZONA_DEL_VISOR } : {}),
     // El rol va al backend; la persona la resalta la gráfica (conserva el color de cada serie).
-    ...(filtroActividad.value.grupo ? { grupo: filtroActividad.value.grupo } : {}),
+    ...(filtroActividad.value.group ? { grupo: filtroActividad.value.group } : {}),
   });
 
   return (
@@ -109,7 +109,7 @@ export function AdvisorReportPage(): React.ReactElement {
             isLoading={actividad.isPending}
             granularidad={filtros.granularidad}
             onGranularidad={filtros.setGranularidad}
-            asesorId={filtroActividad.value.persona ?? ''}
+            asesorId={filtroActividad.value.person ?? ''}
             filtro={
               <RolUsuarioFilter
                 idPrefix="reporte-actividad"
