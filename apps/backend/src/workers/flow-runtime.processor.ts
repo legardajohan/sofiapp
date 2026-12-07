@@ -7,6 +7,7 @@ import {
   ORGANIZADOR_SWEEP_JOB,
 } from '../config/queues.js';
 import { processOrganizadorSweep } from './organizador-sweep.processor.js';
+import { isTenantEnabledForJob } from './tenant-gate.js';
 import { logger } from '../utils/logger.js';
 import { reanudarFlujo } from '../features/flow/flow.runtime.service.js';
 import { enviarRecordatorio, ejecutarBarridoRecordatorios } from '../features/flow/flow.reminder.service.js';
@@ -23,11 +24,13 @@ export async function processFlowRuntimeJob(job: Job<FlowJobData | Record<string
   switch (job.name) {
     case FLOW_RESUME_JOB: {
       const data = job.data as Extract<FlowJobData, { tipo: 'resume' }>;
+      if (!(await isTenantEnabledForJob('flow-runtime', data.tenantId))) return;
       await reanudarFlujo(data.tenantId, data.clienteId, data.token);
       return;
     }
     case FLOW_REMINDER_JOB: {
       const data = job.data as Extract<FlowJobData, { tipo: 'reminder' }>;
+      if (!(await isTenantEnabledForJob('flow-runtime', data.tenantId))) return;
       await enviarRecordatorio(data.tenantId, data.clienteId);
       return;
     }

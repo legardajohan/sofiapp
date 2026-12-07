@@ -244,21 +244,21 @@ describe('HU-SAAS-05 — plan change and create-with-plan isolation', () => {
     expect((await getAdminSubscription(B.tenantId)).planId).toBe(planA);
   });
 
-  it('creating a tenant with a plan does not create or touch the subscription of another', async () => {
+  it('creating a tenant creates no subscription and does not touch the one of another', async () => {
     const A = await createTenantWithPrincipal('prueba');
-    const plan = await createPayablePlan('A');
+    const before = await Subscription.countDocuments({});
     const actor = new Types.ObjectId().toHexString();
     const created = await createTenant(
       {
         nombre: 'Nueva',
         slug: 'nueva-iso',
         contacto: { email: 'n@t.com', telefono: '3000000009' },
-        plan: { planId: plan, period: 'mensual' },
+        adminUser: { nombre: 'Principal', email: 'principal-nueva@t.com', password: 'password123' },
       },
       actor,
     );
-    expect(await Subscription.countDocuments({})).toBe(1);
-    expect(await Subscription.countDocuments({ tenantId: created._id })).toBe(1);
+    expect(await Subscription.countDocuments({})).toBe(before);
+    expect(await Subscription.countDocuments({ tenantId: created._id })).toBe(0);
     expect(await Subscription.countDocuments({ tenantId: A.tenantId })).toBe(0);
     expect((await getAdminSubscription(A.tenantId)).estado).toBe('sin_plan');
   });

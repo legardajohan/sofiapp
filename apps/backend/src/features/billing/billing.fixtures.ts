@@ -3,13 +3,14 @@ import { Payment } from './payment.model.js';
 import { PaymentEvent } from './payment-event.model.js';
 import { Subscription } from './subscription.model.js';
 import { Invoice } from '../invoicing/invoice.model.js';
-import type { CrearPagoPendienteDTO, IAceptaciones } from './billing.types.js';
+import { PaymentMethod } from './payment-method.model.js';
+import type { CheckoutPendingPaymentDTO, IAceptaciones } from './billing.types.js';
 
 /** Datos de prueba de la pasarela. Solo para tests: ningún test llama a Wompi. */
 
 /** Construye los índices (únicos y parciales) antes de que un test dependa de ellos. */
 export async function asegurarIndicesBilling(): Promise<void> {
-  await Promise.all([Payment.init(), PaymentEvent.init(), Subscription.init(), Invoice.init()]);
+  await Promise.all([Payment.init(), PaymentEvent.init(), Subscription.init(), Invoice.init(), PaymentMethod.init()]);
 }
 
 export function aceptacionesFalsas(): IAceptaciones {
@@ -30,7 +31,9 @@ export function legacyAcceptances(): IAceptaciones {
   };
 }
 
-export function dtoPago(overrides: Partial<CrearPagoPendienteDTO> = {}): CrearPagoPendienteDTO {
+export function dtoPago(
+  overrides: Partial<CheckoutPendingPaymentDTO> = {},
+): CheckoutPendingPaymentDTO {
   return {
     planId: new Types.ObjectId().toHexString(),
     planVersion: 1,

@@ -115,7 +115,7 @@ refreshTokenSchema = { body: z.object({ refreshToken: z.string().min(1).max(4096
 | `revokeFamily(tenantId, family)` | `updateManyScoped({ family, revokedAt: null }, { revokedAt: now })`. |
 | `revokeDeviceFamilies(tenantId, userId, deviceId)` | Igual por dispositivo (login nuevo en el mismo equipo). |
 | `revokeUserRefreshTokens(tenantId, userId, session?)` | Igual por usuario; lo llama `revokeUserSessions`. |
-| `assertRefreshAccess(tenantId, userId)` | `findByIdScoped(User)`; `401` si no existe, inactivo o eliminado. Devuelve `ISessionUserSource`. Comentario: `// HU-SAAS-06: tenant suspension check goes here (ADR 0025, D14).` |
+| `assertRefreshAccess(tenantId, userId)` | `findByIdScoped(User)`; `401` si no existe, inactivo o eliminado. Devuelve `ISessionUserSource`. Comentario: `// HU-SAAS-06: tenant suspension check goes here (ADR 0027, D14).` |
 
 ### `auth.service.ts`
 

@@ -5,6 +5,7 @@
  * nada externo llega a ejecutarse** —ni ffmpeg, ni el almacenamiento, ni Graph—, y que el límite de
  * grabación que se aplica es siempre el del tenant del token, nunca uno que venga en la petición.
  */
+import { enableTenantForTest } from '../../src/features/billing/billing.test-helpers.js';
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
@@ -102,6 +103,7 @@ async function crearTenant(id: Types.ObjectId, maxDuracionSegundos: number): Pro
     contacto: { email: 'a@a.com', telefono: '3000000000' },
     notasDeVoz: { maxDuracionSegundos, maxBytes: 1024 * 1024 },
   });
+  await enableTenantForTest(id.toString());
 }
 
 async function crearClienteDe(tenantId: Types.ObjectId): Promise<string> {

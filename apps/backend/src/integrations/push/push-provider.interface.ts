@@ -1,5 +1,5 @@
 /**
- * Push notifications (MOB-02, ADR 0025 D8). Whoever sends depends on this interface, never on a
+ * Push notifications (MOB-02, ADR 0027 D8). Whoever sends depends on this interface, never on a
  * concrete provider: switching from Expo to FCM/APNs is a new implementation.
  *
  * Closed list of events: a billing event does not compile (store rules M2, `02-movil.md` §5.4).

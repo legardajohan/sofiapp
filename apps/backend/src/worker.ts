@@ -3,6 +3,12 @@ import mongoose from 'mongoose';
 import { env } from './config/env.js';
 import { logger } from './utils/logger.js';
 import {
+  processRenewalChargeJob,
+  processRenewalSweepJob,
+} from './workers/subscription-renewal.processor.js';
+import { RENEWAL_SWEEP_EVERY_MS } from './features/billing/renewal.service.js';
+import type { RenewalChargeJobData } from './features/billing/billing.types.js';
+import {
   marcarMediaFallida,
   processMediaIngestJob,
   type MediaIngestJobData,
@@ -29,6 +35,12 @@ import {
   PAYMENTS_RECONCILE_JOB,
   PAYMENTS_RECONCILE_SCHEDULER_ID,
   paymentsReconcileQueue,
+  SUBSCRIPTION_RENEWAL_QUEUE_NAME,
+  RENEWAL_SWEEP_JOB,
+  RENEWAL_CHARGE_JOB,
+  RENEWAL_CHARGE_JOB_OPTS,
+  RENEWAL_SWEEP_SCHEDULER_ID,
+  subscriptionRenewalQueue,
   TEMPLATE_QUEUE_NAME,
   TEMPLATE_STATUS_JOB,
   TEMPLATE_SYNC_SCHEDULER_ID,
@@ -247,6 +259,28 @@ const pushWorker = new Worker<PushSendJobData | PushReceiptsJobData>(
   { connection: redisConnection, concurrency: 5 },
 );
 
+// Automatic renewal (HU-BILL-04, ADR 0026). `concurrency: 1`: charges run one at a time.
+const subscriptionRenewalWorker = new Worker(
+  SUBSCRIPTION_RENEWAL_QUEUE_NAME,
+  async (job) => {
+    if (job.name === RENEWAL_SWEEP_JOB) {
+      await processRenewalSweepJob(async (data, jobId) => {
+        await subscriptionRenewalQueue.add(RENEWAL_CHARGE_JOB, data, {
+          ...RENEWAL_CHARGE_JOB_OPTS,
+          jobId,
+        });
+      });
+      return;
+    }
+    if (job.name === RENEWAL_CHARGE_JOB) {
+      await processRenewalChargeJob(job.data as RenewalChargeJobData);
+      return;
+    }
+    logger.warn('subscription-renewal: unknown job', { name: job.name });
+  },
+  { connection: redisConnection, concurrency: 1 },
+);
+
 const workers = [
   inboundWorker,
   llmWorker,
@@ -260,6 +294,7 @@ const workers = [
   paymentsWorker,
   paymentsReconcileWorker,
   pushWorker,
+  subscriptionRenewalWorker,
 ];
 
 for (const w of workers) {
@@ -327,6 +362,13 @@ mongoose
       PAYMENTS_RECONCILE_SCHEDULER_ID,
       { every: env.PAYMENTS_RECONCILE_EVERY_MINUTES * 60_000 },
       { name: PAYMENTS_RECONCILE_JOB, opts: { removeOnComplete: 100, removeOnFail: 100 } },
+    );
+
+    // Automatic renewal sweep (HU-BILL-04): same idempotent pattern, every hour.
+    await subscriptionRenewalQueue.upsertJobScheduler(
+      RENEWAL_SWEEP_SCHEDULER_ID,
+      { every: RENEWAL_SWEEP_EVERY_MS },
+      { name: RENEWAL_SWEEP_JOB, opts: { removeOnComplete: 100, removeOnFail: 100 } },
     );
 
     logger.info('Proceso WORKER iniciado y escuchando colas BullMQ');

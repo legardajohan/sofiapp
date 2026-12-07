@@ -1,10 +1,14 @@
 /**
  * Machine-readable access error codes shared by API, web and mobile.
  *
- * TENANT_SUSPENDED is not emitted yet: HU-SAAS-06 will return it as
- * `403 { code: 'TENANT_SUSPENDED' }`. Clients must already map it to the
- * "access unavailable" screen (ADR 0025, D7 and D14).
+ * Kept apart from `billing.ts` so the mobile app and the shared client packages can read them
+ * without importing billing (ADR 0027 D6).
+ *
+ * SUBSCRIPTION_REQUIRED: `402 { code: 'SUBSCRIPTION_REQUIRED' }` when the token's tenant is not
+ * enabled: no plan, expired plan or suspended tenant (ADR 0025 §2 and §4). The web sends the
+ * principal user to Billing; the mobile app shows the single "access unavailable" screen and never
+ * the server message (ADR 0027 D7).
  */
-export const TENANT_SUSPENDED = 'TENANT_SUSPENDED' as const;
+export const SUBSCRIPTION_REQUIRED_CODE = 'SUBSCRIPTION_REQUIRED' as const;
 
-export type AccessErrorCode = typeof TENANT_SUSPENDED;
+export type AccessErrorCode = typeof SUBSCRIPTION_REQUIRED_CODE;

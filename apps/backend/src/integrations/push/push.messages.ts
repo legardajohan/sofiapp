@@ -5,7 +5,7 @@ export const PUSH_TITLE = 'SofiApp';
 
 /**
  * Fixed, generic texts (Spanish: shown to the end user). On a locked screen they never reveal who
- * wrote or what (ADR 0025 D8).
+ * wrote or what (ADR 0027 D8).
  */
 export const PUSH_MESSAGES: Readonly<Record<PushEventType, string>> = {
   'message.new': 'Tienes un mensaje nuevo',

@@ -76,6 +76,7 @@ describe('POST /api/admin/tenants (HU-SAAS-01)', () => {
         nombre: 'Nueva Empresa',
         slug: 'nueva-empresa',
         contacto: { email: 'nueva@empresa.com', telefono: '3001234567' },
+        adminUser: { nombre: 'Principal', email: 'principal@nueva.test', password: 'password123' },
       });
 
     expect(res.status).toBe(201);
@@ -93,6 +94,7 @@ describe('POST /api/admin/tenants (HU-SAAS-01)', () => {
       nombre: 'Dup Empresa',
       slug: 'dup-empresa',
       contacto: { email: 'dup@empresa.com', telefono: '3001234568' },
+      adminUser: { nombre: 'Principal', email: 'principal@dup.test', password: 'password123' },
     };
 
     await request(app)

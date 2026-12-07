@@ -17,6 +17,7 @@ import app from '../../app.js';
 import { Cliente } from '../cliente/cliente.model.js';
 import { ContactField } from './contact-field.model.js';
 import { backfillContactFieldsDeTenant } from '../../seed/backfill-contact-fields.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CSRF = 'test-csrf-token';
@@ -36,7 +37,15 @@ function llamar(method: 'get' | 'post' | 'patch' | 'delete', token: string, url:
 }
 
 const tenantA = new Types.ObjectId();
+
+beforeEach(async () => {
+  await enableTenantForTest(tenantA.toString());
+});
 const tenantB = new Types.ObjectId();
+
+beforeEach(async () => {
+  await enableTenantForTest(tenantB.toString());
+});
 const tokenA = makeToken(tenantA.toString());
 const tokenB = makeToken(tenantB.toString());
 

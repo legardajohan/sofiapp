@@ -1,6 +1,6 @@
 # Integración — Notificaciones push (Expo Push Service)
 
-> MOB-02 · ADR 0025 (D8). Envío de avisos a la app móvil cuando está cerrada o en segundo plano.
+> MOB-02 · ADR 0027 (D8). Envío de avisos a la app móvil cuando está cerrada o en segundo plano.
 > Con la app abierta, el tiempo real sigue llegando por Socket.IO (`docs/api-contract.md` §7).
 
 ## Arquitectura
@@ -10,7 +10,7 @@ conversation.service (web o worker)
   └─ publishRealtime(evento)            ← primero el tiempo real
   └─ enqueuePush(tenantId, userId, …)   ← nunca lanza ni espera a Redis
         └─ cola BullMQ `push`
-              ├─ job `send`      → worker: empresa no suspendida → tokens del usuario → IPushProvider.send
+              ├─ job `send`      → worker: empresa habilitada → tokens del usuario → IPushProvider.send
               │                    → borra DeviceNotRegistered → agenda `receipts` (+15 min)
               └─ job `receipts`  → IPushProvider.checkReceipts → borra DeviceNotRegistered
 ```
@@ -38,7 +38,9 @@ push (reglas de tiendas M2, `docs/plans/02-movil.md` §5.4).
 - Sin asignar, con la IA encendida, saliente o de prueba (HU-IA-08): no hay push.
 - **Agrupación:** como máximo un `message.new` por usuario y conversación cada 60 s (deduplicación
   de BullMQ con id `msg-<tenantId>-<userId>-<conversationId>`).
-- Empresa con `estado: 'suspendido'` (o inexistente): el job termina sin llamar al proveedor.
+- Empresa no habilitada (`isTenantEnabled` falso: sin plan, plan vencido, suspendida o inexistente;
+  ADR 0025 §2): el job termina sin llamar al proveedor. Su app solo muestra la pantalla de acceso no
+  disponible, así que un aviso no le sirve.
 
 ## Datos personales (Ley 1581, ADR 0006)
 

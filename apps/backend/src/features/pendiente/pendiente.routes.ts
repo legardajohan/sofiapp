@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   ROLES_DATOS_SENSIBLES,
@@ -30,6 +31,7 @@ router.get(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   ...pendientesRoles,
   validate(listPendientesSchema),
   asyncHandler(listPendientesController),
@@ -39,6 +41,7 @@ router.get(
   '/pdf',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   ...pendientesRoles,
   validate(pdfPendientesSchema),
   asyncHandler(pdfPendientesController),
@@ -50,6 +53,7 @@ router.post(
   '/:id/cerrar',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   ...pendientesRoles,
   validate(transicionPendienteSchema),
   asyncHandler(cerrarPendienteController),
@@ -59,6 +63,7 @@ router.post(
   '/:id/reabrir',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   ...pendientesRoles,
   validate(transicionPendienteSchema),
   asyncHandler(reabrirPendienteController),

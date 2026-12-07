@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   authorizeRolEmpresa,
@@ -32,6 +33,7 @@ router.get(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   estadoRoles,
   validate(listEstadosSchema),
   asyncHandler(listEstadosController),
@@ -41,6 +43,7 @@ router.post(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   estadoRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(createEstadoSchema),
@@ -54,6 +57,7 @@ router.patch(
   '/orden',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   estadoRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(reorderEstadosSchema),
@@ -64,6 +68,7 @@ router.patch(
   '/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   estadoRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(updateEstadoSchema),
@@ -74,6 +79,7 @@ router.delete(
   '/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   estadoRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(deleteEstadoSchema),

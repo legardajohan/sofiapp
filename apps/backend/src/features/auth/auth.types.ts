@@ -7,7 +7,7 @@ export interface LoginDTO {
   password: string;
 }
 
-// ─── Mobile sessions (MOB-01, ADR 0025) ──────────────────────────────────────────
+// ─── Mobile sessions (MOB-01, ADR 0027) ──────────────────────────────────────────
 
 export const MOBILE_PLATFORMS = ['ios', 'android'] as const;
 export type MobilePlatform = (typeof MOBILE_PLATFORMS)[number];
@@ -53,6 +53,12 @@ export interface ISessionUser {
    */
   esPrincipal: boolean;
   puedeGestionarAdministradores: boolean;
+}
+
+/** `GET /api/auth/me` response: the session plus the gating flag (ADR 0025 §6). */
+export interface ISessionProfile extends ISessionUser {
+  /** True when the token's tenant is NOT enabled; always false for the superadmin. */
+  subscriptionRequired: boolean;
 }
 
 export interface ISessionUserSource {

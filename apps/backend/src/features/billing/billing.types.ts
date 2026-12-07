@@ -44,8 +44,10 @@ export interface ISubscription {
   vigenciaHasta: Date | null;
   origen: OrigenSuscripcion | null;
   ultimoPagoId: Types.ObjectId | null;
-  /** Reservado para HU-BILL-04. */
+  /** Automatic-renewal switch (HU-BILL-04): only on with an active payment method. */
   renovacionAutomatica: boolean;
+  /** HU-BILL-04: why the renewal could not be charged; null when there is nothing to report. */
+  renewalIssue?: IRenewalIssue | null;
   /** Superadmin userId for manual activations; null for payment activations. */
   activatedBy: Types.ObjectId | null;
   activatedAt: Date | null;
@@ -79,7 +81,14 @@ export interface IPayment {
   /** `payment_method_type` de Wompi (CARD, PSE, NEQUI…). */
   metodo: string | null;
   detalleProveedor: string | null;
-  aceptaciones: IAceptaciones;
+  /** Absent on renewal payments: they rely on the card's acceptance (ADR 0026). */
+  aceptaciones?: IAceptaciones;
+  /** HU-BILL-04. Absent on payments created before it: read as `checkout`. */
+  origin?: PaymentOrigin;
+  /** Renewal only: the `vigenciaHasta` the charge renews (cycle key, ADR 0026 §7). */
+  renewalFor?: Date | null;
+  renewalAttempt?: RenewalAttempt | null;
+  paymentMethodId?: Types.ObjectId | null;
   /** Fiscal snapshot for the DIAN invoice (HU-BILL-02). Absent only on earlier payments. */
   fiscalData?: IFiscalData;
   expiraEn: Date;
@@ -133,18 +142,32 @@ export interface IPaymentEventDocument extends IPaymentEvent, Document {}
 
 // DTOs
 
-export interface CrearPagoPendienteDTO {
+interface PendingPaymentCommon {
   planId: string;
   planVersion: number;
   periodo: PeriodoCobro;
   /** Del plan (HU-BILL-01); nunca del cliente. String COP con IVA incluido. */
   precioTotalCop: string;
-  aceptaciones: IAceptaciones;
   /** Copy of the fiscal profile in force when the attempt is created (HU-BILL-02). */
   fiscalData?: IFiscalData;
   expiraEn: Date;
   intentadoPor: string;
 }
+
+export interface CheckoutPendingPaymentDTO extends PendingPaymentCommon {
+  origin?: 'checkout';
+  aceptaciones: IAceptaciones;
+}
+
+/** HU-BILL-04: renewal charge, without acceptances (the card's ones apply). */
+export interface RenewalPendingPaymentDTO extends PendingPaymentCommon {
+  origin: 'renewal';
+  renewalFor: Date;
+  renewalAttempt: RenewalAttempt;
+  paymentMethodId: string;
+}
+
+export type CrearPagoPendienteDTO = CheckoutPendingPaymentDTO | RenewalPendingPaymentDTO;
 
 export interface ContextoTransicion {
   origen: OrigenTransicion;
@@ -192,6 +215,8 @@ export interface IPaymentResponse {
   expiraEn: string;
   finalizadoEn: string | null;
   createdAt: string;
+  /** HU-BILL-04; earlier payments come out as `checkout`. */
+  origin: PaymentOrigin;
 }
 
 export interface ITransicionResult {
@@ -311,6 +336,9 @@ export interface ITenantSubscriptionResponse extends ISubscriptionResponse {
   plan: ICatalogPlan | null;
   /** Whole days left (ceil) while `activa`; 0 if `activa` and already past; null otherwise. */
   daysRemaining: number | null;
+  /** HU-BILL-04: the switch (`renovacionAutomatica`); false without a subscription document. */
+  autoRenew: boolean;
+  renewal: IRenewalStatus;
 }
 
 export interface IPaymentHistoryItem {
@@ -322,6 +350,8 @@ export interface IPaymentHistoryItem {
   method: string | null;
   createdAt: string;
   finishedAt: string | null;
+  /** HU-BILL-04: `renewal` for automatic charges. */
+  origin: PaymentOrigin;
   /** HU-BILL-07: invoice of this payment, or null (no invoice yet / pre-invoicing payment). */
   invoice: IInvoiceSummary | null;
 }
@@ -420,4 +450,138 @@ export interface ReconcileDeps {
   now: Date;
   pendingAfterMinutes: number;
   batchSize: number;
+}
+
+// ─── HU-BILL-04: payment method, switch and automatic renewal (ADR 0026) ───────────
+
+export const PAYMENT_ORIGINS = ['checkout', 'renewal'] as const;
+export type PaymentOrigin = (typeof PAYMENT_ORIGINS)[number];
+export const RENEWAL_ISSUE_CODES = ['price_missing', 'plan_inactive'] as const;
+export type RenewalIssueCode = (typeof RENEWAL_ISSUE_CODES)[number];
+export const PAYMENT_METHOD_STATUSES = ['active', 'removed'] as const;
+export type PaymentMethodStatus = (typeof PAYMENT_METHOD_STATUSES)[number];
+export const CARD_BRANDS = ['VISA', 'MASTERCARD'] as const;
+export type CardBrand = (typeof CARD_BRANDS)[number];
+export type RenewalAttempt = 1 | 2;
+
+export interface IRenewalIssue {
+  code: RenewalIssueCode;
+  detectedAt: Date;
+}
+
+/** Evidence of the recurring-charge authorization and Wompi's acceptance tokens (ADR 0026 §3). */
+export interface IPaymentMethodAcceptance {
+  recurringVersion: string;
+  acceptedAt: Date;
+  ip: string;
+  wompiAcceptanceToken: string;
+  wompiPersonalDataAuthToken: string;
+}
+
+export interface IPaymentMethod {
+  tenantId: Types.ObjectId;
+  provider: 'wompi';
+  type: 'CARD';
+  providerPaymentSourceId: string;
+  brand: CardBrand;
+  last4: string;
+  expMonth: number | null;
+  expYear: number | null;
+  status: PaymentMethodStatus;
+  acceptance: IPaymentMethodAcceptance;
+  createdBy: Types.ObjectId;
+  removedAt: Date | null;
+  removedBy: Types.ObjectId | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+export interface IPaymentMethodDocument extends IPaymentMethod, Document {}
+
+export interface SavePaymentMethodDTO {
+  cardToken: string;
+  recurringAuthorizationVersion: string;
+}
+
+export interface SetAutoRenewDTO {
+  enabled: boolean;
+}
+
+export interface IPaymentMethodResponse {
+  id: string;
+  brand: CardBrand;
+  last4: string;
+  expMonth: number | null;
+  expYear: number | null;
+  createdAt: string;
+}
+
+export interface IPaymentMethodView {
+  card: IPaymentMethodResponse | null;
+  legal: {
+    recurring: { url: string; version: string };
+    /** Wompi's permalinks; null when Wompi does not answer. Never the tokens. */
+    wompi: { termsUrl: string; personalDataUrl: string } | null;
+  };
+}
+
+export interface IRenewalFailure {
+  attempt: RenewalAttempt;
+  failedAt: string;
+  /** When the single retry will run; null when no retry is left. */
+  retryAt: string | null;
+}
+
+export interface IRenewalStatus {
+  nextChargeAt: string | null;
+  /** ADR 0005: money as a string. Null when there is an issue or no charge is due. */
+  nextChargeAmountCop: string | null;
+  inProgress: boolean;
+  lastFailure: IRenewalFailure | null;
+  issue: RenewalIssueCode | null;
+  cardExpiresBeforeNextCharge: boolean;
+}
+
+export type RenewalAction =
+  | { kind: 'charge'; attempt: RenewalAttempt }
+  | {
+      kind:
+        | 'not_due'
+        | 'not_eligible'
+        | 'in_progress'
+        | 'already_paid'
+        | 'retry_scheduled'
+        | 'exhausted';
+    };
+
+/** The ONLY shape the cross-tenant renewal read returns (multi-tenancy.md §5, entry 10). */
+export interface IRenewalCandidate {
+  _id: Types.ObjectId;
+  tenantId: Types.ObjectId;
+}
+
+export interface RenewalChargeJobData {
+  tenantId: string;
+  subscriptionId: string;
+  /** ISO date of the cycle (`vigenciaHasta` being renewed). */
+  renewalFor: string;
+  attempt: RenewalAttempt;
+}
+
+export type RenewalChargeOutcome =
+  | 'charged'
+  | 'charge_failed'
+  | 'not_due'
+  | 'suspended'
+  | 'no_card'
+  | 'issue'
+  | 'no_fiscal_profile'
+  | 'duplicate'
+  | 'blocked_by_pending'
+  | 'stale';
+
+export interface IRenewalSweepSummary {
+  checked: number;
+  enqueued: number;
+  skipped: number;
+  failed: number;
 }

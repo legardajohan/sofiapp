@@ -280,24 +280,26 @@ describe('HU-SAAS-05 — activar o renovar y alta con plan', () => {
     expect(vi.mocked(updateAdminTenant).mock.calls[0]?.[1]).not.toHaveProperty('planId');
   });
 
-  it('el alta con plan envía plan { planId, period } y muestra el mensaje del backend si falla', async () => {
+  it('signup sends adminUser without plan and shows the backend message if it fails', async () => {
     vi.mocked(createAdminTenant).mockRejectedValueOnce(
       Object.assign(new Error('x'), {
         isAxiosError: true,
-        response: { data: { message: 'Plan no disponible.' } },
+        response: { data: { message: 'El slug ya está en uso.' } },
       }),
     );
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: /nueva empresa/i }));
-    await userEvent.type(await screen.findByLabelText('Nombre *'), 'Nueva SA');
+    await userEvent.type(await screen.findByLabelText('Nombre *', { selector: '#tenant-nombre' }), 'Nueva SA');
     await userEvent.type(screen.getByLabelText('Email contacto *'), 'n@n.com');
     await userEvent.type(screen.getByLabelText('Teléfono *'), '3001234567');
-    await userEvent.click(await screen.findByRole('radio', { name: 'Plan Pro' }));
+    await userEvent.type(screen.getByLabelText('Nombre *', { selector: '#tenant-admin-nombre' }), 'Ana');
+    await userEvent.type(screen.getByLabelText('Email *'), 'ana@n.com');
+    await userEvent.type(screen.getByLabelText('Contraseña *'), 'password123');
     await userEvent.click(screen.getByRole('button', { name: 'Crear empresa' }));
     await waitFor(() => expect(createAdminTenant).toHaveBeenCalled());
     const sent = vi.mocked(createAdminTenant).mock.calls[0]?.[0];
-    expect(sent?.plan).toEqual({ planId: 'plan-1', period: 'mensual' });
-    expect(sent).not.toHaveProperty('planId');
-    expect(await screen.findByText('Plan no disponible.')).toBeInTheDocument();
+    expect(sent).not.toHaveProperty('plan');
+    expect(sent?.adminUser.email).toBe('ana@n.com');
+    expect(await screen.findByText('El slug ya está en uso.')).toBeInTheDocument();
   });
 });

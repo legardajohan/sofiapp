@@ -14,3 +14,9 @@ export const LIMITE_INTENTOS_PAGO = {
   ventanaMs: 10 * 60_000,
   prefijo: 'rl:pagos:intentos:',
 } as const;
+
+// HU-BILL-04 — saving a card (POST /api/billing/payment-method): per tenant of the token.
+export const PAYMENT_METHOD_LIMIT = {
+  ventanaMs: 10 * 60_000,
+  prefijo: 'rl:billing:payment-method:',
+} as const;

@@ -3,6 +3,8 @@
  * cobertura alguna: `inbound-message.processor.ts` exportaba un `Worker` ya construido y no se
  * podía invocar sin Redis.
  */
+import { enableTenantForTest, setSubscriptionState } from '../features/billing/billing.test-helpers.js';
+import * as enablement from '../features/billing/tenant-enablement.service.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Types } from 'mongoose';
 
@@ -103,6 +105,7 @@ async function crearTenantConCanal(): Promise<Types.ObjectId> {
     accessTokenEnc: 'x',
     activo: true,
   });
+  await enableTenantForTest(tenant._id.toString());
   return tenant._id;
 }
 
@@ -167,6 +170,58 @@ describe('processInboundJob — decide si Sofi responde (HU-IA-02)', () => {
 
     expect(mockAdd).not.toHaveBeenCalled();
     expect(mockReplyFromIa).not.toHaveBeenCalled();
+  });
+
+  it('tenant not enabled (ADR 0025): stores and notifies but does not auto-reply; checks once per change', async () => {
+    const info = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    const gate = vi.spyOn(enablement, 'isTenantEnabled');
+    await setSubscriptionState(tenantId.toString(), { estado: 'vencida', vigenciaHasta: null });
+    await crearCliente(tenantId, true);
+
+    await processInboundJob({
+      tenantId: tenantId.toString(),
+      payload: payload([
+        { id: 'wamid.B1', type: 'text', body: 'Hola' },
+        { id: 'wamid.B2', type: 'audio' },
+        { id: 'wamid.B3', type: 'text', body: '¿Siguen ahí?' },
+      ]),
+    });
+
+    expect(await Message.countDocuments({ tenantId })).toBe(3);
+    expect(mockNotifyInbound).toHaveBeenCalledTimes(3);
+    expect(mockAdd).not.toHaveBeenCalled();
+    expect(mockEjecutarFlujo).not.toHaveBeenCalled();
+    expect(mockReplyFromIa).not.toHaveBeenCalled();
+    expect(gate).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledWith('worker: job skipped, tenant not enabled', {
+      tenantId: tenantId.toString(),
+      queue: 'inbound-message',
+      reason: 'tenant_not_enabled',
+    });
+    gate.mockRestore();
+    info.mockRestore();
+  });
+
+  it('enablement check throwing: message is stored, no auto-reply is queued and the job does not fail', async () => {
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const gate = vi.spyOn(enablement, 'isTenantEnabled').mockRejectedValue(new Error('db down'));
+    await crearCliente(tenantId, true);
+
+    await expect(
+      processInboundJob({
+        tenantId: tenantId.toString(),
+        payload: payload([{ id: 'wamid.G1', type: 'text', body: 'Hola' }]),
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(await Message.countDocuments({ tenantId, metaMessageId: 'wamid.G1' })).toBe(1);
+    expect(mockNotifyInbound).toHaveBeenCalledTimes(1);
+    expect(mockAdd).not.toHaveBeenCalled();
+    expect(mockEjecutarFlujo).not.toHaveBeenCalled();
+    expect(mockReplyFromIa).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalled();
+    gate.mockRestore();
+    error.mockRestore();
   });
 
   it('un audio no encola auto-reply pero sí acusa recibo, en vez de callar', async () => {

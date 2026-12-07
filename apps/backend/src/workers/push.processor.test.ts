@@ -2,15 +2,22 @@ import { randomUUID } from 'crypto';
 import { describe, it, expect, vi } from 'vitest';
 import { Types } from 'mongoose';
 import { Tenant } from '../features/tenant/tenant.model.js';
+import { enableTenantForTest } from '../features/billing/billing.test-helpers.js';
 import { listUserTokens, registerDevice } from '../features/devices/device.service.js';
 import type { IPushProvider, IPushSendResult } from '../integrations/push/push-provider.interface.js';
 import { processPushReceiptsJob, processPushSendJob } from './push.processor.js';
 
 // MOB-02 (CA-9, CA-10): push worker with a fake provider.
 
-async function tenant(estado: 'activo' | 'suspendido' | 'prueba' = 'activo'): Promise<string> {
+/** An enabled tenant (current plan) unless told otherwise (ADR 0025 §2). */
+async function tenant(kind: 'enabled' | 'suspended' | 'no-plan' = 'enabled'): Promise<string> {
   const id = new Types.ObjectId();
-  await Tenant.create({ _id: id, nombre: 'T', slug: `t-${id.toString()}`, contacto: { email: 'a@e.com', telefono: '1' }, estado });
+  if (kind === 'no-plan') {
+    await Tenant.create({ _id: id, nombre: 'T', slug: `t-${id.toString()}`, contacto: { email: 'a@e.com', telefono: '1' }, estado: 'prueba' });
+    return id.toString();
+  }
+  await enableTenantForTest(id.toString());
+  if (kind === 'suspended') await Tenant.updateOne({ _id: id }, { $set: { estado: 'suspendido' } });
   return id.toString();
 }
 
@@ -66,8 +73,8 @@ describe('processPushSendJob', () => {
     expect(schedule).toHaveBeenCalledWith({ tenantId, tickets: [{ token: good, ticketId: 't-1' }] });
   });
 
-  it('a suspended tenant gets no push (CA-10)', async () => {
-    const tenantId = await tenant('suspendido');
+  it('a suspended tenant gets no push, even with a current plan (CA-10)', async () => {
+    const tenantId = await tenant('suspended');
     const userId = new Types.ObjectId().toString();
     await device(tenantId, userId);
     const provider = fakeProvider();
@@ -76,14 +83,14 @@ describe('processPushSendJob', () => {
     expect(provider.send).not.toHaveBeenCalled();
   });
 
-  it('a trial tenant does get pushes', async () => {
-    const tenantId = await tenant('prueba');
+  it('a tenant without a current plan gets no push (ADR 0025 §2)', async () => {
+    const tenantId = await tenant('no-plan');
     const userId = new Types.ObjectId().toString();
     await device(tenantId, userId);
     const provider = fakeProvider();
 
     await processPushSendJob({ tenantId, userId, payload: { type: 'message.new', conversationId } }, provider, vi.fn());
-    expect(provider.send).toHaveBeenCalledTimes(1);
+    expect(provider.send).not.toHaveBeenCalled();
   });
 
   it('a user without devices or a missing tenant does not call the provider', async () => {

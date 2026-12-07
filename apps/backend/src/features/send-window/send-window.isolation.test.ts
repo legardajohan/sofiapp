@@ -20,6 +20,7 @@ import app from '../../app.js';
 import { SendWindowConfig } from './send-window.model.js';
 import { assertVentanaEnvio, consultarVentana, limpiarCacheVentana } from './send-window.service.js';
 import { CONFIG_DEFECTO, type IPoliticaVentana } from './send-window.types.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CSRF = 'test-csrf-token';
@@ -50,7 +51,9 @@ describe('send-window — aislamiento multi-tenant', () => {
     await SendWindowConfig.syncIndexes();
     limpiarCacheVentana();
     tenantA = new Types.ObjectId().toString();
+    await enableTenantForTest(tenantA);
     tenantB = new Types.ObjectId().toString();
+    await enableTenantForTest(tenantB);
   });
 
   it('la configuración de A no aparece ni se modifica desde B', async () => {

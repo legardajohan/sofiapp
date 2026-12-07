@@ -70,6 +70,7 @@ import { KbDocument } from '../features/kb/kb-document.model.js';
 import { AuditEvent } from '../features/audit/audit.model.js';
 import { limpiarCacheVentana } from '../features/send-window/send-window.service.js';
 import { cerrarHoy } from '../features/send-window/send-window.fixtures.js';
+import { enableTenantForTest, setSubscriptionState } from '../features/billing/billing.test-helpers.js';
 
 const RESPUESTA = 'Atendemos de 8:00 a 18:00.';
 
@@ -139,6 +140,7 @@ describe('processAiReplyJob — auto-reply de Sofi (HU-IA-01)', () => {
 
   beforeEach(async () => {
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     mockChat.mockReset().mockResolvedValue({ data: RESPUESTA, cacheHit: false, retrievedChunks: [] });
     mockReplyFromIa.mockReset().mockResolvedValue(undefined);
     mockMarcarParaAsesor.mockReset().mockResolvedValue(undefined);
@@ -168,6 +170,30 @@ describe('processAiReplyJob — auto-reply de Sofi (HU-IA-01)', () => {
 
     expect(mockChat).not.toHaveBeenCalled();
     expect(mockReplyFromIa).not.toHaveBeenCalled();
+  });
+
+  it('tenant not enabled (ADR 0025): no LLM, no send, no classification; logs without PII', async () => {
+    mockExtraerDatos.mockClear();
+    const info = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    await setSubscriptionState(tenantId.toString(), { estado: 'vencida', vigenciaHasta: null });
+    const clienteId = await crearCliente(tenantId, true);
+    await crearMensaje(tenantId, clienteId, 'user', '¿Cuál es el horario?');
+
+    await expect(
+      processAiReplyJob({ tenantId: tenantId.toString(), clienteId: clienteId.toString(), recibidoEn: Date.now() }),
+    ).resolves.toBeUndefined();
+
+    expect(mockChat).not.toHaveBeenCalled();
+    expect(mockClassify).not.toHaveBeenCalled();
+    expect(mockReplyFromIa).not.toHaveBeenCalled();
+    expect(mockClasificarSemaforo).not.toHaveBeenCalled();
+    expect(mockExtraerDatos).not.toHaveBeenCalled();
+    expect(info).toHaveBeenCalledWith('worker: job skipped, tenant not enabled', {
+      tenantId: tenantId.toString(),
+      queue: 'ai-reply',
+      reason: 'tenant_not_enabled',
+    });
+    info.mockRestore();
   });
 
   it('un cliente de otro tenant es invisible: no responde', async () => {
@@ -243,6 +269,7 @@ describe('processAiReplyJob — auto-reply de Sofi (HU-IA-01)', () => {
 describe('processAiReplyJob — límite de historial', () => {
   it('manda a Gemini como mucho los 10 mensajes más recientes', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     mockChat.mockReset().mockResolvedValue({ data: RESPUESTA, cacheHit: false });
     mockReplyFromIa.mockReset().mockResolvedValue(undefined);
     mockMarcarParaAsesor.mockReset().mockResolvedValue(undefined);
@@ -267,6 +294,7 @@ describe('processAiReplyJob — agrupación de ráfagas y fallo visible (HU-IA-0
 
   beforeEach(async () => {
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     mockChat.mockReset().mockResolvedValue({ data: RESPUESTA, cacheHit: false, retrievedChunks: [] });
     mockReplyFromIa.mockReset().mockResolvedValue(undefined);
     mockMarcarParaAsesor.mockReset().mockResolvedValue(undefined);
@@ -389,6 +417,7 @@ describe('processAiReplyJob — handoff a un humano (HU-IA-03)', () => {
 
   beforeEach(async () => {
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     mockChat.mockReset().mockResolvedValue({ data: RESPUESTA, cacheHit: false, retrievedChunks: [] });
     mockReplyFromIa.mockReset().mockResolvedValue(undefined);
     mockMarcarParaAsesor.mockReset().mockResolvedValue(undefined);
@@ -563,6 +592,7 @@ describe('processAiReplyJob — extracción automática de datos (HU-IA-06)', ()
 
   beforeEach(async () => {
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     mockChat.mockReset().mockResolvedValue({
       data: RESPUESTA,
       cacheHit: false,
@@ -639,6 +669,7 @@ describe('processAiReplyJob — semaforización automática (HU-IA-05)', () => {
 
   beforeEach(async () => {
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     mockChat.mockReset().mockResolvedValue({
       data: RESPUESTA,
       cacheHit: false,
@@ -742,6 +773,7 @@ describe('processAiReplyJob — condiciones propias de transferencia (HU-IA-07)'
 
   beforeEach(async () => {
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     mockChat.mockReset().mockResolvedValue({
       data: RESPUESTA,
       cacheHit: false,
@@ -843,6 +875,7 @@ describe('processAiReplyJob — tema de la conversación (HU-REP-03)', () => {
 
   beforeEach(async () => {
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     mockChat.mockReset().mockResolvedValue({
       data: RESPUESTA,
       cacheHit: false,
@@ -920,6 +953,7 @@ describe('processAiReplyJob — ventana horaria de `ia` (HU-CONF-01)', () => {
 
   beforeEach(async () => {
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     limpiarCacheVentana();
     mockChat.mockReset().mockResolvedValue({ data: RESPUESTA, cacheHit: false, retrievedChunks: [] });
     mockReplyFromIa.mockReset().mockResolvedValue(undefined);

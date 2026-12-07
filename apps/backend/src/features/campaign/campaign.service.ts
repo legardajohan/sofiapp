@@ -987,7 +987,7 @@ export async function resumeCampaign(
     Campaign,
     tenantId,
     { _id: campana._id },
-    { $set: { estado: 'en_curso' } },
+    { $set: { estado: 'en_curso', motivo: null } },
     { new: true },
   ).lean<LeanCampaign>();
   if (!actualizada) throw new AppError('Campaña no encontrada.', 404);

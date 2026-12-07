@@ -4,7 +4,7 @@ import type { MobilePlatform } from '../auth/auth.types.js';
 export { MOBILE_PLATFORMS, type MobilePlatform } from '../auth/auth.types.js';
 
 /**
- * Push token of a mobile device (MOB-02, ADR 0025 D8). One document per user and device; the
+ * Push token of a mobile device (MOB-02, ADR 0027 D8). One document per user and device; the
  * device is identified by the same `deviceId` the mobile login uses (MOB-01).
  *
  * Tenant-scoped: read and write only through the `*Scoped` helpers.

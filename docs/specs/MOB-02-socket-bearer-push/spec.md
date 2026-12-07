@@ -1,11 +1,17 @@
 # MOB-02 — Socket con Bearer y registro de dispositivos para push (spec)
 
 > **Spec-Driven Development.** Este es el QUÉ y el porqué. El CÓMO va en `plan.md`; la ejecución
-> en `tasks.md`. Orden 2 de `docs/plans/05-app-movil.md`; aplica ADR 0025 (D8, D9, D14) y se apoya en
+> en `tasks.md`. Orden 2 de `docs/plans/07-app-movil.md`; aplica ADR 0027 (D8, D9, D14) y se apoya en
 > MOB-01 (Bearer, `deviceId`, revocación). Manda el `CLAUDE.md` raíz (multi-tenancy, `tenantId` del
 > token, regla 8).
 
 **Estado:** implementado
+
+> **Nota posterior (2026-12-07).** El ADR de la estrategia móvil se renumeró de 0025 a 0027. Al traer
+> develop (ADR 0025, pago primero): las rutas `/api/devices` llevan `requireCurrentSubscription` y
+> responden `402 SUBSCRIPTION_REQUIRED` a una empresa no habilitada; el worker de push usa
+> `isTenantEnabled` en vez de mirar solo `estado: 'suspendido'` (criterio 10), y el bloqueo general
+> que aquí se atribuye a HU-SAAS-06 es el de HU-BILL-10.
 
 ## Historia
 
@@ -27,7 +33,7 @@ BullMQ `push` que el worker atiende con un `IPushProvider` intercambiable.
 
 ## Decisiones
 
-1. **Proveedor: Expo Push Service**, detrás de `IPushProvider` (ADR 0025 D8). La app es Expo (D1):
+1. **Proveedor: Expo Push Service**, detrás de `IPushProvider` (ADR 0027 D8). La app es Expo (D1):
    un solo API para iOS y Android, sin manejar certificados de APNs ni credenciales de FCM en el
    backend. Se descarta FCM/APNs directo por ahora: duplica integración y credenciales sin aportar
    nada mientras el payload no lleve datos personales. Cambiar de proveedor es una implementación

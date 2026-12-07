@@ -1,6 +1,7 @@
 import { Router, type Router as ExpressRouter } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   authorizeRolEmpresa,
@@ -31,6 +32,7 @@ router.get(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   validate(listTemplatesSchema),
   asyncHandler(listTemplatesController),
@@ -40,6 +42,7 @@ router.post(
   '/sync',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(syncTemplatesSchema),
@@ -52,6 +55,7 @@ router.post(
   '/media',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   subirImagenCabecera,
@@ -63,6 +67,7 @@ router.post(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(createTemplateSchema),
@@ -73,6 +78,7 @@ router.get(
   '/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   validate(templateIdSchema),
   asyncHandler(getTemplateController),
@@ -82,6 +88,7 @@ router.post(
   '/:id/sync',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(templateIdSchema),

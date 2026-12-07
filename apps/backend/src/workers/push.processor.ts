@@ -1,9 +1,8 @@
 import { PUSH_JOB_OPTS, PUSH_RECEIPTS_DELAY_MS, PUSH_RECEIPTS_JOB, pushQueue } from '../config/queues.js';
 import { listUserTokens, removeTokens } from '../features/devices/device.service.js';
-import { getTenantStatus } from '../features/tenant/tenant.service.js';
+import { isTenantEnabled } from '../features/billing/tenant-enablement.service.js';
 import type { IPushProvider } from '../integrations/push/push-provider.interface.js';
 import type { PushReceiptsJobData, PushSendJobData } from '../services/push/push.enqueue.js';
-import { AppError } from '../utils/AppError.js';
 import { logger } from '../utils/logger.js';
 
 /** Schedules the receipts check. Injectable so tests do not need Redis. */
@@ -13,15 +12,6 @@ export const scheduleReceiptsOnQueue: ScheduleReceipts = async (data) => {
   await pushQueue.add(PUSH_RECEIPTS_JOB, data, { ...PUSH_JOB_OPTS, delay: PUSH_RECEIPTS_DELAY_MS });
 };
 
-/** A suspended tenant gets no push (MOB-02). A deleted one neither. */
-async function tenantCanReceivePush(tenantId: string): Promise<boolean> {
-  try {
-    return (await getTenantStatus(tenantId)) !== 'suspendido';
-  } catch (err) {
-    if (err instanceof AppError && err.statusCode === 404) return false;
-    throw err;
-  }
-}
 
 /**
  * Sends one push event to every device of one user (MOB-02). Everything is scoped by the job's
@@ -34,7 +24,9 @@ export async function processPushSendJob(
   scheduleReceipts: ScheduleReceipts = scheduleReceiptsOnQueue,
 ): Promise<void> {
   const { tenantId, userId, payload } = data;
-  if (!(await tenantCanReceivePush(tenantId))) return;
+  // A tenant that is not enabled (no plan, expired, suspended or deleted) gets no push: its app shows
+  // only the access-unavailable screen (ADR 0025 §2, ADR 0027 D7).
+  if (!(await isTenantEnabled(tenantId))) return;
 
   const tokens = await listUserTokens(tenantId, userId);
   if (tokens.length === 0) return;

@@ -1,7 +1,7 @@
 # 02 — App móvil: reglas de App Store y Google Play
 
 > Fase 4 (`docs/product.md` §7): React Native + Expo (`apps/mobile`, `docs/architecture.md`), para
-> todos los roles de empresa (ADR 0025, D9). Ruta de specs en `05-app-movil.md`. Este documento fija las restricciones de las tiendas **antes**
+> todos los roles de empresa (ADR 0027, D9). Ruta de specs en `07-app-movil.md`. Este documento fija las restricciones de las tiendas **antes**
 > de diseñar la app, para que no se tenga que rehacer el producto. Manda el `CLAUDE.md` raíz.
 > Las políticas de Apple y Google cambian a menudo: **re-verificar este documento al abrir la
 > Fase 4** y antes de cada envío a revisión. Fecha de la última revisión: 2026-11-26.
@@ -21,11 +21,11 @@ Apple, Managed Google Play), APK fuera de la tienda y PWA como sustituto.
 |---|---|
 | M1 | **La facturación vive solo en la web.** Planes, precios, pago, tarjeta suscrita, cobro automático y facturas DIAN existen únicamente en el SPA (`apps/frontend`). La app móvil no los implementa ni los enlaza. |
 | M2 | **Cero llamados a pagar dentro de la app (anti-steering).** En la app no aparecen precios, nombres de plan con precio, botones de "pagar", "mejorar plan" o "renovar", enlaces a la página de billing ni textos que remitan a pagar en la web ("renueva en sofiapp.com"). Aplica también a los correos o push que abran la app. |
-| M3 | **Acceso no disponible** (empresa suspendida, usuario desactivado o sesión revocada) → mensaje neutro: *"Tu acceso no está disponible. Contacta al administrador de tu empresa."* Sin enlace, sin precio, sin URL de pago. Una suscripción `vencida` **no** bloquea ni muestra nada en el móvil (plan 03 D7; ADR 0025 D7). |
+| M3 | **Acceso no disponible** (empresa no habilitada —sin plan, plan vencido o suspendida: 402 `SUBSCRIPTION_REQUIRED` del ADR 0025—, usuario desactivado o sesión revocada) → mensaje neutro: *"Tu acceso no está disponible. Contacta al administrador de tu empresa."* Sin enlace, sin precio, sin URL de pago y sin el texto del servidor (ADR 0027 D7). |
 | M4 | **Base de la exención.** SofiApp es una herramienta de trabajo vendida a negocios fuera de la app. Apple: 3.1.3(c) *Enterprise Services* y 3.1.3(f) *Free stand-alone apps* (complemento gratuito de una herramienta web paga, sin compras ni llamados a comprar). Google Play: app de solo consumo de un servicio adquirido fuera, sin flujo de compra ni steering. Ver §3. |
 | M5 | **Sin registro de empresas en la app.** Los tenants los crea el superadmin (HU-SAAS-01) o el alta web. La app solo tiene **login**: no permite crear una empresa ni una cuenta que lleve a un plan pago. |
 | M6 | **Cuentas de desarrollador como organización**, a nombre de la empresa (NIT), con número **D-U-N-S** (gratuito). Apple Developer Program: USD 99/año. Google Play Console: USD 25 una vez. Como organización, Google no exige la prueba cerrada de 12 testers × 14 días. |
-| M7 | **El backend ya lo soporta.** La API es la misma del SPA. Las rutas de billing siguen sin `requireActiveTenant` (D7 de `01-pasarela.md`), pero **el cliente móvil no las consume**. |
+| M7 | **El backend ya lo soporta.** La API es la misma del SPA. Las rutas de billing están exentas del bloqueo por pago (ADR 0025 §3), pero **el cliente móvil no las consume**. |
 
 ## 3. ¿Puede comprar una persona natural o el dueño de un negocio?
 
@@ -76,8 +76,8 @@ la app, o venderlo como producto de consumo individual ("plan personal"). Por es
    comprueba con lint o grep en CI (prohibido `billing`, `wompi`, `precio`, `plan` con monto en `apps/mobile/src`).
 2. **Los componentes compartidos** (`packages/shared`) no traen textos de precios o pagos al bundle móvil.
 3. **Errores de acceso** (empresa suspendida, usuario desactivado, sesión revocada) se mapean al
-   mensaje neutro de M3; una suscripción vencida no es un error de acceso. El
-   backend no debe incluir URLs de pago en los mensajes de error que consume el móvil.
+   mensaje neutro de M3, también el 402 `SUBSCRIPTION_REQUIRED` (sin plan o plan vencido), sin mostrar
+   su texto. El backend no debe incluir URLs de pago en los mensajes de error que consume el móvil.
 4. **Las notificaciones push** que abren la app no hablan de pagos ni de renovación. Los avisos de
    cobro, si algún día existen, van por correo o por la web.
 5. **Los deep links** de la app no apuntan a rutas de billing del SPA.
@@ -95,7 +95,7 @@ la app, o venderlo como producto de consumo individual ("plan personal"). Por es
 
 1. ¿Qué pasa con los datos al borrar una cuenta desde la app (usuario asesor frente a usuario principal)?
 2. ~~¿La app móvil incluye funciones de administración del tenant (usuarios, ajustes) o solo la bandeja y los leads?~~
-   Resuelta por ADR 0025 (D9): la usan todos los roles de empresa; la administración del tenant
-   queda en la web (`05-app-movil.md` §1).
+   Resuelta por ADR 0027 (D9): la usan todos los roles de empresa; la administración del tenant
+   queda en la web (`07-app-movil.md` §1).
 3. ¿Qué nombre comercial y qué categoría lleva la app en las tiendas (sugerido: *Negocios / Productividad*)?
 4. ¿Cuándo se tramita el D-U-N-S? Conviene iniciarlo con anticipación porque puede tardar días o semanas.

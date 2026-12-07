@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { validarEntornoPagos } from './payments-env.js';
 import { reconcileEnvShape } from './reconcile-env.js';
 import { invoiceEnvShape } from './invoice-env.js';
+import { isRenewalRetryInsideWindow, renewalEnvShape } from './renewal-env.js';
 
 // Meta exige App Secret, Verify Token y clave de cifrado del token por tenant para operar el
 // canal de WhatsApp de verdad; sin ellos el webhook falla en runtime (403 en todo o arranque
@@ -17,7 +18,7 @@ const EnvSchema = z.object({
   WEB_ORIGIN: z.string().url().optional(),
   JWT_SECRET: z.string().min(32),
   JWT_EXPIRES_IN: z.string().default('8h'),
-  // Mobile sessions (MOB-01, ADR 0025): short access token + rotating refresh token per device.
+  // Mobile sessions (MOB-01, ADR 0027): short access token + rotating refresh token per device.
   JWT_MOBILE_ACCESS_EXPIRES_IN: z.string().regex(/^\d+[smhd]$/).default('15m'),
   MOBILE_REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   // Expo Push Service (MOB-02). Optional: only needed if "enhanced push security" is enabled.
@@ -294,12 +295,24 @@ const EnvSchema = z.object({
   // ─── DIAN invoice (HU-BILL-07) ───────────────────────────────────────────────────
   ...invoiceEnvShape,
 
+  // ─── Automatic renewal (HU-BILL-04, ADR 0026) ────────────────────────────────────
+  ...renewalEnvShape,
+
   COOKIE_DOMAIN: z.string().optional(),
   COOKIE_SAMESITE: z.enum(['strict', 'lax', 'none']).default('lax'),
   SUPERADMIN_EMAIL: z.string().email().optional(),
   SUPERADMIN_PASSWORD: z.string().min(8).optional(),
   SALT_ROUNDS: z.coerce.number().default(12),
 }).superRefine((valores, ctx) => {
+  // HU-BILL-04: names the variable only, never its value.
+  if (!isRenewalRetryInsideWindow(valores)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['RENEWAL_RETRY_AFTER_HOURS'],
+      message: 'Must be lower than RENEWAL_DAYS_BEFORE × 24.',
+    });
+  }
+
   // Pagos primero: el `return` temprano de Spaces cortaría el resto del refinamiento.
   for (const incidencia of validarEntornoPagos(valores)) {
     ctx.addIssue({

@@ -14,8 +14,13 @@ export interface WompiHttpDeps {
 }
 
 export interface WompiHttpClient {
-  /** JSON ya parseado. Solo `get`: sin POST no hay nada que reintentar por error. */
+  /** JSON ya parseado. Reintenta timeouts, red, 429 y 5xx. */
   get(ruta: string, opciones: { headers: Record<string, string> }): Promise<unknown>;
+  /**
+   * HU-BILL-04: a single attempt, never retried (a retried POST could create a second payment
+   * source or a second charge). `400`/`422` → `AppError` 422 with a fixed message.
+   */
+  post(ruta: string, body: unknown, opciones: { headers: Record<string, string> }): Promise<unknown>;
 }
 
 const dormir = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -51,7 +56,44 @@ export function createWompiHttpClient(
   const reintentos = cfg.reintentos ?? 2;
   const backoffBase = cfg.backoffBaseMs ?? 250;
 
+  async function parseJson(res: Response): Promise<unknown> {
+    try {
+      return (await res.json()) as unknown;
+    } catch {
+      throw new AppError('La pasarela de pagos respondió con un formato inesperado', 502);
+    }
+  }
+
   return {
+    async post(ruta, body, opciones): Promise<unknown> {
+      const logRuta = rutaSinQuery(ruta);
+      let fallo: Fallo;
+      try {
+        const res = await doFetch(`${cfg.baseUrl}${ruta}`, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            ...opciones.headers,
+          },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(cfg.timeoutMs),
+        });
+        if (res.ok) return await parseJson(res);
+        fallo = { tipo: 'status', status: res.status };
+      } catch (e) {
+        if (e instanceof AppError) throw e;
+        fallo = esTimeout(e) ? { tipo: 'timeout' } : { tipo: 'red' };
+      }
+      const status = fallo.tipo === 'status' ? fallo.status : undefined;
+      // Only the path and the status: never the body Wompi returned (it may echo customer data).
+      logger.warn('Llamada a Wompi fallida', { ruta: logRuta, status, intento: 1 });
+      if (status === 400 || status === 422) {
+        throw new AppError('La pasarela rechazó la operación', 422);
+      }
+      throw aAppError(fallo, logRuta);
+    },
+
     async get(ruta, opciones): Promise<unknown> {
       const logRuta = rutaSinQuery(ruta);
       let fallo: Fallo = { tipo: 'red' };

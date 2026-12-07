@@ -82,6 +82,24 @@ export const PUSH_JOB_OPTS = {
   removeOnFail: 5000,
 } as const;
 
+// HU-BILL-04 — automatic renewal (ADR 0026). Own queue: a slow Wompi charge never takes a slot
+// from webhook events or from the reconciliation.
+export const SUBSCRIPTION_RENEWAL_QUEUE_NAME = 'subscription-renewal';
+export const RENEWAL_SWEEP_JOB = 'sweep';
+export const RENEWAL_CHARGE_JOB = 'charge';
+export const RENEWAL_SWEEP_SCHEDULER_ID = 'subscription-renewal';
+/**
+ * A charge is never retried by BullMQ: a retry would be a second charge. Completed jobs are removed
+ * at once, so the jobId only deduplicates while a charge is waiting or running; a cycle the job
+ * skipped (no price, a manual payment pending…) can be enqueued again by a later sweep. One charge
+ * per cycle is guaranteed by the unique index on `payments`, not by the jobId.
+ */
+export const RENEWAL_CHARGE_JOB_OPTS = {
+  attempts: 1,
+  removeOnComplete: true,
+  removeOnFail: 5000,
+} as const;
+
 const connection = { url: env.REDIS_URL };
 
 export const inboundQueue = new Queue(INBOUND_QUEUE_NAME, { connection });
@@ -94,3 +112,4 @@ export const templateQueue = new Queue(TEMPLATE_QUEUE_NAME, { connection });
 export const paymentsQueue = new Queue(PAYMENTS_QUEUE_NAME, { connection });
 export const paymentsReconcileQueue = new Queue(PAYMENTS_RECONCILE_QUEUE_NAME, { connection });
 export const pushQueue = new Queue(PUSH_QUEUE_NAME, { connection });
+export const subscriptionRenewalQueue = new Queue(SUBSCRIPTION_RENEWAL_QUEUE_NAME, { connection });

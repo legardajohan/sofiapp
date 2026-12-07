@@ -108,7 +108,7 @@ describe('auth.service — getProfile', () => {
     const tenantId = new Types.ObjectId();
     const user = await createUser({ tenantId, email: 'zoe@tenant-a.com', rol: 'admin', nombre: 'Zoe' });
 
-    const session = await getProfile((user._id as Types.ObjectId).toString());
+    const session = await getProfile((user._id as Types.ObjectId).toString(), tenantId.toString());
 
     expect(session).toEqual({
       sub: (user._id as Types.ObjectId).toString(),
@@ -119,11 +119,12 @@ describe('auth.service — getProfile', () => {
       tenantId: tenantId.toString(),
       esPrincipal: false,
       puedeGestionarAdministradores: false,
+      subscriptionRequired: true,
     });
   });
 
   it('usuario inexistente → AppError 401', async () => {
-    await expect(getProfile(new Types.ObjectId().toString())).rejects.toMatchObject({ statusCode: 401 });
+    await expect(getProfile(new Types.ObjectId().toString(), null)).rejects.toMatchObject({ statusCode: 401 });
   });
 });
 

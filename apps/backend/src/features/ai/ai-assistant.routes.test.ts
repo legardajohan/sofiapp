@@ -23,6 +23,7 @@ vi.mock('../../services/ai/ai-service.singleton.js', () => ({
 
 import app from '../../app.js';
 import { PromptTemplateModel } from '../../services/ai/prompt-template.model.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const ACTOR = '507f1f77bcf86cd799439012';
@@ -41,6 +42,7 @@ describe('POST /api/ai/answer (HU-IA-01)', () => {
 
   beforeEach(async () => {
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     mockChat.mockReset().mockResolvedValue({
       data: 'Atendemos de 8:00 a 18:00.',
       cacheHit: false,
@@ -113,6 +115,7 @@ describe('GET | PUT /api/ai/assistant (HU-IA-01)', () => {
 
   beforeEach(async () => {
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     await PromptTemplateModel.deleteMany({});
     await PromptTemplateModel.create({
       tenantId: null,

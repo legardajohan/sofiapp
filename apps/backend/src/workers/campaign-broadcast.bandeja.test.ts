@@ -39,8 +39,13 @@ vi.mock('../features/campaign/campaign.service.js', async (original) => {
 });
 
 import { processCampaignJob } from './campaign-broadcast.processor.js';
+import { enableTenantForTest } from '../features/billing/billing.test-helpers.js';
 
 const tenantId = new Types.ObjectId();
+
+beforeEach(async () => {
+  await enableTenantForTest(tenantId.toString());
+});
 
 const PRESUPUESTO = {
   tier: 'TIER_1K' as const,

@@ -1,3 +1,4 @@
+import { isTenantEnabledForJob } from './tenant-gate.js';
 import { Types } from 'mongoose';
 import {
   AI_REPLY_JOB_NAME,
@@ -153,6 +154,9 @@ export async function processInboundJob(data: InboundJobData): Promise<void> {
 
       const tenantId = integration.tenantId.toString();
       const tenantOid = new Types.ObjectId(tenantId);
+      // ADR 0025 §5: lazy, once per change. A blocked tenant still stores and notifies inbound
+      // messages; only the auto-reply branch (flow, ai-reply, non-text ack) is cut.
+      let autoReplyAllowed: boolean | undefined;
 
       for (const msg of value.messages ?? []) {
         const contact = value.contacts?.find((c) => c.wa_id === msg.from);
@@ -225,11 +229,16 @@ export async function processInboundJob(data: InboundJobData): Promise<void> {
 
         if (cliente.iaHabilitada) {
           try {
-            await responderAutomaticamente(tenantId, clienteId.toString(), {
-              tipo: msg.type,
-              mensajeId: msg.id,
-              ...(msg.text?.body ? { texto: msg.text.body } : {}),
-            });
+            // The enablement read lives inside this try: if it fails we fail closed (no
+            // auto-reply) instead of retrying the whole ingestion.
+            autoReplyAllowed ??= await isTenantEnabledForJob('inbound-message', tenantId);
+            if (autoReplyAllowed) {
+              await responderAutomaticamente(tenantId, clienteId.toString(), {
+                tipo: msg.type,
+                mensajeId: msg.id,
+                ...(msg.text?.body ? { texto: msg.text.body } : {}),
+              });
+            }
           } catch (err: unknown) {
             // Que el bot no arranque no deshace lo que ya pasó: el mensaje está guardado y en la
             // bandeja. Tumbar el job entero no recupera nada, y con `attempts` > 1 reintentaría

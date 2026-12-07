@@ -26,6 +26,7 @@ import { AuditEvent } from '../audit/audit.model.js';
 import { Lead } from '../lead/lead.model.js';
 import { seedEstados } from '../../seed/seed-estados.js';
 import { publishRealtime } from '../../realtime/realtime.publisher.js';
+import { enableTenantForTest, enabledRandomTenantId } from '../billing/billing.test-helpers.js';
 
 /**
  * Prueba de funcionalidad de la Definición de Hecho: **"mover una oportunidad entre etapas
@@ -91,6 +92,7 @@ describe('HU-PIPE-01 — DoD: mover una oportunidad actualiza su estado y el tab
     vi.clearAllMocks();
 
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     jwtA = token(tenantId.toString());
     await seedEstados(tenantId);
 
@@ -208,7 +210,7 @@ describe('HU-PIPE-01 — DoD: mover una oportunidad actualiza su estado y el tab
   });
 
   it('el embudo de otra empresa no ve estas oportunidades', async () => {
-    const otro = await get(token(new Types.ObjectId().toString()), '/api/pipeline');
+    const otro = await get(token(await enabledRandomTenantId()), '/api/pipeline');
 
     expect(otro.status).toBe(200);
     // Sin etapas propias todavía, el tablero ajeno está vacío — y desde luego sin leads de aquí.
