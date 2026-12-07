@@ -5,7 +5,7 @@
 > MOB-01 (Bearer, `deviceId`, revocación). Manda el `CLAUDE.md` raíz (multi-tenancy, `tenantId` del
 > token, regla 8).
 
-**Estado:** creado
+**Estado:** implementado
 
 ## Historia
 

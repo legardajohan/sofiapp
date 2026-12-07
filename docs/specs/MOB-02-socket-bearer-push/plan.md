@@ -8,7 +8,6 @@
 
 ```
 apps/backend/
-├── package.json                                   # TOCAR — dependencia expo-server-sdk
 ├── .env.example                                   # TOCAR — EXPO_ACCESS_TOKEN (opcional)
 └── src/
     ├── config/
@@ -30,9 +29,11 @@ apps/backend/
     │   ├── device.service.test.ts                 # NUEVO
     │   └── device.isolation.test.ts               # NUEVO
     ├── features/conversation/conversation.service.ts  # TOCAR — encolar push en entrante, asignación, handoff
+    ├── features/conversation/conversation.push.test.ts # NUEVO
     ├── integrations/push/
     │   ├── push-provider.interface.ts             # NUEVO — IPushProvider y tipos
-    │   ├── expo-push.provider.ts                  # NUEVO — implementación con expo-server-sdk
+    │   ├── expo-push.provider.ts                  # NUEVO — API HTTP de Expo con fetch (sin SDK)
+│   ├── expo-push.provider.test.ts             # NUEVO
     │   └── push.messages.ts                       # NUEVO — textos fijos por tipo de evento (español)
     ├── services/push/
     │   ├── push.enqueue.ts                        # NUEVO — enqueuePush(): falla suave, deduplicación
@@ -162,19 +163,21 @@ listUserTokens(tenantId, userId): Promise<string[]>                // para el wo
 // integrations/push/push-provider.interface.ts
 export type PushEventType = 'message.new' | 'conversation.assigned' | 'conversation.handoff';
 export interface IPushPayload { type: PushEventType; conversationId: string; }
-export interface IPushSendResult { ticketIds: Array<{ token: string; ticketId: string }>; invalidTokens: string[]; }
+export interface IPushSendResult { tickets: IPushTicket[]; invalidTokens: string[]; }
 export interface IPushReceiptResult { invalidTokens: string[]; }
 export interface IPushProvider {
   send(tokens: string[], payload: IPushPayload): Promise<IPushSendResult>;
-  checkReceipts(tickets: Array<{ token: string; ticketId: string }>): Promise<IPushReceiptResult>;
+  checkReceipts(tickets: readonly IPushTicket[]): Promise<IPushReceiptResult>;
 }
 ```
 
-- `ExpoPushProvider`: `new Expo({ accessToken: env.EXPO_ACCESS_TOKEN })`, `chunkPushNotifications`,
-  descarta tokens que no pasan `Expo.isExpoPushToken`. Mensaje: `title: 'SofiApp'`,
-  `body: PUSH_MESSAGES[type]`, `data: { type, conversationId }`, `sound: 'default'`,
-  `priority: 'high'`. Error de red o 5xx → lanza (BullMQ reintenta). `DeviceNotRegistered` en el
-  ticket o en el recibo → `invalidTokens`.
+- `createExpoPushProvider(fetchFn = fetch)`: llama a la API HTTP de Expo (`/--/api/v2/push/send`, hasta
+  100 mensajes por petición, y `/--/api/v2/push/getReceipts`, hasta 1000 ids) con `fetch` de Node y
+  timeout de 10 s; `Authorization: Bearer EXPO_ACCESS_TOKEN` si está definido. Descarta los tokens con
+  formato inválido. Mensaje: `title: 'SofiApp'`, `body: PUSH_MESSAGES[type]`,
+  `data: { type, conversationId }`, `sound: 'default'`, `priority: 'high'`. HTTP no 2xx o `errors` a
+  nivel de petición → lanza (BullMQ reintenta). `DeviceNotRegistered` en el ticket o en el recibo →
+  `invalidTokens`. **Sin SDK:** son dos endpoints y evita una dependencia nueva.
 - `push.messages.ts`: `Record<PushEventType, string>` con los textos fijos en español.
 
 ### Cola (`config/queues.ts`)
@@ -186,7 +189,8 @@ PUSH_RECEIPTS_JOB = 'receipts'  // { tenantId, tickets }, delay 15 min
 PUSH_JOB_OPTS = { attempts: 3, backoff: { type: 'exponential', delay: 2000 }, removeOnComplete: 1000, removeOnFail: 5000 }
 ```
 
-`enqueuePush(tenantId, userId, payload)` (`services/push/push.enqueue.ts`): nunca lanza (loguea);
+`enqueuePush(tenantId, userId, payload): void` (`services/push/push.enqueue.ts`): nunca lanza ni espera a
+Redis (`add` sin `await`, con `.catch` que loguea);
 para `message.new` añade `deduplication: { id: 'msg-<tenantId>-<userId>-<conversationId>', ttl: 60_000 }`.
 Se llama **después** de `publishRealtime` / `createNotification`.
 
@@ -202,7 +206,8 @@ Se llama **después** de `publishRealtime` / `createNotification`.
 `receipts`: `provider.checkReceipts(tickets)` → `removeTokens(invalidTokens)`.
 
 El procesador recibe el `IPushProvider` por parámetro (como `GeminiProvider` en `ai-reply`), así los
-tests usan un proveedor falso. `worker.ts` instancia `ExpoPushProvider` y un `Worker` con
+tests usan un proveedor falso; el agendado de recibos también se inyecta. `worker.ts` instancia
+`createExpoPushProvider()` y un `Worker` con
 concurrencia 5.
 
 ### Puntos de enganche (`conversation.service.ts`)
