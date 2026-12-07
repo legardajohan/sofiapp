@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { aDiaCivil, deDiaCivil, etiquetaDia } from '@/lib/agenda';
+import { toCivilDay, fromCivilDay, dayLabel } from '@sofiapp/core';
 import type { AnticipacionAviso } from '../types.js';
 
 interface Props {
@@ -58,7 +58,7 @@ export function ProgramacionPendiente({
 }: Props): React.ReactElement {
   const [abierto, setAbierto] = useState(false);
   const avisoId = useId();
-  const diaVisible = dia ?? aDiaCivil(new Date());
+  const diaVisible = dia ?? toCivilDay(new Date());
 
   return (
     <div className="space-y-1">
@@ -70,23 +70,23 @@ export function ProgramacionPendiente({
               variant="outline"
               size="sm"
               disabled={disabled}
-              aria-label={`Fecha del pendiente: ${etiquetaDia(diaVisible)}`}
+              aria-label={`Fecha del pendiente: ${dayLabel(diaVisible)}`}
               className="h-8 gap-1.5 px-2.5 text-xs font-normal motion-safe:active:scale-[0.97]"
             >
               <CalendarDays className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              {etiquetaDia(diaVisible)}
+              {dayLabel(diaVisible)}
             </Button>
           </PopoverTrigger>
           <PopoverContent align="start" className="w-auto p-0">
             <Calendar
               mode="single"
               locale={es}
-              selected={deDiaCivil(diaVisible)}
-              defaultMonth={deDiaCivil(diaVisible)}
-              {...(horaObligatoria ? { disabled: { before: deDiaCivil(aDiaCivil(new Date())) } } : {})}
+              selected={fromCivilDay(diaVisible)}
+              defaultMonth={fromCivilDay(diaVisible)}
+              {...(horaObligatoria ? { disabled: { before: fromCivilDay(toCivilDay(new Date())) } } : {})}
               onSelect={(fecha) => {
                 if (!fecha) return;
-                onDiaChange(aDiaCivil(fecha));
+                onDiaChange(toCivilDay(fecha));
                 setAbierto(false);
               }}
             />

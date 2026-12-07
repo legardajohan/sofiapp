@@ -1,5 +1,5 @@
 import { IdCard, Megaphone, MessageSquare, ShieldCheck, Target, Users, type LucideIcon } from 'lucide-react';
-import { formatEntero } from '@/lib/format';
+import { formatInteger } from '@sofiapp/core';
 import type { PlanCardCapabilities } from './plan-card.types.js';
 
 interface CapabilityRow {
@@ -31,7 +31,7 @@ export function PlanCapabilities({ capabilities }: PlanCapabilitiesProps): React
         return (
           <li key={key} className="flex items-center gap-2.5">
             <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
-            <span>{text(formatEntero(value))}</span>
+            <span>{text(formatInteger(value))}</span>
           </li>
         );
       })}

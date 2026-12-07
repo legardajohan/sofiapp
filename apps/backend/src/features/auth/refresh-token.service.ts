@@ -129,6 +129,17 @@ export async function revokeFamily(tenantId: TenantId, family: string): Promise<
   await updateManyScoped(RefreshToken, tenantId, { family, revokedAt: null }, { $set: { revokedAt: new Date() } });
 }
 
+/** User and device a refresh family was issued to (MOB-02: logout drops that device's push token). */
+export async function findFamilyDevice(
+  tenantId: TenantId,
+  family: string,
+): Promise<{ userId: string; deviceId: string } | null> {
+  const doc = await findOneScoped(RefreshToken, tenantId, { family })
+    .select('userId deviceId')
+    .lean<Pick<IRefreshToken, 'userId' | 'deviceId'> | null>();
+  return doc ? { userId: doc.userId.toString(), deviceId: doc.deviceId } : null;
+}
+
 /** A new login on the same device ends the previous logins of that device. */
 export async function revokeDeviceFamilies(tenantId: string, userId: string, deviceId: string): Promise<void> {
   await updateManyScoped(

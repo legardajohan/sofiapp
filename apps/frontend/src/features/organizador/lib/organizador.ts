@@ -1,5 +1,5 @@
 import type { PendienteDTO } from '@/features/pipeline/types';
-import { aDiaCivil } from '@/lib/agenda';
+import { toCivilDay } from '@sofiapp/core';
 import type {
   EstadoOrganizador,
   OrganizadorPendienteDTO,
@@ -69,7 +69,7 @@ export function instanteLocal(dia: string, hora: string): Date {
 export function manana(ahora: Date = new Date()): string {
   const d = new Date(ahora);
   d.setDate(d.getDate() + 1);
-  return aDiaCivil(d);
+  return toCivilDay(d);
 }
 
 /**

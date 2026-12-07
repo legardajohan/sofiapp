@@ -1,7 +1,7 @@
 import { Lock } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { MOTIVO_DATOS_SENSIBLES } from '@/lib/roles';
+import { SENSITIVE_DATA_REASON } from '@sofiapp/core';
 
 interface Props {
   /** Ya viene enmascarado del backend cuando no hay permiso; aquí nunca se enmascara nada. */
@@ -51,10 +51,10 @@ export function SensitiveValue({
             <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
             {/* `tabular-nums` para que los puntos del enmascarado no bailen entre filas. */}
             <span className="tabular-nums">{valor}</span>
-            <span className="sr-only">— {MOTIVO_DATOS_SENSIBLES}</span>
+            <span className="sr-only">— {SENSITIVE_DATA_REASON}</span>
           </span>
         </TooltipTrigger>
-        <TooltipContent side="left">{MOTIVO_DATOS_SENSIBLES}</TooltipContent>
+        <TooltipContent side="left">{SENSITIVE_DATA_REASON}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );

@@ -41,6 +41,7 @@ import type { ITagResponse } from '../tag/tag.types.js';
 import { findLeadIdsByClientes } from '../lead/lead.service.js';
 import { listAuditEvents, recordAuditEvent } from '../audit/audit.service.js';
 import { createNotification } from '../notification/notification.service.js';
+import { enqueuePush } from '../../services/push/push.enqueue.js';
 import { publishRealtime } from '../../realtime/realtime.publisher.js';
 import { getNombresCampanas } from '../campaign/campaign.service.js';
 import {
@@ -771,6 +772,8 @@ export async function assignConversation(
     targetUserId: asignadoA,
     actor: { id: actorId, nombre: actorInfo?.nombre ?? null },
   });
+  // MOB-02: same recipient as the notification bell, after the realtime event.
+  if (asignadoA) enqueuePush(tenantId, asignadoA, { type: 'conversation.assigned', conversationId: clienteId });
 
   return conversation;
 }
@@ -988,6 +991,7 @@ export async function handoffConversation(
       targetUserId: destino,
       actor: { id: null, nombre: 'Sofi' },
     });
+    enqueuePush(tenantId, destino, { type: 'conversation.handoff', conversationId: clienteId });
   } else {
     await publishRealtime({ type: 'conversation:updated', tenantId, conversationId: clienteId, conversation });
   }
@@ -1056,4 +1060,10 @@ export async function notifyInboundMessage(
       tagMap,
     ),
   });
+
+  // MOB-02: push only to the assigned advisor and only when Sofi is not answering; an unassigned
+  // conversation notifies whoever receives it later (assignment or handoff).
+  if (source.asesorId && (source.iaHabilitada ?? true) === false) {
+    enqueuePush(tenantId, String(source.asesorId), { type: 'message.new', conversationId: clienteId });
+  }
 }

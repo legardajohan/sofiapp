@@ -12,7 +12,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ProgramacionPendiente } from '@/features/contacts/components/ProgramacionPendiente';
-import { etiquetaProgramacion } from '@/lib/agenda';
+import { scheduleLabel } from '@sofiapp/core';
 import { esYaGestionado, usePosponerPendiente } from '../hooks/useOrganizador.js';
 import { instanteLocal, manana } from '../lib/organizador.js';
 import { EtiquetasCliente } from './EtiquetasCliente.js';
@@ -101,7 +101,7 @@ function FormularioAplazamiento({
           />
           {hora && !problema && (
             <p className="text-xs text-muted-foreground">
-              Te avisaremos {etiquetaProgramacion(dia, hora).toLowerCase()}.
+              Te avisaremos {scheduleLabel(dia, hora).toLowerCase()}.
             </p>
           )}
         </div>

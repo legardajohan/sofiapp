@@ -12,11 +12,13 @@ import { notifySessionsRevoked, revokeUserSessions } from './session.service.js'
 import {
   issueRefreshToken,
   revokeDeviceFamilies,
+  findFamilyDevice,
   revokeFamily,
   rotateRefreshToken,
   tryVerifyRefreshJwt,
 } from './refresh-token.service.js';
 import { mapUserToSession } from './auth.types.js';
+import { removeDevice } from '../devices/device.service.js';
 import type {
   IMobileLoginResult,
   IMobileTokens,
@@ -131,6 +133,9 @@ export async function mobileLogout(refreshToken: string): Promise<void> {
   const claims = tryVerifyRefreshJwt(refreshToken, { ignoreExpiration: true });
   if (!claims) return;
   await revokeFamily(claims.tenantId, claims.fam);
+  // MOB-02: the device that logs out stops receiving pushes.
+  const device = await findFamilyDevice(claims.tenantId, claims.fam);
+  if (device) await removeDevice(claims.tenantId, device.userId, device.deviceId);
 }
 
 export async function getProfile(sub: string, tenantId: string | null): Promise<ISessionProfile> {

@@ -1,3 +1,4 @@
+import { authApi } from '../../api/auth-client.js';
 import { apiClient } from '@/api/apiClient';
 import type {
   CupoUsuarios,
@@ -64,6 +65,7 @@ export async function fetchCupoUsuarios(): Promise<CupoUsuarios> {
 }
 
 /** La propia contraseña, siempre con la actual. El backend reemite la cookie de la sesión. */
-export async function changeOwnPassword(actual: string, nueva: string): Promise<void> {
-  await apiClient.patch('/auth/me/password', { actual, nueva });
+export function changeOwnPassword(actual: string, nueva: string): Promise<void> {
+  // MOB-03: auth and session go through `@sofiapp/api-client`.
+  return authApi.changeOwnPassword({ actual, nueva });
 }

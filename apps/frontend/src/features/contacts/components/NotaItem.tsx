@@ -28,7 +28,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Textarea } from '@/components/ui/textarea';
-import { estaVencido, etiquetaProgramacion } from '@/lib/agenda';
+import { isOverdue, scheduleLabel } from '@sofiapp/core';
 import { cn } from '@/lib/utils';
 import { useDeleteNota, useUpdateNota } from '../hooks/useNotas.js';
 import { fechaCompleta, fechaHora } from '../lib/fecha.js';
@@ -56,7 +56,7 @@ function EstadoPendiente({ nota }: { nota: NotaDTO }): React.ReactElement | null
     );
   }
 
-  const vencido = estaVencido(nota.programadoDia, nota.programadoHora);
+  const vencido = isOverdue(nota.programadoDia, nota.programadoHora);
   return (
     <span
       className={cn(
@@ -65,7 +65,7 @@ function EstadoPendiente({ nota }: { nota: NotaDTO }): React.ReactElement | null
       )}
     >
       <CalendarClock className="size-3" aria-hidden="true" />
-      {etiquetaProgramacion(nota.programadoDia, nota.programadoHora)}
+      {scheduleLabel(nota.programadoDia, nota.programadoHora)}
       {vencido && <span className="font-normal">· vencido</span>}
     </span>
   );

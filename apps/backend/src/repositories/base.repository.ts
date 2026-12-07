@@ -81,8 +81,10 @@ export function deleteManyScoped<T>(
   m: Model<T>,
   tenantId: TenantId,
   filter: FilterQuery<T> = {},
+  options: { session?: ClientSession } = {},
 ): ReturnType<Model<T>['deleteMany']> {
-  return m.deleteMany({ ...filter, tenantId } as FilterQuery<T>);
+  // `options` carries the `session` of a transaction (MOB-02); the `tenantId` is forced anyway.
+  return m.deleteMany({ ...filter, tenantId } as FilterQuery<T>, options);
 }
 
 export function countScoped<T>(

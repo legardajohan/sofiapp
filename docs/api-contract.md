@@ -151,6 +151,8 @@ principal, `GET /api/billing/subscription`; no es un cierre de sesión.
 | GET | `/api/notifications/unread-count` | admin | `{ count }` de notificaciones sin leer del usuario autenticado (HU-NOTIF-01). |
 | PATCH | `/api/notifications/:id/read` | admin | Marca una notificación como leída. Idempotente; de otro usuario del mismo tenant → `404` (HU-NOTIF-01). |
 | PATCH | `/api/notifications/read-all` | admin | Marca como leídas todas las pendientes del usuario autenticado → `204` (HU-NOTIF-01). |
+| POST | `/api/devices` | admin | MOB-02: `{ deviceId (uuid), platform: 'ios' \| 'android', token (ExponentPushToken[...]), appVersion (x.y.z) }` (`.strict()`) → `200 { deviceId, platform, appVersion, lastSeenAt }` (nunca el token). Registra o actualiza el dispositivo del usuario del token para recibir push; si el token estaba con otro usuario de la empresa, pasa al nuevo. |
+| DELETE | `/api/devices/:deviceId` | admin | MOB-02: da de baja el dispositivo del usuario del token → `204`, también si no existe. Nunca toca el de otro usuario. El logout móvil y la revocación de sesiones (ADR 0016) también los borran. |
 | GET | `/api/conversations/:id/overview` | admin | Cabecera + etiquetas + resumen + `semaforoIA` + permisos, en una lectura. Sin el hilo (HU-IA-04, HU-IA-05). |
 | POST | `/api/conversations/:id/summary` | Administrador | Genera/regenera el resumen por IA. Solo el Administrador (ADR 0017); el resto `403` (HU-IA-04). |
 | POST | `/api/conversations/:id/semaforo` | admin | Aplica la sugerencia de semáforo que dejó la IA. **Sin cuerpo**: el destino es el que ya guardó (HU-IA-05). `409` si no hay propuesta pendiente, si la etiqueta se borró o si ya está aplicada. |
@@ -274,7 +276,9 @@ principal, `GET /api/billing/subscription`; no es un cierre de sesión.
 
 ## 7. Tiempo real (Socket.IO)
 
-- Namespace autenticado por JWT.
+- Namespace autenticado por JWT. **Handshake (MOB-02):** el móvil envía el access token en
+  `auth: { token }`; la web, la cookie `token`. Si llega `auth.token`, solo cuenta ese (un token
+  inválido no cae a la cookie). Un refresh token, un token revocado o uno sin tenant se rechazan.
 - *Rooms* por `tenantId` y por `asesorId` para que cada usuario solo reciba sus conversaciones.
 - Eventos: `message:new`, `conversation:updated` (room `tenant:<id>`, refresca la bandeja de todos
   los admins), `conversation:assigned` (room `asesor:<destinatario>` **únicamente**, dispara el
@@ -296,6 +300,10 @@ principal, `GET /api/billing/subscription`; no es un cierre de sesión.
 - **Revocación de sesión (AUTH-03, ADR 0016):** el handshake rechaza un JWT revocado (`Sesión
   revocada.`) y, al revocar, cada proceso web desconecta los sockets vivos del room
   `asesor:<userId>` del mismo tenant.
+- **Push móvil (MOB-02):** no es un evento de socket. Tras `message:new` (solo entrante, conversación
+  asignada y con la IA apagada) y `conversation:assigned` (asignación o traspaso de Sofi) se encola un
+  push en la cola `push` para el destinatario. Payload: `{ type, conversationId }` más un texto fijo;
+  ver `docs/integrations/push.md`.
 
 ## 8. Acceso a los archivos de la conversación (HU-OMNI-06)
 

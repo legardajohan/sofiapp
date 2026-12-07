@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiErrorMessage } from '@sofiapp/api-client';
 import axios from 'axios';
 import { toast } from 'sonner';
 import {
@@ -24,10 +25,11 @@ import type {
 
 /** Mensaje del backend si lo hay: "Ya existe un usuario con ese email" dice más que un genérico. */
 export function motivoError(error: unknown, fallback: string): string {
+  // Axios for the features still on `apiClient`; `ApiError` for auth and session (MOB-03).
   if (axios.isAxiosError(error) && typeof error.response?.data?.message === 'string') {
     return error.response.data.message;
   }
-  return fallback;
+  return apiErrorMessage(error, fallback);
 }
 
 /**

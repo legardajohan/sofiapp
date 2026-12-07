@@ -1,5 +1,5 @@
 import { CalendarClock } from 'lucide-react';
-import { etiquetaProgramacion } from '@/lib/agenda';
+import { scheduleLabel } from '@sofiapp/core';
 import type { PendienteGestionable } from '../types.js';
 
 /** Qué se está gestionando: cliente, nota y programación. Encabeza los dos modales. */
@@ -12,7 +12,7 @@ export function ResumenPendiente({ pendiente }: { pendiente: PendienteGestionabl
       </p>
       <p className="flex items-center gap-1.5 pt-0.5 text-xs tabular-nums text-muted-foreground">
         <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
-        {etiquetaProgramacion(pendiente.programadoDia, pendiente.programadoHora)}
+        {scheduleLabel(pendiente.programadoDia, pendiente.programadoHora)}
       </p>
     </div>
   );

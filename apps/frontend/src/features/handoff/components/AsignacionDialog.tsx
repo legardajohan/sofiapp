@@ -18,7 +18,7 @@ import {
 import { useMemo, useState } from 'react';
 import { parsearGrupoQuery, perteneceAlGrupo } from '@sofiapp/shared';
 import { RolUsuarioFilter } from '@/components/users/RolUsuarioFilter';
-import type { FiltroRolUsuario } from '@/lib/grupos-usuarios';
+import type { UserRoleFilter } from '@sofiapp/core';
 import type { UserDTO } from '@/features/users/types';
 import type { RolEmpresa } from '@/stores/authStore';
 import { useAsesorMetricas } from '../hooks/useAsesorMetricas.js';
@@ -60,9 +60,9 @@ function comoUsuarios(filas: AsesorMetricasDTO[]): UserDTO[] {
   }));
 }
 
-function enFiltro(f: AsesorMetricasDTO, filtro: FiltroRolUsuario): boolean {
-  if (filtro.persona) return f.asesorId === filtro.persona;
-  const g = filtro.grupo ? parsearGrupoQuery(filtro.grupo) : null;
+function enFiltro(f: AsesorMetricasDTO, filtro: UserRoleFilter): boolean {
+  if (filtro.person) return f.asesorId === filtro.person;
+  const g = filtro.group ? parsearGrupoQuery(filtro.group) : null;
   if (!g) return true;
   if (g.tipo === 'usuario') return f.asesorId === g.usuarioId;
   return perteneceAlGrupo({ id: f.asesorId, rolEmpresa: f.rolEmpresa, coordinadorId: f.coordinadorId, esPrincipal: f.esPrincipal }, g);
@@ -88,7 +88,7 @@ export function AsignacionDialog({ open, onOpenChange }: AsignacionDialogProps):
   const { data, isPending, isError, refetch } = useAsesorMetricas(open);
 
   // Ordenado por carga, descendente: el orden es información, y quien abre esto busca al saturado.
-  const [filtro, setFiltro] = useState<FiltroRolUsuario>({ grupo: undefined, persona: undefined });
+  const [filtro, setFiltro] = useState<UserRoleFilter>({ group: undefined, person: undefined });
   const todas = useMemo(() => [...(data ?? [])].sort((a, b) => b.activas - a.activas), [data]);
   const usuarios = useMemo(() => comoUsuarios(todas), [todas]);
   // AUTH-06: filtro por rol (o grupo de coordinador) y persona. La escala de la barra es la de toda la

@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import type { UserDTO } from '@/features/users/types';
-import { describirDestino, opcionesDeGrupo, type OpcionGrupo } from '@/lib/grupos-usuarios';
+import { describeAssignmentTarget, groupOptions, type GroupOption } from '@sofiapp/core';
 
 /**
  * AUTH-06 — Editor de «a quién va la conversación». Lo usan la transferencia del Asistente IA y los
@@ -75,14 +75,14 @@ function miembrosActivos(usuarios: readonly UserDTO[], g: GrupoUsuarios): UserDT
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
 
-function OpcionesDeGrupo({ roles, equipos }: { roles: OpcionGrupo[]; equipos: OpcionGrupo[] }): React.ReactElement {
+function OpcionesDeGrupo({ roles, equipos }: { roles: GroupOption[]; equipos: GroupOption[] }): React.ReactElement {
   return (
     <>
       <SelectGroup>
         <SelectLabel className="text-xs font-medium text-muted-foreground">Por rol</SelectLabel>
         {roles.map((o) => (
-          <SelectItem key={o.valor} value={o.valor}>
-            {o.etiqueta}
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
           </SelectItem>
         ))}
       </SelectGroup>
@@ -92,8 +92,8 @@ function OpcionesDeGrupo({ roles, equipos }: { roles: OpcionGrupo[]; equipos: Op
           <SelectGroup>
             <SelectLabel className="text-xs font-medium text-muted-foreground">Por coordinador</SelectLabel>
             {equipos.map((o) => (
-              <SelectItem key={o.valor} value={o.valor}>
-                {o.etiqueta}
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
               </SelectItem>
             ))}
           </SelectGroup>
@@ -113,7 +113,7 @@ export function DestinoSelector({
 }: Props): React.ReactElement {
   const lista = useMemo(() => usuarios ?? [], [usuarios]);
   const activos = useMemo(() => lista.filter((u) => u.activo), [lista]);
-  const { roles, equipos } = useMemo(() => opcionesDeGrupo(lista), [lista]);
+  const { roles, teams: equipos } = useMemo(() => groupOptions(lista), [lista]);
   const nombres = useMemo(() => new Map(lista.map((u) => [u.id, u.nombre])), [lista]);
 
   // Con un usuario fijo, el paso 1 recuerda en qué grupo se eligió (no viaja al backend).
@@ -131,7 +131,7 @@ export function DestinoSelector({
   const valorGrupo = value === null ? GENERAL : serializarGrupoQuery(grupoActual);
   // Un grupo de coordinador guardado sin él (antes de este ajuste) no está en la lista: se añade.
   const grupoHuerfano =
-    value !== null && ![VALOR_TODOS, ...roles.map((r) => r.valor), ...equipos.map((e) => e.valor)].includes(valorGrupo);
+    value !== null && ![VALOR_TODOS, ...roles.map((r) => r.value), ...equipos.map((e) => e.value)].includes(valorGrupo);
   const miembros = useMemo(() => miembrosActivos(activos, grupoActual), [activos, grupoActual]);
 
   const valorEleccion =
@@ -296,12 +296,12 @@ export function DestinoSelector({
               <SelectItem value="sin_asignar">Dejarla sin asignar</SelectItem>
               <SelectSeparator />
               <OpcionesDeGrupo
-                roles={roles.map((r) => ({ ...r, etiqueta: `Pasarla a: ${r.etiqueta.toLowerCase()}` }))}
-                equipos={equipos.map((e) => ({ ...e, etiqueta: `Pasarla al ${e.etiqueta.charAt(0).toLowerCase()}${e.etiqueta.slice(1)}` }))}
+                roles={roles.map((r) => ({ ...r, label: `Pasarla a: ${r.label.toLowerCase()}` }))}
+                equipos={equipos.map((e) => ({ ...e, label: `Pasarla al ${e.label.charAt(0).toLowerCase()}${e.label.slice(1)}` }))}
               />
               {value.reserva.tipo === 'grupo' &&
                 valorReserva !== undefined &&
-                ![...roles, ...equipos].some((o) => o.valor === valorReserva) && (
+                ![...roles, ...equipos].some((o) => o.value === valorReserva) && (
                   <SelectItem value={valorReserva}>{etiquetaGrupo(value.reserva.grupo, nombres)}</SelectItem>
                 )}
             </SelectContent>
@@ -311,7 +311,7 @@ export function DestinoSelector({
 
       {value && (
         <p className="text-xs text-muted-foreground" aria-live="polite">
-          {describirDestino(value, nombres)}
+          {describeAssignmentTarget(value, nombres)}
         </p>
       )}
     </div>

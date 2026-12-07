@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useDescargarPendientesPdf } from '../hooks/useDescargarPendientesPdf.js';
-import { aDiaCivil, problemaConRango, zonaDelNavegador } from '../lib/rango-pdf.js';
+import { toCivilDay, problemaConRango, deviceTimeZone } from '../lib/rango-pdf.js';
 
 const formatoDia = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -28,7 +28,7 @@ export function PendientesPdfPopover(): React.ReactElement {
   function handleDescargar(): void {
     if (problema || !rango?.from || !rango.to) return;
     descargar.mutate(
-      { desde: aDiaCivil(rango.from), hasta: aDiaCivil(rango.to), tz: zonaDelNavegador() },
+      { desde: toCivilDay(rango.from), hasta: toCivilDay(rango.to), tz: deviceTimeZone() },
       { onSuccess: () => setAbierto(false) },
     );
   }

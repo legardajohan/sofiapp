@@ -1,8 +1,8 @@
 import type { EstadoTenant } from '../../admin-tenants/types/index.js';
-import { formatEntero, formatPorcentaje } from '@/lib/format';
+import { formatInteger, formatPercent } from '@sofiapp/core';
 
 // Formato numérico compartido con otros reportes (HU-REP-01); se re-exporta para no tocar imports.
-export { formatEntero, formatPorcentaje };
+export { formatInteger, formatPercent };
 
 const mesCorto = new Intl.DateTimeFormat('es-CO', { month: 'short', timeZone: 'UTC' });
 const mesLargo = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric', timeZone: 'UTC' });

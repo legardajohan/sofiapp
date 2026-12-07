@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fechaCompleta, fechaHora } from '@/features/contacts/lib/fecha';
-import { etiquetaProgramacion } from '@/lib/agenda';
+import { scheduleLabel } from '@sofiapp/core';
 import { cn } from '@/lib/utils';
 import { useHistorialPendiente } from '../hooks/useOrganizador.js';
 import { ETIQUETA_EVENTO } from '../lib/organizador.js';
@@ -39,7 +39,7 @@ const TONO: Partial<Record<TipoEventoPendiente, string>> = {
 
 function programacion(p: ProgramacionDTO | null): string | null {
   if (!p?.dia) return null;
-  return etiquetaProgramacion(p.dia, p.hora);
+  return scheduleLabel(p.dia, p.hora);
 }
 
 /** Un evento del historial: qué pasó, quién, cuándo y con qué justificación. */

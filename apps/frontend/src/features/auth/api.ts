@@ -1,37 +1,19 @@
-import { apiClient } from '../../api/apiClient.js';
-import type { RolEmpresa, UserRol } from '../../stores/authStore.js';
+import type { ISessionProfile, ISessionUser, LoginRequest } from '@sofiapp/shared/auth';
+import { authApi } from '../../api/auth-client.js';
 
-export interface LoginDTO {
-  email: string;
-  password: string;
+// MOB-03: thin web facade over `@sofiapp/api-client`; same signatures as before.
+export type { ISessionProfile, ISessionUser };
+export type LoginDTO = LoginRequest;
+
+export function login(dto: LoginDTO): Promise<ISessionUser> {
+  return authApi.login(dto);
 }
 
-export interface ISessionUser {
-  sub: string;
-  nombre: string;
-  email: string;
-  rol: UserRol;
-  rolEmpresa?: RolEmpresa;
-  tenantId: string | null;
-  esPrincipal: boolean;
-  puedeGestionarAdministradores: boolean;
+/** The session plus `subscriptionRequired` (ADR 0025 §6). */
+export function fetchMe(): Promise<ISessionProfile> {
+  return authApi.me();
 }
 
-export interface ISessionProfile extends ISessionUser {
-  /** ADR 0025 §6: true when the tenant is NOT enabled; always false for the superadmin. */
-  subscriptionRequired: boolean;
-}
-
-export async function login(dto: LoginDTO): Promise<ISessionUser> {
-  const { data } = await apiClient.post<ISessionUser>('/auth/login', dto);
-  return data;
-}
-
-export async function fetchMe(): Promise<ISessionProfile> {
-  const { data } = await apiClient.get<ISessionProfile>('/auth/me');
-  return data;
-}
-
-export async function logout(): Promise<void> {
-  await apiClient.post('/auth/logout');
+export function logout(): Promise<void> {
+  return authApi.logout();
 }

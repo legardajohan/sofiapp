@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import type { EstadoTenant } from '../../admin-tenants/types/index.js';
-import { ESTADO_TENANT_LABEL, ESTADOS_TENANT, formatEntero, formatPorcentaje } from '../lib/format.js';
+import { ESTADO_TENANT_LABEL, ESTADOS_TENANT, formatInteger, formatPercent } from '../lib/format.js';
 import type { MetricsFilters } from '../hooks/useMetricsFilters.js';
 import type { GlobalMetrics, MetricsSortField } from '../types/index.js';
 
@@ -191,15 +191,15 @@ export function TenantMetricsTable({ porEmpresa, isLoading, isFetching, filters 
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{formatEntero(fila.usuarios)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatEntero(fila.conversaciones)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatEntero(fila.mensajes)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatEntero(fila.leads)}</TableCell>
-                    <TableCell className="text-right font-medium tabular-nums text-foreground">{formatEntero(fila.ventas)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatInteger(fila.usuarios)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatInteger(fila.conversaciones)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatInteger(fila.mensajes)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatInteger(fila.leads)}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums text-foreground">{formatInteger(fila.ventas)}</TableCell>
                     <TableCell className="text-right tabular-nums text-muted-foreground">
-                      {fila.leads === 0 ? '—' : formatPorcentaje(fila.tasaConversion)}
+                      {fila.leads === 0 ? '—' : formatPercent(fila.tasaConversion)}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{formatEntero(fila.campanas)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatInteger(fila.campanas)}</TableCell>
                   </TableRow>
                 ))}
             </TableBody>
@@ -209,7 +209,7 @@ export function TenantMetricsTable({ porEmpresa, isLoading, isFetching, filters 
         {total > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
             <span className="tabular-nums">
-              {formatEntero(desdeN)}–{formatEntero(hastaN)} de {formatEntero(total)} empresas
+              {formatInteger(desdeN)}–{formatInteger(hastaN)} de {formatInteger(total)} empresas
             </span>
             {paginas > 1 && (
               <div className="flex items-center gap-2">

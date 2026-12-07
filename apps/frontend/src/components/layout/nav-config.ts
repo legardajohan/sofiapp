@@ -33,11 +33,11 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import type { RolEmpresa, UserRol } from '@/stores/authStore';
 import {
-  ROLES_CONFIGURACION,
-  ROLES_DATOS_SENSIBLES,
-  ROLES_GESTION_USUARIOS,
-  ROLES_REPORTES,
-} from '@/lib/roles';
+  SETTINGS_ROLES,
+  SENSITIVE_DATA_ROLES,
+  USER_MANAGEMENT_ROLES,
+  REPORTS_ROLES,
+} from '@sofiapp/core';
 
 export const LOCKED_NAV_TOOLTIP = 'Activa tu plan para usar esta sección';
 
@@ -102,19 +102,19 @@ export const navGroups: NavGroup[] = [
         ],
       },
       { label: 'Leads', to: '/leads', icon: Target, roles: ['admin'] },
-      { label: 'Flujos', to: '/flows', icon: Workflow, roles: ['admin'], rolesEmpresa: ROLES_CONFIGURACION },
-      { label: 'Etapas del embudo', to: '/etapas', icon: Columns3, roles: ['admin'], rolesEmpresa: ROLES_CONFIGURACION },
+      { label: 'Flujos', to: '/flows', icon: Workflow, roles: ['admin'], rolesEmpresa: SETTINGS_ROLES },
+      { label: 'Etapas del embudo', to: '/etapas', icon: Columns3, roles: ['admin'], rolesEmpresa: SETTINGS_ROLES },
       // HU-PDF-02: inmediatamente debajo del embudo. Muestra el texto de las notas, así que lleva
-      // el mismo gate de rol de empresa que leerlas (ROLES_DATOS_SENSIBLES).
+      // el mismo gate de rol de empresa que leerlas (SENSITIVE_DATA_ROLES).
       {
         label: 'Organizador',
         to: '/organizador',
         // Mismo ícono que la columna Pendientes del embudo: es la misma lista, vista completa.
         icon: ClipboardList,
         roles: ['admin'],
-        rolesEmpresa: ROLES_DATOS_SENSIBLES,
+        rolesEmpresa: SENSITIVE_DATA_ROLES,
       },
-      { label: 'Etiquetas', to: '/etiquetas', icon: Tags, roles: ['admin'], rolesEmpresa: ROLES_CONFIGURACION },
+      { label: 'Etiquetas', to: '/etiquetas', icon: Tags, roles: ['admin'], rolesEmpresa: SETTINGS_ROLES },
       {
         label: 'Clientes',
         to: '/clientes',
@@ -122,7 +122,7 @@ export const navGroups: NavGroup[] = [
         roles: ['admin'],
         disabled: true,
       },
-      { label: 'Campañas', to: '/campanas', icon: Megaphone, roles: ['admin'], rolesEmpresa: ROLES_CONFIGURACION },
+      { label: 'Campañas', to: '/campanas', icon: Megaphone, roles: ['admin'], rolesEmpresa: SETTINGS_ROLES },
     ],
   },
   {
@@ -133,28 +133,28 @@ export const navGroups: NavGroup[] = [
         to: '/reports/advisors',
         icon: BarChart3,
         roles: ['admin'],
-        rolesEmpresa: ROLES_REPORTES,
+        rolesEmpresa: REPORTS_ROLES,
       },
       {
         label: 'Tasa de escalamiento',
         to: '/reports/handoff-rate',
         icon: PieChart,
         roles: ['admin'],
-        rolesEmpresa: ROLES_REPORTES,
+        rolesEmpresa: REPORTS_ROLES,
       },
       {
         label: 'Productos más consultados',
         to: '/reports/top-products',
         icon: PackageSearch,
         roles: ['admin'],
-        rolesEmpresa: ROLES_REPORTES,
+        rolesEmpresa: REPORTS_ROLES,
       },
       {
         label: 'Horas pico',
         to: '/reports/peak-hours',
         icon: Clock,
         roles: ['admin'],
-        rolesEmpresa: ROLES_REPORTES,
+        rolesEmpresa: REPORTS_ROLES,
       },
     ],
   },
@@ -166,21 +166,21 @@ export const navGroups: NavGroup[] = [
         to: '/settings/channels/whatsapp',
         icon: MessageSquareText,
         roles: ['admin'],
-        rolesEmpresa: ROLES_CONFIGURACION,
+        rolesEmpresa: SETTINGS_ROLES,
       },
       {
         label: 'Plantillas',
         to: '/settings/templates',
         icon: FileStack,
         roles: ['admin'],
-        rolesEmpresa: ROLES_CONFIGURACION,
+        rolesEmpresa: SETTINGS_ROLES,
       },
       {
         label: 'Base de Conocimiento',
         to: '/settings/knowledge',
         icon: BookText,
         roles: ['admin'],
-        rolesEmpresa: ROLES_CONFIGURACION,
+        rolesEmpresa: SETTINGS_ROLES,
         children: [
           { label: 'Documentos', to: '/settings/knowledge', icon: BookText },
           {
@@ -203,7 +203,7 @@ export const navGroups: NavGroup[] = [
         to: '/settings/assistant',
         icon: Bot,
         roles: ['admin'],
-        rolesEmpresa: ROLES_CONFIGURACION,
+        rolesEmpresa: SETTINGS_ROLES,
         children: [
           { label: 'Comportamiento', to: '/settings/assistant', icon: Bot },
           { label: 'Probar asistente', to: '/settings/assistant/test', icon: FlaskConical },
@@ -219,7 +219,7 @@ export const navGroups: NavGroup[] = [
         to: '/settings/send-hours',
         icon: CalendarClock,
         roles: ['admin'],
-        rolesEmpresa: ROLES_CONFIGURACION,
+        rolesEmpresa: SETTINGS_ROLES,
       },
       // AUTH-04: el administrador gestiona a todos; el coordinador, solo a su equipo.
       {
@@ -227,7 +227,7 @@ export const navGroups: NavGroup[] = [
         to: '/settings/users',
         icon: Users,
         roles: ['admin'],
-        rolesEmpresa: ROLES_GESTION_USUARIOS,
+        rolesEmpresa: USER_MANAGEMENT_ROLES,
       },
       // HU-BILL-02: billing belongs to the account owner (principal user), not to any admin.
       { label: 'Facturación', to: '/settings/billing', icon: CreditCard, roles: ['admin'], soloPrincipal: true, allowedWithoutSubscription: true },
