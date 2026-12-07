@@ -20,6 +20,8 @@ const EnvSchema = z.object({
   // Mobile sessions (MOB-01, ADR 0025): short access token + rotating refresh token per device.
   JWT_MOBILE_ACCESS_EXPIRES_IN: z.string().regex(/^\d+[smhd]$/).default('15m'),
   MOBILE_REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  // Expo Push Service (MOB-02). Optional: only needed if "enhanced push security" is enabled.
+  EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
   CSRF_SECRET: z.string().min(32),
   MONGODB_URI: z.string().min(1),
   REDIS_URL: z.string().default('redis://127.0.0.1:6379'),

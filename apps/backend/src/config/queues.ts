@@ -68,6 +68,20 @@ export const PAYMENTS_RECONCILE_QUEUE_NAME = 'payments-reconcile';
 export const PAYMENTS_RECONCILE_JOB = 'reconcile';
 export const PAYMENTS_RECONCILE_SCHEDULER_ID = 'payments-reconcile';
 
+// MOB-02 — mobile push notifications. `send` delivers one event to one user's devices;
+// `receipts` checks Expo's delivery receipts later and drops tokens of uninstalled apps.
+export const PUSH_QUEUE_NAME = 'push';
+export const PUSH_SEND_JOB = 'send';
+export const PUSH_RECEIPTS_JOB = 'receipts';
+/** Expo recommends checking receipts about 15 minutes after sending. */
+export const PUSH_RECEIPTS_DELAY_MS = 15 * 60 * 1000;
+export const PUSH_JOB_OPTS = {
+  attempts: 3,
+  backoff: { type: 'exponential', delay: 2000 },
+  removeOnComplete: 1000,
+  removeOnFail: 5000,
+} as const;
+
 const connection = { url: env.REDIS_URL };
 
 export const inboundQueue = new Queue(INBOUND_QUEUE_NAME, { connection });
@@ -79,3 +93,4 @@ export const mediaIngestQueue = new Queue(MEDIA_INGEST_QUEUE_NAME, { connection 
 export const templateQueue = new Queue(TEMPLATE_QUEUE_NAME, { connection });
 export const paymentsQueue = new Queue(PAYMENTS_QUEUE_NAME, { connection });
 export const paymentsReconcileQueue = new Queue(PAYMENTS_RECONCILE_QUEUE_NAME, { connection });
+export const pushQueue = new Queue(PUSH_QUEUE_NAME, { connection });

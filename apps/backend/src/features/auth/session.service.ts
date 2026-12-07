@@ -3,6 +3,7 @@ import { findOneAndUpdateScoped, findOneScoped } from '../../repositories/base.r
 import { publicarSesionRevocada } from '../../realtime/internal-bus.js';
 import { SessionRevocation } from './session-revocation.model.js';
 import { revokeUserRefreshTokens } from './refresh-token.service.js';
+import { removeUserDevices } from '../devices/device.service.js';
 
 type TenantId = string | Types.ObjectId;
 
@@ -35,6 +36,8 @@ export async function revokeUserSessions(
   // MOB-01: los refresh tokens móviles mueren con la sesión (cambio de contraseña, desactivar,
   // eliminar o cambiar el rol), en la misma transacción.
   await revokeUserRefreshTokens(tenantId, userId, session);
+  // MOB-02: y sus dispositivos dejan de recibir push, en la misma transacción.
+  await removeUserDevices(tenantId, userId, session);
   return ahora;
 }
 
