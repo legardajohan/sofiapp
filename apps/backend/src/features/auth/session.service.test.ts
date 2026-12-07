@@ -1,4 +1,5 @@
 import { vi, describe, it, expect } from 'vitest';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 import { Types } from 'mongoose';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
@@ -51,6 +52,7 @@ describe('session.service — revocación de sesiones (AUTH-03)', () => {
     });
 
     it('JWT emitido tras la revocación → pasa la autenticación', async () => {
+      await enableTenantForTest(tenantId);
       await revokeUserSessions(tenantId, userId);
       const res = await request(app).get('/api/users').set('Cookie', `token=${firmar(ahoraS() + 5)}`);
       expect(res.status).toBe(200);

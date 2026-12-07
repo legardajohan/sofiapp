@@ -195,3 +195,134 @@ describe('verificarEvento', () => {
     expect(p.verificarEvento({})).toEqual({ valido: false });
   });
 });
+
+// ─── HU-BILL-04: payment sources ───────────────────────────────────────────────────
+
+const ACCEPTANCE = { acceptanceToken: 'acc_TOKEN', personalDataAuthToken: 'pda_TOKEN' };
+const bodyOf = (m: ReturnType<typeof vi.fn>, i = 0): Record<string, unknown> =>
+  JSON.parse(String((m.mock.calls[i]?.[1] as { body: string }).body)) as Record<string, unknown>;
+const methodOf = (m: ReturnType<typeof vi.fn>, i = 0): string =>
+  String((m.mock.calls[i]?.[1] as { method: string }).method);
+
+describe('createPaymentSource', () => {
+  it('POSTs the exact body with the private key and maps the status', async () => {
+    const { p, fetchMock } = proveedor([
+      json({ data: { id: 3891, status: 'AVAILABLE', type: 'CARD', public_data: { type: 'CARD' } } }, 201),
+    ]);
+    const source = await p.createPaymentSource('tok_test_123_ABC', 'principal@empresa.co', ACCEPTANCE);
+    expect(urlLlamada(fetchMock)).toBe(`${WOMPI_BASE_URL.sandbox}/payment_sources`);
+    expect(methodOf(fetchMock)).toBe('POST');
+    expect(headersLlamada(fetchMock)['Authorization']).toBe(`Bearer ${CFG.privateKey}`);
+    expect(bodyOf(fetchMock)).toEqual({
+      type: 'CARD',
+      token: 'tok_test_123_ABC',
+      customer_email: 'principal@empresa.co',
+      acceptance_token: 'acc_TOKEN',
+      accept_personal_auth: 'pda_TOKEN',
+    });
+    expect(source).toMatchObject({ id: '3891', status: 'AVAILABLE', card: null });
+  });
+
+  it('a token of the other environment → 400 without network', async () => {
+    const { p, fetchMock } = proveedor([]);
+    await expect(p.createPaymentSource('tok_prod_123', 'a@a.co', ACCEPTANCE)).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('Wompi 422 → AppError 422, a single call', async () => {
+    const { p, fetchMock } = proveedor([json({ error: { type: 'UNPROCESSABLE' } }, 422)]);
+    await expect(p.createPaymentSource('tok_test_1', 'a@a.co', ACCEPTANCE)).rejects.toMatchObject({
+      statusCode: 422,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('getPaymentSource', () => {
+  it('maps public_data and leaves what is missing as null', async () => {
+    const { p, fetchMock } = proveedor([
+      json({
+        data: {
+          id: 3891,
+          status: 'AVAILABLE',
+          public_data: { bin: '424242', last_four: '4242', exp_month: '08', exp_year: '29', card_holder: 'X' },
+        },
+      }),
+      json({ data: { id: 3892, status: 'AVAILABLE', public_data: { last_four: '1111' } } }),
+    ]);
+    const full = await p.getPaymentSource('3891');
+    expect(urlLlamada(fetchMock)).toBe(`${WOMPI_BASE_URL.sandbox}/payment_sources/3891`);
+    expect(full.card).toEqual({ bin: '424242', last4: '4242', expMonth: 8, expYear: 2029, brand: null });
+    const partial = await p.getPaymentSource('3892');
+    expect(partial.card).toEqual({ bin: null, last4: '1111', expMonth: null, expYear: null, brand: null });
+  });
+
+  it('an unknown status → null', async () => {
+    const { p } = proveedor([json({ data: { id: 1, status: 'SOMETHING_NEW' } })]);
+    expect((await p.getPaymentSource('1')).status).toBeNull();
+  });
+});
+
+describe('chargePaymentSource', () => {
+  it('POSTs the transaction with a numeric source id, one installment, recurrent and the signature', async () => {
+    const { p, fetchMock } = proveedor([json({ data: tx({ status: 'PENDING' }) }, 201)]);
+    const t = await p.chargePaymentSource({
+      paymentSourceId: '3891',
+      reference: REF,
+      amountInCents: 11900000,
+      currency: 'COP',
+      customerEmail: 'facturacion@empresa.co',
+      recurrent: true,
+    });
+    expect(urlLlamada(fetchMock)).toBe(`${WOMPI_BASE_URL.sandbox}/transactions`);
+    expect(headersLlamada(fetchMock)['Authorization']).toBe(`Bearer ${CFG.privateKey}`);
+    expect(bodyOf(fetchMock)).toEqual({
+      amount_in_cents: 11900000,
+      currency: 'COP',
+      reference: REF,
+      customer_email: 'facturacion@empresa.co',
+      payment_method: { installments: 1 },
+      payment_source_id: 3891,
+      recurrent: true,
+      signature: firmarIntegridad({
+        reference: REF,
+        amountInCents: 11900000,
+        currency: 'COP',
+        integritySecret: CFG.integritySecret,
+      }),
+    });
+    expect(t.estado).toBe('PENDIENTE');
+  });
+
+  it('a non-numeric source id → 400 without network', async () => {
+    const { p, fetchMock } = proveedor([]);
+    await expect(
+      p.chargePaymentSource({
+        paymentSourceId: 'abc',
+        reference: REF,
+        amountInCents: 100,
+        currency: 'COP',
+        customerEmail: 'a@a.co',
+        recurrent: true,
+      }),
+    ).rejects.toBeInstanceOf(AppError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('a 500 is not retried', async () => {
+    const { p, fetchMock } = proveedor([json({}, 500), json({ data: tx() })]);
+    await expect(
+      p.chargePaymentSource({
+        paymentSourceId: '1',
+        reference: REF,
+        amountInCents: 11900000,
+        currency: 'COP',
+        customerEmail: 'a@a.co',
+        recurrent: true,
+      }),
+    ).rejects.toMatchObject({ statusCode: 502 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

@@ -23,6 +23,7 @@ vi.mock('../../realtime/realtime.publisher.js', () => ({
 import app from '../../app.js';
 import { seedEstados } from '../../seed/seed-estados.js';
 import { crearContacto, crearNota, crearTenant, crearUsuario } from './pendiente.fixtures.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CSRF = 'test-csrf-token';
@@ -53,6 +54,7 @@ describe('HU-PDF-01 — rutas de pendientes y de edición de notas', () => {
 
   beforeEach(async () => {
     tenant = await crearTenant('Academia Alfa');
+    await enableTenantForTest(tenant.toString());
     await seedEstados(tenant);
     actor = await crearUsuario(tenant, 'Diego');
     contacto = await crearContacto(tenant, { nombre: 'Luis' });

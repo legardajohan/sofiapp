@@ -94,9 +94,11 @@ export function PlanCard(props: PlanCardProps): React.ReactElement {
         aria-labelledby={selectable ? undefined : nameId}
         onClick={selectable ? handleClick : undefined}
         className={cn(
-          'flex h-full flex-col gap-4 rounded-2xl bg-card p-6 transition-[border-color,background-color,box-shadow] duration-200 ease-out motion-reduce:transition-none',
-          selectable && !disabled && 'cursor-pointer hover:border-muted-foreground/40',
-          selected && 'border-primary bg-primary/5',
+          'flex h-full min-w-0 flex-col gap-4 rounded-2xl bg-card p-6 transition-[border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none',
+          selectable && !disabled && 'cursor-pointer',
+          selectable && !disabled && !selected && 'hover:border-muted-foreground/40',
+          selected && 'border-primary ring-1 ring-inset ring-primary',
+          selected && plan.featured && 'featured-glow-sweep',
           disabled && 'cursor-not-allowed opacity-60',
         )}
       >
@@ -112,7 +114,7 @@ export function PlanCard(props: PlanCardProps): React.ReactElement {
               />
             )}
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <h3 id={nameId} className="text-2xl font-semibold tracking-tight text-foreground">
+              <h3 id={nameId} className="break-words text-2xl font-semibold tracking-tight text-foreground">
                 {plan.name}
               </h3>
               {price && active && (
@@ -140,7 +142,11 @@ export function PlanCard(props: PlanCardProps): React.ReactElement {
         <div className="space-y-2" data-plan-card-period="">
           {options.length >= 2 && active && (
             <Select value={active} onValueChange={(value) => change(value as PeriodoCobro)}>
-              <SelectTrigger aria-label={`Periodo de ${plan.name}`} className="w-full sm:w-48">
+              <SelectTrigger
+                size="sm"
+                aria-label={`Periodo de ${plan.name}`}
+                className="w-auto max-w-full"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

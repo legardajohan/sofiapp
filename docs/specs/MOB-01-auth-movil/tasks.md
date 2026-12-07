@@ -1,7 +1,7 @@
 # MOB-01 — Tasks
 
 > Checklist ejecutable. Marca cada casilla al completarla. Rama: `feat/MOB-01`, apilada sobre
-> `feat/ADR-0025`.
+> `feat/ADR-0027`.
 
 ## Implementación
 

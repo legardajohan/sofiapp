@@ -7,6 +7,8 @@
 
 **Estado:** implementado
 
+> **Nota (HU-SAAS-06 / ADR 0025):** CA 1–5 y 14 (crear = activar) reemplazados por HU-SAAS-06 / ADR 0025. «Cambiar plan» y la lectura de suscripción siguen vigentes.
+
 > **Idioma (regla 8 del `CLAUDE.md`).** Todo lo que define esta spec va en inglés (funciones, tipos,
 > claves JSON nuevas `plan`, `period`, `subscription`, campos nuevos `planChangedBy`/`planChangedAt`).
 > Los campos legados de `tenants`, `subscriptions` y `plans` (`estado`, `periodo`, `vigenciaDesde`,

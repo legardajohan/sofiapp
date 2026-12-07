@@ -4,7 +4,6 @@ import type {
   AssignPlanPayload,
   IAssignPlanResponse,
   IAdminSubscription,
-  ICreateTenantResponse,
   ChangePlanPayload,
   IChangePlanResponse,
   UpdateTenantPayload,
@@ -24,8 +23,8 @@ export const getAdminTenants = async (params: {
 
 export const createAdminTenant = async (
   payload: CreateTenantPayload
-): Promise<ICreateTenantResponse> => {
-  const res = await apiClient.post<ICreateTenantResponse>('/admin/tenants', payload);
+): Promise<ITenant> => {
+  const res = await apiClient.post<ITenant>('/admin/tenants', payload);
   return res.data;
 };
 

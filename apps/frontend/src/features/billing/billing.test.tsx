@@ -17,6 +17,11 @@ import { PaymentHistoryTable } from './components/PaymentHistoryTable.js';
 import { allAccepted, useCheckoutStore } from './useCheckoutStore.js';
 import type { FiscalProfileForm as ProfileForm, IAttemptStatus, IPaymentHistoryItem, IFiscalProfileState, ITerms } from './types/index.js';
 
+vi.mock('@/features/auth/api', () => ({
+  fetchMe: vi.fn().mockResolvedValue({ subscriptionRequired: true }),
+  logout: vi.fn(),
+}));
+
 vi.mock('./api.js', () => ({
   fetchAttemptStatus: vi.fn(),
   fetchSubscription: vi.fn(),

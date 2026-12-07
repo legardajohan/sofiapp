@@ -14,7 +14,7 @@ import { User } from '../users/user.model.js';
 import type { ISessionUserSource, MobilePlatform } from './auth.types.js';
 import { RefreshToken, type IRefreshToken } from './refresh-token.model.js';
 
-// Mobile refresh tokens (MOB-01, ADR 0025 D5). The refresh token is a JWT signed by the server, so
+// Mobile refresh tokens (MOB-01, ADR 0027 D5). The refresh token is a JWT signed by the server, so
 // the tenantId used by /refresh comes from a server-signed token (rule 2) and not from the client.
 
 type TenantId = string | Types.ObjectId;
@@ -114,8 +114,10 @@ export async function issueRefreshToken(
 }
 
 /**
- * Single access check for refresh (ADR 0025 D5). Active and not deleted user of the tenant.
- * HU-SAAS-06: the suspended-company check goes here (ADR 0025, D14).
+ * Single access check for refresh (ADR 0027 D5). Active and not deleted user of the tenant.
+ * A tenant that is not enabled (no plan, expired or suspended) does not block the refresh, as it
+ * does not block the web login: every tenant route answers 402 SUBSCRIPTION_REQUIRED (ADR 0025 §3,
+ * ADR 0027 D14).
  */
 export async function assertRefreshAccess(tenantId: string, userId: string): Promise<ISessionUserSource> {
   const user = await findByIdScoped(User, tenantId, userId).lean<RefreshableUser | null>();

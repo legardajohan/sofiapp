@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { Types } from 'mongoose';
@@ -15,6 +15,7 @@ vi.mock('../../config/queues.js', () => ({
 import app from '../../app.js';
 import { createScoped } from '../../repositories/base.repository.js';
 import { WhatsAppTemplate } from './whatsapp-template.model.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CSRF = 'test-csrf-token';
@@ -27,6 +28,13 @@ function makeToken(tenantId: string | null, rol: string): string {
   );
 }
 
+// A tenant with a current plan, for requests whose subject is not the tenant (role, validation).
+const ENABLED_TENANT = new Types.ObjectId().toString();
+
+beforeEach(async () => {
+  await enableTenantForTest(ENABLED_TENANT);
+});
+
 describe('GET /api/templates — cadena de middlewares y contrato HTTP', () => {
   it('sin sesión → 401', async () => {
     const res = await request(app).get('/api/templates');
@@ -36,12 +44,13 @@ describe('GET /api/templates — cadena de middlewares y contrato HTTP', () => {
   it('con rol distinto de admin → 403', async () => {
     const res = await request(app)
       .get('/api/templates')
-      .set('Cookie', `token=${makeToken(new Types.ObjectId().toString(), 'superadmin')}`);
+      .set('Cookie', `token=${makeToken(ENABLED_TENANT, 'superadmin')}`);
     expect(res.status).toBe(403);
   });
 
   it('admin → 200, paginado, devuelve { data, page, limit, total }', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     await createScoped(WhatsAppTemplate, tenantId, {
       metaTemplateId: 'meta-1',
       name: 'bienvenida',
@@ -93,7 +102,7 @@ describe('POST /api/templates/media — imagen de muestra (HT-WA-04)', () => {
   it('rol distinto de admin → 403', async () => {
     const res = await conSesion(
       request(app).post('/api/templates/media'),
-      new Types.ObjectId().toString(),
+      ENABLED_TENANT,
       'asesor',
     ).attach('imagen', Buffer.from('png'), { filename: 'a.png', contentType: 'image/png' });
     expect(res.status).toBe(403);
@@ -102,7 +111,7 @@ describe('POST /api/templates/media — imagen de muestra (HT-WA-04)', () => {
   it('un GIF → 415 con mensaje legible, antes de llamar a Meta', async () => {
     const res = await conSesion(
       request(app).post('/api/templates/media'),
-      new Types.ObjectId().toString(),
+      ENABLED_TENANT,
     ).attach('imagen', Buffer.from('gif'), { filename: 'a.gif', contentType: 'image/gif' });
     expect(res.status).toBe(415);
     expect(res.body.message).toBe('La imagen debe ser JPG o PNG.');
@@ -111,7 +120,7 @@ describe('POST /api/templates/media — imagen de muestra (HT-WA-04)', () => {
   it('más de 5 MB → 413 (lo corta multer)', async () => {
     const res = await conSesion(
       request(app).post('/api/templates/media'),
-      new Types.ObjectId().toString(),
+      ENABLED_TENANT,
     ).attach('imagen', Buffer.alloc(5 * 1024 * 1024 + 1), {
       filename: 'grande.png',
       contentType: 'image/png',
@@ -122,7 +131,7 @@ describe('POST /api/templates/media — imagen de muestra (HT-WA-04)', () => {
   it('sin archivo → 400', async () => {
     const res = await conSesion(
       request(app).post('/api/templates/media'),
-      new Types.ObjectId().toString(),
+      ENABLED_TENANT,
     ).send();
     expect(res.status).toBe(400);
   });
@@ -130,7 +139,7 @@ describe('POST /api/templates/media — imagen de muestra (HT-WA-04)', () => {
 
 describe('POST /api/templates — cabecera de imagen (HT-WA-04)', () => {
   it('AUTHENTICATION con imagen → 400 en el borde', async () => {
-    const res = await conSesion(request(app).post('/api/templates'), new Types.ObjectId().toString())
+    const res = await conSesion(request(app).post('/api/templates'), ENABLED_TENANT)
       .send({
         name: 'codigo',
         language: 'es',
@@ -146,6 +155,7 @@ describe('POST /api/templates — cabecera de imagen (HT-WA-04)', () => {
 describe('GET /api/templates/:id (HT-WA-04)', () => {
   it('la plantilla de otro tenant → 404', async () => {
     const tenantA = new Types.ObjectId();
+    await enableTenantForTest(tenantA.toString());
     const doc = await createScoped(WhatsAppTemplate, tenantA, {
       metaTemplateId: 'meta-a',
       name: 'de_a',
@@ -161,7 +171,7 @@ describe('GET /api/templates/:id (HT-WA-04)', () => {
       .set('Cookie', `token=${makeToken(tenantA.toString(), 'admin')}`);
     const ajena = await request(app)
       .get(`/api/templates/${doc._id.toString()}`)
-      .set('Cookie', `token=${makeToken(new Types.ObjectId().toString(), 'admin')}`);
+      .set('Cookie', `token=${makeToken(ENABLED_TENANT, 'admin')}`);
 
     expect(propia.status).toBe(200);
     expect(propia.body).toMatchObject({ name: 'de_a', imagen: null, motivoRechazo: null });
@@ -171,7 +181,7 @@ describe('GET /api/templates/:id (HT-WA-04)', () => {
 
 describe('POST /api/messages/template — imagenHeaderUploadId (HT-WA-04)', () => {
   it('un uploadId mal formado → 400 en el borde', async () => {
-    const res = await conSesion(request(app).post('/api/messages/template'), new Types.ObjectId().toString())
+    const res = await conSesion(request(app).post('/api/messages/template'), ENABLED_TENANT)
       .send({
         clienteId: new Types.ObjectId().toString(),
         templateId: new Types.ObjectId().toString(),
@@ -182,7 +192,7 @@ describe('POST /api/messages/template — imagenHeaderUploadId (HT-WA-04)', () =
   });
 
   it('un uploadId bien formado pasa la validación (la plantilla inexistente da 404 después)', async () => {
-    const res = await conSesion(request(app).post('/api/messages/template'), new Types.ObjectId().toString())
+    const res = await conSesion(request(app).post('/api/messages/template'), ENABLED_TENANT)
       .send({
         clienteId: new Types.ObjectId().toString(),
         templateId: new Types.ObjectId().toString(),

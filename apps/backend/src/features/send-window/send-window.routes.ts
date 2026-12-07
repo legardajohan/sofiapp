@@ -1,6 +1,7 @@
 import { Router, type Router as ExpressRouter } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   authorizeRolEmpresa,
@@ -29,6 +30,7 @@ router.get(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   soloAdmin,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(getSendWindowSchema),
@@ -39,6 +41,7 @@ router.put(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   soloAdmin,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(updateSendWindowSchema),
@@ -49,6 +52,7 @@ router.get(
   '/status',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   soloAdmin,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(getSendWindowSchema),
@@ -59,6 +63,7 @@ router.post(
   '/holidays/preview',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   soloAdmin,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(holidaysPreviewSchema),

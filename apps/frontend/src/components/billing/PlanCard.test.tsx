@@ -232,3 +232,43 @@ describe('PlanCard featured', () => {
     expect(screen.queryByText('Recomendado')).not.toBeInTheDocument();
   });
 });
+
+describe('PlanCard calm selection (DSN-06)', () => {
+  function renderSelectable(plan: PlanCardData, selected: boolean): HTMLElement {
+    const { container } = render(
+      <RadioGroup value={selected ? plan.id : ''} aria-label="Plan">
+        <PlanCard mode="selectable" plan={plan} selected={selected} onSelect={vi.fn()} />
+      </RadioGroup>,
+    );
+    return container.querySelector('[role="radiogroup"] .rounded-2xl.flex-col') as HTMLElement;
+  }
+
+  it('renders a compact period trigger', () => {
+    render(<PlanCard mode="display" plan={makePlan()} />);
+    expect(screen.getByRole('combobox', { name: 'Periodo de Pro' })).toHaveAttribute('data-size', 'sm');
+  });
+
+  it('keeps the selected featured card opaque and adds the sweep', () => {
+    const card = renderSelectable(makePlan({ featured: true }), true);
+    expect(card).toHaveClass('featured-glow-sweep', 'bg-card', 'border-primary', 'ring-inset');
+    expect(card.className).not.toMatch(/bg-primary\//);
+  });
+
+  it('adds no sweep to an unselected featured card', () => {
+    const card = renderSelectable(makePlan({ featured: true }), false);
+    expect(card).not.toHaveClass('featured-glow-sweep');
+    expect(card).not.toHaveClass('border-primary');
+  });
+
+  it('marks a selected normal card inward, without sweep or tint', () => {
+    const card = renderSelectable(makePlan(), true);
+    expect(card).toHaveClass('border-primary', 'ring-inset', 'bg-card');
+    expect(card).not.toHaveClass('featured-glow-sweep');
+    expect(card.className).not.toMatch(/bg-primary\//);
+  });
+
+  it('adds no sweep in display mode even when featured', () => {
+    const { container } = render(<PlanCard mode="display" plan={makePlan({ featured: true })} />);
+    expect(container.querySelector('.featured-glow-sweep')).toBeNull();
+  });
+});

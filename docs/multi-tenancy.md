@@ -169,6 +169,15 @@ propio código:
    `Payment: { estado: 1, expiraEn: 1 }` (HT-PAY-04) y `Subscription: { estado: 1, vigenciaHasta: 1 }`,
    documentados junto al índice. La consulta a Wompi va por referencia, que no contiene el tenant
    (ADR 0022). Test: `reconciliation.isolation.test.ts`.
+10. **Barrido de renovación (HU-BILL-04)** — `features/billing/renewal.service.ts:listRenewalCandidates`
+   consulta `Subscription.find({ estado: 'activa', renovacionAutomatica: true, vigenciaHasta: { $gt: now, $lte: now + RENEWAL_DAYS_BEFORE } })`
+   sin `tenantId`: job `sweep` de la cola `subscription-renewal` (cada hora), cross-tenant por
+   naturaleza (el disparador es el paso del tiempo). **Solo proyecta `{ _id, tenantId }`**; cada
+   suscripción, sus pagos de renovación, la tarjeta y el perfil fiscal se releen con `*Scoped` y el
+   `tenantId` de su fila (también en el job `charge`, que relee y vuelve a decidir), y el cobro usa
+   solo la `payment_method` activa de ese mismo tenant. La sostiene
+   `Subscription: { estado: 1, vigenciaHasta: 1 }`. La confirmación va por
+   `aplicarTransaccionProveedor` (entradas 8 y 9). Test: `renewal.isolation.test.ts`.
 
 ### Datos de prueba fuera de las cifras de negocio (HU-IA-08)
 
@@ -245,6 +254,7 @@ Cada feature nuevo añade un test que prueba que sus endpoints no filtran datos 
 [ ] tenantId se obtiene del token (req.user!.tenantId), nunca del body/params
 [ ] Modelos nuevos llevan tenantId required + indexado
 [ ] No hay rutas tenant-aware sin requireTenant tras authenticateJWT
+[ ] Rutas de tenant nuevas llevan requireCurrentSubscription tras requireTenant (o están en la lista de exentas del ADR 0025; lo vigila app.gating-inventory.test.ts)
 [ ] Rutas cross-tenant (Superadmin) restringidas con authorize(['superadmin'])
 [ ] Test de aislamiento añadido para el nuevo feature
 ```

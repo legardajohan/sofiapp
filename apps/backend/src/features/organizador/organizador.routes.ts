@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { RequestHandler } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   ROLES_DATOS_SENSIBLES,
@@ -46,6 +47,7 @@ function cadena(schema: Parameters<typeof validate>[0], controller: RequestHandl
   return [
     authenticateJWT,
     requireTenant,
+    requireCurrentSubscription,
     ...organizadorRoles,
     validate(schema),
     asyncHandler(controller),

@@ -5,6 +5,7 @@
  * ffmpeg no se ejecuta aquí: se inyecta un transcodificador falso con
  * `setTranscodificadorForTests`. El binario real tiene su propio test (`ffmpeg.transcoder.test.ts`).
  */
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
@@ -108,6 +109,7 @@ beforeEach(async () => {
     slug: `audio-${tenantId.toString()}`,
     contacto: { email: 'a@a.com', telefono: '3000000000' },
   });
+  await enableTenantForTest(tenantId.toString());
 
   guardar.mockImplementation(async ({ key, mimeType }: { key: string; mimeType: string }) => ({
     key,

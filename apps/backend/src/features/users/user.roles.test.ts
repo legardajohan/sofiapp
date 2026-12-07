@@ -1,7 +1,8 @@
-import { vi, describe, it, expect } from 'vitest';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { Types } from 'mongoose';
 import { crearUsuario, llamar, tokenDe } from './user.test-helpers.js';
 import type { RolEmpresa } from './user.types.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 // AUTH-04, criterios 4 y 5: matriz de gates por rol de empresa. Solo comprueba la AUTORIZACIÓN
 // (403 o no): lo que hace cada endpoint ya lo cubren sus propios tests.
@@ -57,6 +58,10 @@ const LECTURAS_OPERATIVAS: string[] = [
 
 describe('matriz de permisos por rol de empresa (AUTH-04, accesos iguales AUTH-05)', () => {
   const tenantId = new Types.ObjectId().toString();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantId);
+  });
   const tokenPara = async (rolEmpresa: RolEmpresa): Promise<string> =>
     tokenDe(await crearUsuario(tenantId, { rolEmpresa }));
 

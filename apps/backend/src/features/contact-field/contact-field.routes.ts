@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   authorizeRolEmpresa,
@@ -31,6 +32,7 @@ router.get(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   catalogoRoles,
   validate(listContactFieldsSchema),
   asyncHandler(listContactFieldsController),
@@ -40,6 +42,7 @@ router.post(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   catalogoRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(createContactFieldSchema),
@@ -50,6 +53,7 @@ router.patch(
   '/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   catalogoRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(updateContactFieldSchema),
@@ -60,6 +64,7 @@ router.delete(
   '/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   catalogoRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(archiveContactFieldSchema),

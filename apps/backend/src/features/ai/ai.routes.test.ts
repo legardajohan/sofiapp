@@ -19,6 +19,7 @@ import app from '../../app.js';
 import { createScoped } from '../../repositories/base.repository.js';
 import { AiUsageLogModel } from '../../services/ai/ai-usage-log.model.js';
 import { AiResponseContextModel } from '../../services/ai/ai-response-context.model.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const ACTOR = '507f1f77bcf86cd799439012';
@@ -51,6 +52,7 @@ describe('GET /api/ai/responses', () => {
   beforeEach(async () => {
     await AiUsageLogModel.deleteMany({});
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
   });
 
   it('sin JWT → 401', async () => {
@@ -129,6 +131,7 @@ describe('GET /api/ai/responses/:id/context', () => {
     await AiUsageLogModel.deleteMany({});
     await AiResponseContextModel.deleteMany({});
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
   });
 
   it('sin JWT → 401', async () => {

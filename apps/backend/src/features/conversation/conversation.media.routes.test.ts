@@ -57,11 +57,16 @@ import app from '../../app.js';
 import { Cliente } from '../cliente/cliente.model.js';
 import { Message } from '../message/message.model.js';
 import { setMediaStorageForTests, type IMediaStorage } from '../../integrations/storage/index.js';
+import { enableTenantForTest, enabledRandomTenantId } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const ACTOR = '507f1f77bcf86cd799439012';
 const CSRF = 'test-csrf-token';
 const tenantId = new Types.ObjectId();
+
+beforeEach(async () => {
+  await enableTenantForTest(tenantId.toString());
+});
 
 function token(): string {
   return jwt.sign(
@@ -215,7 +220,7 @@ describe('POST /conversations/:id/messages/media (HU-OMNI-06)', () => {
     const ajeno = jwt.sign(
       {
         sub: ACTOR,
-        tenantId: new Types.ObjectId().toString(),
+        tenantId: await enabledRandomTenantId(),
         email: 'u@e.com',
         nombre: 'U',
         rol: 'admin',

@@ -136,6 +136,8 @@ export async function activateSubscriptionFromPayment(
       ultimoPagoId: payment._id,
       activatedBy: null,
       activatedAt: now,
+      // HU-BILL-04: any approved payment of the subscription settles a pending renewal issue.
+      renewalIssue: null,
     };
   });
 

@@ -1,4 +1,4 @@
-import { vi, describe, it, expect } from 'vitest';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { Types } from 'mongoose';
 import { AuditEvent } from '../audit/audit.model.js';
 import { Cliente } from '../cliente/cliente.model.js';
@@ -13,6 +13,7 @@ import {
   tokenDe,
   type IUsuarioPrueba,
 } from './user.test-helpers.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 // Sin Redis en tests: el puente de tiempo real y el bus interno se sustituyen.
 const publishRealtime = vi.fn();
@@ -29,6 +30,10 @@ vi.mock('../../realtime/internal-bus.js', async (orig) => ({
 const { default: app } = await import('../../app.js');
 
 const tenantId = new Types.ObjectId().toString();
+
+beforeEach(async () => {
+  await enableTenantForTest(tenantId);
+});
 
 interface Escenario {
   admin: IUsuarioPrueba;
@@ -67,6 +72,7 @@ async function planMini(limites: { usuarios: number; administradores: number }, 
     nombre: 'Cuota', slug, contacto: { email: 'c@t.com', telefono: '3000000000' },
     estado: 'activo', planId: plan._id,
   });
+  await enableTenantForTest(tenant._id.toString());
   return tenant._id.toString();
 }
 
@@ -305,6 +311,7 @@ describe('Gestión de usuarios — AUTH-03 / AUTH-04', () => {
       // Administrador, que sigue en el service como defensa (hoy ningún actor válido puede alcanzarlo:
       // el principal es siempre Administrador y nadie del tenant lo toca).
       const tB = new Types.ObjectId().toString();
+      await enableTenantForTest(tB);
       const admin = await crearUsuario(tB);
       const fantasma = await crearUsuario(tB, { activo: false, esPrincipal: true });
       const t = tokenDe(fantasma);

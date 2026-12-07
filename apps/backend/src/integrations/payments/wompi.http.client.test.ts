@@ -99,9 +99,39 @@ describe('createWompiHttpClient', () => {
     expect((await fallo(http.get('/x', { headers }))).statusCode).toBe(502);
   });
 
-  it('no expone post', () => {
-    const { http } = cliente([]);
-    expect('post' in http).toBe(false);
+  describe('HU-BILL-04 — post never retries', () => {
+    const timeout = (): Error => Object.assign(new Error('timeout'), { name: 'TimeoutError' });
+
+    it.each([
+      ['timeout', timeout(), 504],
+      ['network', new Error('ECONNRESET'), 502],
+      ['429', respuesta(429), 502],
+      ['500', respuesta(500), 502],
+    ] as const)('%s → a single fetch', async (_label, first, status) => {
+      const { http, fetchMock, sleep } = cliente([first, respuesta(200, { data: 'ok' })]);
+      expect((await fallo(http.post('/transactions', { a: 1 }, { headers }))).statusCode).toBe(status);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(sleep).not.toHaveBeenCalled();
+    });
+
+    it.each([400, 422])('%s → AppError 422 without the body in the message', async (code) => {
+      const { http } = cliente([respuesta(code)]);
+      const e = await fallo(http.post('/payment_sources', {}, { headers }));
+      expect(e.statusCode).toBe(422);
+      expect(e.message).toBe('La pasarela rechazó la operación');
+      expect(e.message).not.toContain(CUERPO_SECRETO);
+    });
+
+    it('sends JSON with POST and returns the parsed body', async () => {
+      const { http, fetchMock } = cliente([respuesta(201, { data: { id: 1 } })]);
+      expect(await http.post('/payment_sources', { type: 'CARD' }, { headers })).toEqual({
+        data: { id: 1 },
+      });
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+      expect(init.method).toBe('POST');
+      expect(init.body).toBe(JSON.stringify({ type: 'CARD' }));
+      expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/json');
+    });
   });
 
   it('ni mensajes ni logger contienen llave, cuerpo ni query', async () => {

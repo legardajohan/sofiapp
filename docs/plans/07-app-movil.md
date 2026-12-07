@@ -1,10 +1,13 @@
-# 05 — App móvil (React Native + Expo): hoja de ruta de SPECs
+# 07 — App móvil (React Native + Expo): hoja de ruta de SPECs
 
 > Fase 4 (`docs/product.md` §7). Este documento ordena por dependencia las specs para construir
 > `apps/mobile`. **No redefine reglas:** manda el `CLAUDE.md` raíz, y las restricciones de App Store
 > y Google Play viven en `docs/plans/02-movil.md` (decisiones M1–M7), que este plan aplica sin
 > repetirlas. La facturación es la de los planes `01`, `03` y `04` (Wompi), que este plan no toca.
-> Revisión hecha sobre `develop` (merge `1f2ec0e`, HU-BILL-09), 2026-12-03.
+> Revisión hecha sobre `develop` (merge `1f2ec0e`, HU-BILL-09), 2026-12-03. **Actualizado el
+> 2026-12-07** al traer `develop` (merge `46c3a0c`): el ADR 0025 (pago primero, HU-BILL-10/11) bloquea
+> con `402 SUBSCRIPTION_REQUIRED` a la empresa sin plan, con plan vencido o suspendida; eso cierra D14
+> y cambia D7 (ver la enmienda del ADR 0027). Este plan se numeraba `05` y su ADR `0025`.
 
 **Estado:** borrador
 
@@ -54,11 +57,11 @@ visuales. Una sola app pública y gratuita para todas las empresas: el token dec
 
 | # | Decisión |
 |---|---|
-| D1 | **Expo** (último SDK estable al abrir MOB-04, Nueva Arquitectura, `expo-router`, dev builds). `docs/architecture.md` ya no fija versiones (ADR 0025). Se descartan: reescribir la web en Expo, Capacitor (no es nativo, peor chat y push) y RN sin Expo. |
+| D1 | **Expo** (último SDK estable al abrir MOB-04, Nueva Arquitectura, `expo-router`, dev builds). `docs/architecture.md` ya no fija versiones (ADR 0027). Se descartan: reescribir la web en Expo, Capacitor (no es nativo, peor chat y push) y RN sin Expo. |
 | D2 | **Compartir lógica, no interfaz.** Paquetes `packages/shared` (tipos, esquemas Zod, enums), `packages/core` (lógica pura sin DOM) y `packages/api-client` (funciones del API y hooks de TanStack Query). La extracción es **por feature y bajo demanda**: cada hook se mueve cuando el móvil lo necesita, no todos de golpe. |
 | D3 | **Transporte inyectable** en `api-client` (`HttpTransport`): la web usa cookie + CSRF; el móvil, access token Bearer en memoria + refresh token en `expo-secure-store`. |
 | D4 | **Login móvil separado** (`POST /api/auth/mobile/login`): devuelve tokens en el cuerpo. `/api/auth/login` de la web no cambia y sigue entregando solo cookie, para no exponer el token a un XSS. |
-| D5 | **Refresh rotativo por dispositivo** con detección de reutilización (reusar un refresh ya usado revoca la familia). Cada refresh revalida usuario activo/no eliminado en un punto único, donde HU-SAAS-06 sumará la empresa suspendida (D14). La revocación del ADR 0016 alcanza también los refresh tokens. |
+| D5 | **Refresh rotativo por dispositivo** con detección de reutilización (reusar un refresh ya usado revoca la familia). Cada refresh revalida usuario activo/no eliminado en un punto único. La empresa no habilitada no bloquea el refresh (como no bloquea el login web): la bloquea el 402 de cada ruta (ADR 0025). La revocación del ADR 0016 alcanza también los refresh tokens. |
 | D6 | **Cero facturación en el móvil** (M1–M3). Ni pantallas, ni hooks, ni llamadas a `/api/billing/*`, ni textos de precio o plan. Se comprueba en CI. `packages/core` y `api-client` no exportan nada de billing al bundle móvil. |
 | D7 | **Único mensaje de acceso** (M3): ante empresa suspendida, usuario desactivado o sesión revocada, el móvil muestra *«Tu acceso no está disponible. Contacta al administrador de tu empresa.»* y solo ofrece «Cerrar sesión». Sin enlaces, sin precios, sin «web». Una suscripción `vencida` **no** cambia nada en el móvil (no bloquea, plan 03 D7). |
 | D8 | **Push mínimo**: payload con tipo de evento e IDs, sin texto del mensaje ni datos del contacto (ADR 0006, Ley 1581). Nunca push de cobro (M2, §5.4 de `02-movil.md`). El proveedor va detrás de `IPushProvider`; si se usa Expo Push Service (un tercero), el payload sin datos personales es obligatorio. |
@@ -67,7 +70,7 @@ visuales. Una sola app pública y gratuita para todas las empresas: el token dec
 | D11 | **Envíos idempotentes**: `POST` de mensajes acepta `Idempotency-Key` (clave del cliente, con alcance por empresa y usuario) para que un reintento por red inestable no duplique un WhatsApp. |
 | D12 | **Idioma (regla 8)**: código, colecciones, campos, rutas, claves JSON, comentarios y tests en inglés; textos de UI, `message` de `AppError` y documentación en español. |
 | D13 | **Diseño**: NativeWind con los tokens HSL de `apps/frontend/src/index.css` (light y dark) y `react-native-reusables` como equivalente de shadcn. Reglas en `apps/mobile/CLAUDE.md`. |
-| D14 | **El bloqueo de empresa suspendida no es parte de la ruta móvil.** Es una historia de plataforma (HU-SAAS-06, §5.1) que decide el equipo de la pasarela. El móvil no la espera: reconoce el código `TENANT_SUSPENDED` si llega y, mientras no exista, solo reacciona a 401 y a sesión revocada. |
+| D14 | **El bloqueo de empresa no habilitada no es parte de la ruta móvil.** Lo resolvió la plataforma (ADR 0025, HU-BILL-10): `402 { code: 'SUBSCRIPTION_REQUIRED' }` para sin plan, plan vencido o suspendida, y `subscriptionRequired` en `/auth/me`. El móvil lo traduce al mensaje de D7; las rutas de empresa nuevas de la ruta llevan `requireCurrentSubscription`. *(Actualizada el 2026-12-07; el contrato `TENANT_SUSPENDED` previsto se retiró sin emitirse.)* |
 
 ---
 
@@ -75,10 +78,10 @@ visuales. Una sola app pública y gratuita para todas las empresas: el token dec
 
 | Orden | ID | Tipo | Título | Depende de |
 |---|---|---|---|---|
-| 0 | **ADR-0025** | docs | Estrategia móvil y `apps/mobile/CLAUDE.md` | — |
-| 1 | **MOB-01** | `/sdd-spec` | Autenticación móvil: Bearer, login móvil, refresh rotativo y revocación | ADR-0025 |
+| 0 | **ADR-0027** | docs | Estrategia móvil y `apps/mobile/CLAUDE.md` | — |
+| 1 | **MOB-01** | `/sdd-spec` | Autenticación móvil: Bearer, login móvil, refresh rotativo y revocación | ADR-0027 |
 | 2 | **MOB-02** | `/sdd-spec` | Socket con Bearer y registro de dispositivos para push | MOB-01 |
-| 3 | **MOB-03** | `/sdd-spec` | Paquetes `core` y `api-client` con transporte inyectable | ADR-0025 |
+| 3 | **MOB-03** | `/sdd-spec` | Paquetes `core` y `api-client` con transporte inyectable | ADR-0027 |
 | 4 | **MOB-04** | `/sdd-spec-quick` | App Expo en el monorepo con tema compartido y control anti-billing en CI | MOB-03 |
 | 5 | **MOB-05** | `/sdd-spec` | Login, sesión segura, acceso, consentimiento de IA y borrado de cuenta | MOB-01, MOB-04 |
 | 6 | **MOB-06** | `/sdd-spec-quick` | Bandeja e hilo en lectura con tiempo real | MOB-02, MOB-05 |
@@ -86,8 +89,8 @@ visuales. Una sola app pública y gratuita para todas las empresas: el token dec
 | 8 | **MOB-08** | `/sdd-spec` | Notificaciones push de extremo a extremo y observabilidad | MOB-02, MOB-07 |
 | 9 | **MOB-09** | `/sdd-spec-quick` | Publicación en tiendas, EAS y actualizaciones OTA | MOB-08 |
 
-**Fuera de la ruta (D14):** HU-SAAS-06, bloqueo de empresa suspendida. La define y prioriza el equipo
-de la pasarela; ninguna spec móvil depende de ella. Su alcance propuesto queda en §5.1 como insumo.
+**Fuera de la ruta (D14):** el bloqueo de empresa no habilitada ya existe (ADR 0025, HU-BILL-10). La
+§5.1 queda como registro de la propuesta original, superada.
 
 Ramas apiladas: MOB-01 parte de `develop` y cada spec siguiente de la rama de la anterior. MOB-03
 puede trabajarse en paralelo a MOB-01 y MOB-02 si se apila después. Fusión a `develop` en orden, con
@@ -105,17 +108,17 @@ servicios, consideraciones, pruebas y dependencias.
 
 ---
 
-## ADR-0025 — Estrategia móvil y reglas de `apps/mobile`
+## ADR-0027 — Estrategia móvil y reglas de `apps/mobile`
 **Historia:** Como equipo de desarrollo quiero la decisión de arquitectura móvil registrada y las
 reglas de `apps/mobile` escritas para que todas las specs de la ruta sigan el mismo criterio.
 
-**Objetivo técnico.** Redactar `docs/adr/0025-estrategia-movil.md` con D1–D14 y las opciones
+**Objetivo técnico.** Redactar `docs/adr/0027-estrategia-movil.md` con D1–D14 y las opciones
 descartadas. Crear `apps/mobile/CLAUDE.md` con las reglas de diseño (equivalente a la regla 7 para
 móvil), la prohibición de billing (M1–M3) y la guía de extracción a `api-client`. Ajustar la
 documentación raíz.
 
 ### Criterios de aceptación
-- Existe el ADR 0025 en estado «Aceptado», enlazado desde `docs/adr/README.md`.
+- Existe el ADR 0027 en estado «Aceptado», enlazado desde `docs/adr/README.md`.
 - `docs/architecture.md` ya no fija «RN 0.76 / Expo 52» y describe `packages/core` y
   `packages/api-client`.
 - El `CLAUDE.md` raíz y `02-movil.md` dicen lo mismo sobre la audiencia: todos los roles de empresa
@@ -123,12 +126,12 @@ documentación raíz.
   `apps/mobile/CLAUDE.md`.
 - La constante `TENANT_SUSPENDED` queda definida en `packages/shared` como contrato (D14), aunque el
   backend todavía no la emita.
-- Este plan vive en `docs/plans/05-app-movil.md` y está en el índice de `docs/plans/README.md`.
+- Este plan vive en `docs/plans/07-app-movil.md` y está en el índice de `docs/plans/README.md`.
 - `apps/mobile/CLAUDE.md` exige `react-native-reusables`, tokens light/dark, el mensaje único de
   D7 y cero billing.
 
 ### Tareas
-- Redactar el ADR 0025 (contexto, opciones, decisión, consecuencias).
+- Redactar el ADR 0027 (contexto, opciones, decisión, consecuencias).
 - Crear `apps/mobile/CLAUDE.md`.
 - Actualizar `docs/architecture.md`, el `CLAUDE.md` raíz, `docs/adr/README.md` y
   `docs/plans/README.md`.
@@ -144,7 +147,12 @@ Ninguna.
 
 ---
 
-## 5.1 HU-SAAS-06 — Bloqueo efectivo de empresa suspendida (fuera de la ruta)
+## 5.1 Bloqueo efectivo de empresa suspendida (superado)
+
+> **Superado el 2026-12-07** por el ADR 0025 (pago primero) y HU-BILL-10: la empresa suspendida, sin
+> plan o con plan vencido recibe `402 SUBSCRIPTION_REQUIRED`, no `403 TENANT_SUSPENDED`. La sigla
+> HU-SAAS-06 que usaba esta sección la tomó otra historia («alta sin plan»). Se conserva solo como
+> registro.
 
 > **Pendiente, a cargo del equipo de la pasarela (D14).** No es una historia móvil: hoy la suspensión
 > tampoco bloquea la web. Se deja aquí el alcance propuesto como insumo para su plan. Cuando se
@@ -177,7 +185,7 @@ handshake del socket. Una caché corta evita consultar Mongo en cada request.
 
 ### Tareas
 - ~~Constante `TENANT_SUSPENDED` y tipo del error en `packages/shared`.~~ Ya disponible
-  (`packages/shared/src/access-errors.ts`, entregada en ADR-0025); solo hay que emitirla.
+  (`packages/shared/src/access-errors.ts`, entregada en ADR-0027); solo hay que emitirla.
 - Servicio `tenantAccess.check(tenantId)` con caché en memoria (≤ 30 s) e invalidación al cambiar el
   estado desde el panel de superadmin.
 - Reescribir y montar `requireActiveTenant` después de `authenticateJWT` / `requireTenant`.
@@ -221,8 +229,8 @@ el ADR 0002.
 - `/api/auth/mobile/login` devuelve `{ accessToken, refreshToken, user }`; el superadmin recibe 403.
 - Las rutas protegidas aceptan Bearer; Bearer sin CSRF pasa; cookie sin CSRF sigue fallando.
 - Cada refresh entrega un par nuevo e invalida el anterior; reusar un refresh usado revoca la familia.
-- El refresh falla con usuario inactivo/eliminado o sesión revocada (ADR 0016). La verificación de
-  empresa suspendida se suma cuando exista HU-SAAS-06 (D14).
+- El refresh falla con usuario inactivo/eliminado o sesión revocada (ADR 0016). La empresa no
+  habilitada no lo bloquea: la bloquea el 402 de cada ruta (ADR 0025, D14).
 - `/api/auth/mobile/logout` y la revocación de sesiones invalidan los refresh tokens del usuario.
 
 ### Tareas
@@ -242,8 +250,7 @@ el ADR 0002.
 ### Consideraciones
 - Access token ~15 min, refresh ~30 días (valores por env).
 - Nunca guardar el refresh en claro ni loguearlo (HT-PAY-05: redacción de logs).
-- Dejar el refresh con un punto único de validación de acceso, para que HU-SAAS-06 solo tenga que
-  agregar ahí la verificación de empresa suspendida.
+- Dejar el refresh con un punto único de validación de acceso.
 
 ### Pruebas
 - Rotación, reutilización, expiración y revocación.
@@ -251,7 +258,7 @@ el ADR 0002.
 - Aislamiento: un refresh de A no sirve en B.
 
 ### Dependencias
-ADR-0025.
+ADR-0027.
 
 ---
 
@@ -308,7 +315,7 @@ auth, sesión y roles; el resto se extrae en MOB-06 y MOB-07.
 - Ambos paquetes compilan sin dependencias de DOM ni de React Native.
 - La web usa `api-client` para auth y sesión sin cambio de comportamiento.
 - El transporte Bearer renueva una sola vez ante varios 401 simultáneos y reintenta lo pendiente.
-- `TENANT_SUSPENDED` y la sesión revocada se emiten como un evento que cada app traduce a su pantalla.
+- El 402 `SUBSCRIPTION_REQUIRED` y la sesión revocada se emiten como un evento que cada app traduce a su pantalla.
 - Ningún módulo de billing se exporta desde `core` ni `api-client` (D6).
 - Web y móvil usan la misma versión de React.
 
@@ -331,7 +338,7 @@ auth, sesión y roles; el resto se extrae en MOB-06 y MOB-07.
 - Build y lint de la web sin regresiones.
 
 ### Dependencias
-ADR-0025 (MOB-01 para probar el Bearer de punta a punta).
+ADR-0027 (MOB-01 para probar el Bearer de punta a punta).
 
 ---
 
@@ -380,9 +387,11 @@ borrado de cuenta desde la app y desde una URL web pública (checklist de `02-mo
 - Login correcto lleva a la bandeja; refresh en `expo-secure-store`, access token solo en memoria.
 - Al reabrir la app la sesión se restaura sin pedir credenciales mientras el refresh sea válido.
 - El superadmin no puede entrar.
-- Con `TENANT_SUSPENDED`, usuario desactivado o sesión revocada se muestra *«Tu acceso no está
-  disponible. Contacta al administrador de tu empresa.»* con solo «Cerrar sesión».
-- **No hay ningún texto, aviso ni pantalla sobre la suscripción**, aunque esté `vencida` o por vencer.
+- Con empresa no habilitada (402 `SUBSCRIPTION_REQUIRED` o `subscriptionRequired` en `/auth/me`),
+  usuario desactivado o sesión revocada se muestra *«Tu acceso no está disponible. Contacta al
+  administrador de tu empresa.»* con solo «Cerrar sesión», nunca el texto del 402.
+- **No hay ningún texto, aviso ni pantalla sobre la suscripción**: una suscripción por vencer no
+  muestra nada, y una vencida solo lleva al mensaje de acceso anterior.
 - Antes de usar la bandeja por primera vez, el usuario ve qué datos se envían al proveedor de IA y
   acepta; la aceptación queda guardada con fecha y versión del texto.
 - Desde Ajustes se puede solicitar el borrado de la cuenta; el usuario principal no se borra por esta
@@ -545,7 +554,7 @@ MOB-08.
 | La tienda rechaza la app por llamar a pagar | D6/D7, lint anti-billing en CI, textos revisados | MOB-04, MOB-05, MOB-09 |
 | Robo de token en la web por exponerlo en el cuerpo | Login móvil separado; la web sigue con cookie | MOB-01 |
 | Robo o reuso de refresh token | Hash, rotación y revocación de familia | MOB-01 |
-| Empresa suspendida sigue operando (hoy también en la web) | Fuera de la ruta: `TENANT_SUSPENDED` en API, login, refresh y socket; el móvil ya lo reconoce | HU-SAAS-06 (equipo de la pasarela), MOB-03, MOB-05 |
+| Empresa no habilitada sigue operando | 402 `SUBSCRIPTION_REQUIRED` en toda ruta de empresa (ADR 0025); el móvil lo traduce al mensaje de acceso | HU-BILL-10 (hecho), MOB-02, MOB-03, MOB-05 |
 | Datos sensibles en la pantalla bloqueada o en un tercero de push | Payload solo con IDs | MOB-02, MOB-08 |
 | Mensaje de WhatsApp duplicado por reintento | `Idempotency-Key` | MOB-07 |
 | Clientes viejos rompen tras un cambio del API | `minAppVersion` y API retrocompatible | MOB-05, MOB-09 |
@@ -558,15 +567,13 @@ MOB-08.
 
 ## 7. Preguntas abiertas
 
-- ~~**ADR-0025:** ¿quién usa la app?~~ Todos los roles de empresa (D9, decidido el 2026-12-03).
-- **HU-SAAS-06 (equipo de la pasarela, no bloquea la ruta):** ¿la suspensión manual bloquea el
-  acceso? El plan 04 dejó `requireActiveTenant` sin aplicar pensando en el paywall; la propuesta
-  bloquea solo `suspendido`.
-- **HU-SAAS-06 (equipo de la pasarela):** con la empresa suspendida, ¿los mensajes entrantes de Meta
-  se guardan sin activar IA ni flujos? Propuesta: sí, para no perder datos de los clientes finales.
+- ~~**ADR-0027:** ¿quién usa la app?~~ Todos los roles de empresa (D9, decidido el 2026-12-03).
+- ~~**Suspensión:** ¿bloquea el acceso?~~ Sí: ADR 0025 la bloquea con el mismo 402 que sin plan o
+  vencida.
+- ~~**Suspensión:** ¿se guardan los entrantes sin IA ni flujos?~~ Sí: ADR 0025 decisión 5.
 - **MOB-02:** ¿Expo Push Service o FCM/APNs directo?
 - **MOB-05:** ¿qué pasa con los datos al borrar una cuenta (asesor frente a usuario principal)?
   (`02-movil.md` §7.1).
 - **MOB-09:** nombre comercial y categoría en las tiendas (`02-movil.md` §7.3); fecha del trámite
   D-U-N-S (§7.4).
-- ~~**Ubicación del plan.**~~ Movido a `docs/plans/05-app-movil.md` en ADR-0025.
+- ~~**Ubicación del plan.**~~ Movido a `docs/plans/07-app-movil.md` en ADR-0027.

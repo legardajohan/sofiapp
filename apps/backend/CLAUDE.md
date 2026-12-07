@@ -33,11 +33,18 @@ del router en `app.ts`, no un archivo del feature):
 router.<m>('<path>',
   authenticateJWT,            // 1. autentica, carga req.user
   requireTenant,              // 2. valida tenantId (inmediatamente después)
-  authorize([/* roles */]),   // 3. autoriza por rol
-  validate(<schema>),         // 4. valida input con Zod
-  asyncHandler(<controller>)  // 5. envuelve el controller
+  requireCurrentSubscription, // 3. 402 SUBSCRIPTION_REQUIRED si el tenant no está habilitado (HU-BILL-10)
+  authorize([/* roles */]),   // 4. autoriza por rol
+  validate(<schema>),         // 5. valida input con Zod
+  asyncHandler(<controller>)  // 6. envuelve el controller
 );
 ```
+`requireCurrentSubscription` va **siempre justo detrás de `requireTenant`** (un tenant bloqueado recibe
+402, nunca 403). Solo se omite en la lista cerrada de exentas del ADR 0025 §3 (`/api/auth`, y en
+`/api/billing` los endpoints de planes, suscripción, perfil fiscal, términos, intentos, pagos,
+descarga de factura y, desde HU-BILL-04 (ADR 0026 §10), tarjeta guardada (`/payment-method`) y
+switch del cobro automático (`/subscription/auto-renew`)). `app.gating-inventory.test.ts` falla si una ruta de tenant nueva se salta el
+middleware.
 **Primera excepción admitida a la cadena:** la subida con multer (`subirArchivo` en
 `POST /api/conversations/:id/messages/media`; `subirAudio` en `.../messages/audio`, HU-OMNI-07;
 `subirImagenCampana` en `POST /api/campaigns/schedule` y `PATCH /api/campaigns/:id/schedule`,
@@ -52,8 +59,9 @@ stream. El middleware además traduce los errores de multer a `AppError`: sin es
 **Segunda excepción (HT-PAY-05):** el limitador de creación de intentos de pago
 (`crearLimitadorIntentosPago`) también va **entre `authorize` y `validate`**, para limitar *antes* de
 parsear y validar. Su clave sale solo de `req.user` (el token), nunca del cuerpo, la query, los params
-ni cabeceras. El del webhook de Wompi no entra en la cadena: se monta en `app.ts` antes de
-`express.json()`. Ambos fallan abiertos si Redis cae.
+ni cabeceras. El de guardar tarjeta (`createPaymentMethodLimiter`, HU-BILL-04) es el **tercer uso**
+de esta excepción, con la misma regla de clave. El del webhook de Wompi no entra en la cadena: se monta en `app.ts` antes de
+`express.json()`. Todos fallan abiertos si Redis cae.
 
 **Tercera excepción (MOB-01):** el limitador del login móvil (`crearLimitadorLoginMovil`) va
 **antes de `validate`** en `POST /api/auth/mobile/login`, una ruta pública sin `req.user`. Su clave es
