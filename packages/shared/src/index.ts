@@ -1,5 +1,4 @@
 export type { EstadoTenant, ICampoCaptura } from './tenant.types.js';
-export { TENANT_SUSPENDED } from './access-errors.js';
 export type { AccessErrorCode } from './access-errors.js';
 export { analizarGrafo, nombreDeNodo, MIN_OBJETIVO_IA } from './flow-graph.js';
 export type {

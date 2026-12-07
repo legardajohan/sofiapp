@@ -41,13 +41,15 @@ CI de MOB-04 falla si aparece. Los avisos de pago viven en la web (banner de HU-
 
 ## 4. Acceso no disponible (ADR 0027 D7)
 
-Ante `TENANT_SUSPENDED` (constante de `@sofiapp/shared`), usuario desactivado o sesión revocada, se
-muestra **siempre** la misma pantalla:
+Ante empresa no habilitada (402 `SUBSCRIPTION_REQUIRED`, constante `SUBSCRIPTION_REQUIRED_CODE` de
+`@sofiapp/shared/auth`, o `subscriptionRequired: true` en `/auth/me`; ADR 0025), usuario desactivado
+o sesión revocada, se muestra **siempre** la misma pantalla:
 
 > «Tu acceso no está disponible. Contacta al administrador de tu empresa.»
 
-Con un único botón, «Cerrar sesión». Sin enlaces, sin precios, sin mencionar la web. Una suscripción
-`vencida` **no** cambia nada en el móvil.
+Con un único botón, «Cerrar sesión». Sin enlaces, sin precios, sin mencionar la web. **Nunca** se
+muestra el `message` del 402: habla del plan. Sin plan, plan vencido y empresa suspendida se ven
+igual en el móvil.
 
 ## 5. Datos y API
 

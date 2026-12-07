@@ -7,6 +7,11 @@
 
 **Estado:** implementado
 
+> **Nota posterior (2026-12-07).** Esta spec se escribió como `ADR-0025`; pasó a `ADR-0027` porque
+> develop ya usaba los ADR 0025 y 0026. El contrato `TENANT_SUSPENDED` que entregó se retiró sin
+> emitirse: el ADR 0025 (pago primero) bloquea con `402 SUBSCRIPTION_REQUIRED`. Ver la enmienda del
+> ADR 0027.
+
 ## Objetivo
 
 Antes de abrir cualquier spec `MOB-*`, dejar registrada la decisión de arquitectura móvil (ADR 0027),
