@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   authorizeRolEmpresa,
@@ -20,12 +21,13 @@ const router = Router();
 // Mismos roles que el listado de leads: el catálogo es la vista comercial de la empresa.
 const semaforoRoles = authorize(['admin']);
 
-router.get('/', authenticateJWT, requireTenant, semaforoRoles, asyncHandler(listSemaforosController));
+router.get('/', authenticateJWT, requireTenant, requireCurrentSubscription, semaforoRoles, asyncHandler(listSemaforosController));
 
 router.post(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   semaforoRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(createSemaforoSchema),
@@ -38,6 +40,7 @@ router.patch(
   '/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   semaforoRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(updateSemaforoSchema),

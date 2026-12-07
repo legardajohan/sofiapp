@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   authorizeRolEmpresa,
@@ -30,6 +31,7 @@ router.post(
   '/connect',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(connectSchema),
@@ -42,6 +44,7 @@ router.post(
   '/embedded-signup',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(embeddedSignupSchema),
@@ -52,6 +55,7 @@ router.post(
   '/activate',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(activateSchema),
@@ -62,6 +66,7 @@ router.get(
   '/status',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   asyncHandler(statusController),
@@ -73,6 +78,7 @@ router.post(
   '/tier/sync',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(syncTierSchema),
@@ -83,6 +89,7 @@ router.patch(
   '/tier',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(updateTierSchema),

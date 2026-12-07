@@ -5,6 +5,7 @@ import { Types } from 'mongoose';
 import app from '../../app.js';
 import { crearHilo, crearMensaje } from './reports.fixtures.js';
 import type { IPeakHoursResponse } from './reports.types.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 /*
  * Invariante multi-tenant de HU-REP-04 (docs/multi-tenancy.md §8): las horas de A solo cuentan
@@ -24,7 +25,15 @@ const tokenDe = (tenantId: Types.ObjectId): string =>
 
 describe('HU-REP-04 — aislamiento de horas pico', () => {
   const tenantA = new Types.ObjectId();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantA.toString());
+  });
   const tenantB = new Types.ObjectId();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantB.toString());
+  });
 
   beforeEach(async () => {
     const hiloA = await crearHilo(tenantA, null);

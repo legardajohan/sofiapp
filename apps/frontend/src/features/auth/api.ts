@@ -17,13 +17,18 @@ export interface ISessionUser {
   puedeGestionarAdministradores: boolean;
 }
 
+export interface ISessionProfile extends ISessionUser {
+  /** ADR 0025 §6: true when the tenant is NOT enabled; always false for the superadmin. */
+  subscriptionRequired: boolean;
+}
+
 export async function login(dto: LoginDTO): Promise<ISessionUser> {
   const { data } = await apiClient.post<ISessionUser>('/auth/login', dto);
   return data;
 }
 
-export async function fetchMe(): Promise<ISessionUser> {
-  const { data } = await apiClient.get<ISessionUser>('/auth/me');
+export async function fetchMe(): Promise<ISessionProfile> {
+  const { data } = await apiClient.get<ISessionProfile>('/auth/me');
   return data;
 }
 

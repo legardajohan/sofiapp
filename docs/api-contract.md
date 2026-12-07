@@ -26,9 +26,17 @@
 ## 3. Pipeline de toda ruta tenant-aware
 
 ```
-authenticateJWT → requireTenant → authorize([roles]) → validate(schema) → asyncHandler(controller)
+authenticateJWT → requireTenant → requireCurrentSubscription → authorize([roles]) → validate(schema) → asyncHandler(controller)
 ```
 Rutas Superadmin: `authenticateJWT → authorize(['superadmin']) → validate → asyncHandler` (sin `requireTenant`).
+
+`requireCurrentSubscription` (ADR 0025) responde `402 SUBSCRIPTION_REQUIRED` (§4) si el tenant del
+token no está habilitado: `suspendido`, o sin suscripción vigente (`sin_plan`, `vencida` o `activa`
+con la vigencia pasada). Va en toda ruta de tenant **salvo** la lista cerrada de exentas del ADR 0025:
+`/api/auth/*` (login, `me`, logout, `me/password`), `/api/billing/*` (planes, suscripción, perfil
+fiscal, términos, intentos, pagos, archivos de facturas y, desde HU-BILL-04, tarjeta guardada y
+cobro automático: ADR 0026 §10) y `/api/health`. Superadmin, webhooks y
+`/api/media/*` no llevan `requireTenant` y quedan fuera.
 
 ## 4. Formato de error (único, desde `errorHandler`)
 
@@ -42,6 +50,9 @@ Rutas Superadmin: `authenticateJWT → authorize(['superadmin']) → validate �
 // AppError con datos adjuntos → status explícito + las claves de `details`
 { "message": "Ya existe un lead con ese teléfono.", "leadId": "68f1a2..." }
 
+// Tenant no habilitado (ADR 0025) → 402
+{ "code": "SUBSCRIPTION_REQUIRED", "message": "Tu empresa no tiene un plan activo." }
+
 // No controlado → 500
 { "message": "Error interno del servidor." }
 ```
@@ -53,6 +64,15 @@ donde el cliente necesita algo más que el texto para poder reaccionar (HU-CRM-0
 el `leadId` que ya existe, y así la UI ofrece "Ver lead existente"). Se difunde **antes** de
 `message`, de modo que una clave `message` dentro de `details` no puede pisar el mensaje real. Sin
 `details` la respuesta sigue siendo exactamente `{ message }`.
+
+**`402 SUBSCRIPTION_REQUIRED` (ADR 0025).** Lo emite `requireCurrentSubscription` (§3) cuando el
+tenant del token no tiene una suscripción vigente o está suspendido. El cliente decide por `code`, que
+es estable; `message` es texto para mostrar. Es el mismo cuerpo para `sin_plan`, `vencida` y
+`suspendido`, y no lleva el estado de la suscripción, el plan ni la vigencia (lo reciben también
+usuarios sin acceso a Facturación; el detalle está en `GET /api/billing/subscription`). Se evalúa
+antes que `authorize`: en una ruta bloqueada, un usuario sin el rol recibe `402`, no `403`. La SPA lo
+trata como señal para revalidar `GET /api/auth/me` (`subscriptionRequired`) y, si el usuario es el
+principal, `GET /api/billing/subscription`; no es un cierre de sesión.
 
 ## 5. Paginación y filtros
 
@@ -68,8 +88,9 @@ el `leadId` que ya existe, y así la UI ofrece "Ver lead existente"). Se difunde
 > **«principal» (HU-BILL-02).** `/api/billing/*` exige `rol: 'admin'` **y** ser el usuario principal de
 > la empresa (AUTH-05); cualquier otro → `403`. `esPrincipal` no viaja en el JWT: `requirePrincipal` lo
 > lee de BD en cada petición. En estas rutas `authorize` va **antes** de `requireTenant` (un superadmin
-> no tiene tenant y debe recibir `403`, no `500`) y **no** llevan `requireActiveTenant`: un tenant
-> suspendido, en prueba o con la suscripción vencida es quien tiene que poder pagar.
+> no tiene tenant y debe recibir `403`, no `500`) y **no** llevan `requireCurrentSubscription` (son
+> exentas, ADR 0025): un tenant suspendido, sin plan o con la suscripción vencida es quien tiene que
+> poder pagar.
 
 > **Roles de empresa (AUTH-04, ADR 0017).** "admin" en la columna Rol es cualquier usuario de empresa
 > (`rol: 'admin'`); "Administrador" / "Coordinador" es su `rolEmpresa`. Además de lo que dice cada
@@ -84,14 +105,15 @@ el `leadId` que ya existe, y así la UI ofrece "Ver lead existente"). Se difunde
 |---|---|---|---|
 | POST | `/api/auth/login` | público | Login, devuelve sesión + cookie JWT. |
 | POST | `/api/auth/refresh` | público | Renueva el token. |
+| GET | `/api/auth/me` | autenticado (exento de `requireCurrentSubscription`) | Sesión del usuario del token, leída de BD en cada llamada: `{ sub, nombre, email, rol, rolEmpresa?, tenantId, esPrincipal, puedeGestionarAdministradores, subscriptionRequired }`. `rolEmpresa` solo para `rol: 'admin'`; `tenantId` es `null` para el superadmin. **`subscriptionRequired`** (ADR 0025): `true` si el tenant **no** está habilitado (suspendido, o sin suscripción vigente), calculado con `isTenantEnabled`; siempre `false` para el superadmin. Es lo que lee el guard de la SPA para bloquear la navegación, tanto al principal como al resto de usuarios; no expone plan, precio ni vigencia (el detalle es de `GET /api/billing/subscription`, solo del principal). |
 | GET | `/api/admin/tenants` | superadmin | Listar empresas. |
-| POST | `/api/admin/tenants` | superadmin | Crear empresa (HU-SAAS-05). Body estricto `{ nombre, slug, nit?, contacto, plan?: { planId, period }, adminUser? }`: crear con plan = activarlo, así que `period` es obligatorio dentro de `plan`; un `planId` suelto, `plan` sin `period` o claves desconocidas → `400` y no se escribe nada. Con `plan`, la suscripción `activa` (`origen: "manual"`) se crea en la misma transacción del alta y la empresa queda `activo`; sin `plan` queda en `prueba`. Respuesta `201`: la empresa + `subscription` (o `null` sin plan). `409` «Plan no disponible.» si el plan no existe o está inactivo; `429` si el usuario inicial excede la cuota del plan. |
+| POST | `/api/admin/tenants` | superadmin | Crear empresa sin plan (HU-SAAS-06, ADR 0025). Body estricto `{ nombre, slug, nit?, contacto, adminUser }`: `adminUser` (`{ nombre, email, password }`, contraseña 8–128) es obligatorio y `plan`, un `planId` suelto o claves desconocidas → `400` sin escribir nada. La empresa nace en `prueba`, sin suscripción, y su usuario principal (`esPrincipal`, `admin`/`administrador`) se crea en la misma transacción. Respuesta `201`: la empresa (sin `subscription`). `409` si el slug ya existe o el email del usuario ya lo usa otra empresa (no queda nada creado). La activación manual sigue en `PATCH /:id/plan`. |
 | PATCH | `/api/admin/tenants/:id` | superadmin | Editar datos de la empresa (body `.strict()`: `planId` o claves desconocidas → `400`; el plan cambia solo por `/:id/plan`). |
-| GET/POST | `/api/admin/plans` | superadmin | Catálogo global de planes (listar/crear), ordenado por `tier` (los planes sin `tier` al final). Cada plan lleva `tier` (`number \| null`), `featured` y `savingsPct` por periodo (`{ mensual, trimestral, semestral, anual }`, `number \| null`; derivado, ADR 0024 §3). Al crear, `tier` (entero ≥ 1) es obligatorio y `featured` opcional. |
+| GET/POST | `/api/admin/plans` | superadmin | Catálogo global de planes (listar/crear), ordenado por `tier` (los planes sin `tier` al final). Cada plan lleva `tier` (`number \| null`), `featured` y `savingsPct` por periodo (`{ mensual, trimestral, semestral, anual }`, `number \| null`; derivado, ADR 0024 §3). Al crear, `tier` (entero ≥ 1) es obligatorio y `featured` opcional. Cada `precios.<periodo>` debe ser ≥ `MIN_PLAN_PRICE_COP` (10.000 COP, IVA incluido; HU-SAAS-06): menor → `400` «El precio mínimo por periodo es $10.000 COP (IVA incluido).». |
 | GET | `/api/admin/invoices` | superadmin | Facturas DIAN `pending_issue` de todos los tenants, de la más antigua a la más nueva (`?page&limit`, `limit` ≤ 100): `{ data: [{ id, tenantId, tenantName, buyerLegalName, totalAmount, createdAt, ageHours }], page, limit, total }` (HU-BILL-07). |
 | GET | `/api/admin/invoices/:tenantId/:invoiceId` | superadmin | Detalle con todos los datos para copiar al portal de la DIAN (adquiriente, emisor, concepto, base, IVA, tarifa, total, referencia y fecha del pago, `buyerMissing`, `issuerIncomplete`, `ageHours`; montos como strings, sin claves de almacenamiento). `404 Factura no encontrada.` si el `invoiceId` no es del `tenantId`. |
 | POST | `/api/admin/invoices/:tenantId/:invoiceId/issue` | superadmin | **multipart/form-data**: `number` (`^[A-Z0-9-]{1,20}$`, se normaliza), `cufe` (96 hex, se guarda en minúsculas), `pdf` y `xml` (≤ 5 MB, tipo comprobado por contenido). `200` con el detalle (`issued`) · `400` archivo ausente, repetido o campo desconocido · `404` · `409` ya emitida o número/CUFE repetido · `413` · `415` (HU-BILL-07). |
-| PATCH | `/api/admin/plans/:id` | superadmin | Editar límites/precio/estado de un plan, y `tier` (entero ≥ 1, no admite `null`) y `featured` (booleano). Marcar `featured: true` desmarca el plan que lo era, en la misma transacción (un solo destacado); si dos peticiones chocan, la perdedora recibe 409. |
+| PATCH | `/api/admin/plans/:id` | superadmin | Editar límites/precio/estado de un plan, y `tier` (entero ≥ 1, no admite `null`) y `featured` (booleano). Marcar `featured: true` desmarca el plan que lo era, en la misma transacción (un solo destacado); si dos peticiones chocan, la perdedora recibe 409. Cada `precios.<periodo>` que no sea `null` debe ser ≥ `MIN_PLAN_PRICE_COP` (10.000 COP, IVA incluido; HU-SAAS-06), si no `400`; `null` borra el periodo y omitir `precios` no valida nada. |
 | PATCH | `/api/admin/tenants/:id/plan` | superadmin | Activar a mano. Body estricto `{ planId, period }` (`period`: `mensual`/`trimestral`/`semestral`/`anual`, obligatorio, aunque el plan no tenga precio para él; sin `period` → `400`). Respuesta: la empresa + `subscription` (`estado`, `planId`, `planVersion`, `periodo`, `vigenciaDesde`, `vigenciaHasta`, `origen: "manual"`, `ultimoPagoId`, `activatedBy`, `activatedAt`). `409` si el plan no está activo. |
 | PATCH | `/api/admin/tenants/:id/plan/change` | superadmin | «Cambiar plan» (HU-SAAS-05, ADR 0024 §4). Body estricto `{ planId }` (un `period` u otra clave → `400`). Cambia `planId`/`planVersion` de la suscripción (y registra `planChangedBy`/`planChangedAt`) y la fotografía contratada del tenant; **conserva** periodo, vigencia, estado y origen. No crea pago ni factura. Respuesta: la empresa + `subscription`. `409`: sin suscripción («La empresa no tiene un plan activo. Actívalo primero.»), mismo plan («La empresa ya tiene ese plan.»), plan no disponible o cambio concurrente; `404` empresa inexistente. |
 | GET | `/api/admin/tenants/:id/subscription` | superadmin | Suscripción de la empresa para el panel, con auditoría (`activatedBy`, `activatedAt`, `planChangedBy`, `planChangedAt`). Sin documento → `estado: "sin_plan"` con todo en `null`; no escribe. `404` si la empresa no existe. |
@@ -223,12 +245,16 @@ el `leadId` que ya existe, y así la UI ofrece "Ver lead existente"). Se difunde
 | POST | `/api/kb/faqs/test` | admin | Probador de calibración (`{ pregunta }`, mismo tope de 700 que la FAQ). Devuelve el mejor candidato **aunque no matchee**, con `umbral`, `margenMinimo`, `overlapMinimo` y el desglose de las tres señales del cortocircuito (HU-KB-02-V2). Solo lectura. |
 | GET/POST | `/api/webhooks/whatsapp` | público | Verificación + recepción de eventos de Meta. |
 | GET | `/api/billing/plans` | principal | Planes **pagables** del catálogo con los periodos que tienen precio: `{ id, name, description, limits: { users, admins, messagesPerMonth, leads, campaignsPerMonth }, profileCount, prices: { <periodo>: { totalCop, baseCop, vatCop, monthlyEquivalentCop, savingsPct } }, tier, featured }` (dinero como strings; `savingsPct` es el ahorro entero frente a pagar el mensual, `null` en el mensual, sin precio mensual o si no hay ahorro; ADR 0024 §3). `profileCount` es la cantidad de perfiles permitidos, nunca la lista (HU-BILL-08). Ordenado por `tier` (HU-SAAS-04). **Sin** `costoEstimado`, `fotografiaFinanciera`, `precio` USD ni margen (HU-BILL-02). |
-| GET | `/api/billing/subscription` | principal | Suscripción del tenant (`estado: 'sin_plan'` si no hay documento) + `planName` + `pendingReactivation` (tenant `suspendido` con suscripción `activa` por pago; nunca expone `activatedBy`) + `plan` (la card del plan contratado con la misma forma del catálogo, aunque esté inactivo; `null` sin plan) + `daysRemaining` (días enteros hacia arriba si está `activa` y vigente; `0` si `activa` con la fecha pasada; `null` en `vencida`/`sin_plan`) (HU-BILL-08). |
+| GET | `/api/billing/subscription` | principal | Suscripción del tenant (`estado: 'sin_plan'` si no hay documento) + `planName` + `pendingReactivation` (tenant `suspendido` con suscripción `activa` por pago; nunca expone `activatedBy`) + `plan` (la card del plan contratado con la misma forma del catálogo, aunque esté inactivo; `null` sin plan) + `daysRemaining` (días enteros hacia arriba si está `activa` y vigente; `0` si `activa` con la fecha pasada; `null` en `vencida`/`sin_plan`) (HU-BILL-08) + `autoRenew` (el switch) + `renewal: { nextChargeAt, nextChargeAmountCop, inProgress, lastFailure: { attempt, failedAt, retryAt } \| null, issue: 'price_missing'\|'plan_inactive'\|null, cardExpiresBeforeNextCharge }` (HU-BILL-04; `nextChargeAt` = `vigenciaHasta − RENEWAL_DAYS_BEFORE` o `null` con el switch apagado o sin `activa`; monto como string, `null` si hay `issue`). |
 | GET · PUT | `/api/billing/fiscal-profile` | principal | Perfil fiscal para la factura DIAN → `{ profile, complete }`. `GET` precarga `{ documentType: 'NIT', documentNumber: tenant.nit }` sin persistir. `PUT` (body `.strict()`: `documentType, documentNumber, checkDigit, legalName, billingEmail, phone, address, state, city, taxResponsibilities`): `400` NIT sin DV o con DV incorrecto (módulo 11 DIAN), correo inválido o responsabilidad fuera de `O-13/O-15/O-23/O-47/R-99-PN`; con NIT sincroniza `tenant.nit`. |
 | GET | `/api/billing/terms` | principal | Solo los 3 documentos de SofiApp `{ sofiapp: [{ type: 'terms'\|'privacy'\|'data-policy', title, url, version }] }`; ya no consulta a Wompi ni devuelve tokens (ADR 0024 §6, HU-BILL-08). |
-| POST | `/api/billing/attempts` | principal | Body **estricto** `{ planId, period, acceptances: { sofiTermsVersion, dataPolicyVersion } }`: cualquier monto o clave extra (tokens de Wompi incluidos) → `400`. `409` si el plan no es pagable o no tiene precio en ese periodo, el perfil fiscal está incompleto, las versiones no son las vigentes, el plan pedido es de un `tier` menor que el de la suscripción vigente («Para bajar de plan, contáctanos») o hay un pago `PENDIENTE` en curso. `429` por límite de intentos (por tenant del token). `201` con `DatosCheckout` firmados (`redirectUrl` con `?ref=`). Un pendiente igual (plan, periodo, monto y perfil) con más de 5 min de vida se **reutiliza**; si no, se expira o se aplica antes de crear el nuevo. |
+| POST | `/api/billing/attempts` | principal | Body **estricto** `{ planId, period, acceptances: { sofiTermsVersion, dataPolicyVersion } }`: cualquier monto o clave extra (tokens de Wompi incluidos) → `400`. `409` si el plan no es pagable o no tiene precio en ese periodo, el perfil fiscal está incompleto, las versiones no son las vigentes, el plan pedido es de un `tier` menor que el de la suscripción vigente («Para bajar de plan, contáctanos») o hay un pago `PENDIENTE` en curso; también `409` («Estamos procesando el cobro automático de tu plan…») si el pendiente es un cobro de renovación, que nunca se reutiliza ni se expira desde aquí (HU-BILL-04). `429` por límite de intentos (por tenant del token). `201` con `DatosCheckout` firmados (`redirectUrl` con `?ref=`). Un pendiente igual (plan, periodo, monto y perfil) con más de 5 min de vida se **reutiliza**; si no, se expira o se aplica antes de crear el nuevo. |
 | GET | `/api/billing/attempts/:reference` | principal | `{ reference, status, period, plan: { id, name }, totalCop, finishedAt, pendingReactivation }` del pago del tenant del token (otro tenant → `404`). Si está `PENDIENTE` consulta a Wompi, como máximo cada 5 s por pago, y aplica con `aplicarTransaccionProveedor`; si Wompi falla devuelve lo guardado. |
-| GET | `/api/billing/payments` | principal | Historial paginado del tenant (`?page&limit`, `createdAt` descendente): `{ data: [{ reference, status, period, plan, totalCop, method, createdAt, finishedAt, invoice }], page, limit, total }`. `invoice` es `{ id, status: 'pending_issue'\|'issued', number, issuedAt }` o `null` (sin CUFE, claves ni datos del emisor; HU-BILL-07). |
+| GET | `/api/billing/payments` | principal | Historial paginado del tenant (`?page&limit`, `createdAt` descendente): `{ data: [{ reference, status, period, plan, totalCop, method, createdAt, finishedAt, origin, invoice }], page, limit, total }`. `origin` = `checkout` \| `renewal` (HU-BILL-04; los pagos anteriores salen como `checkout`). `invoice` es `{ id, status: 'pending_issue'\|'issued', number, issuedAt }` o `null` (sin CUFE, claves ni datos del emisor; HU-BILL-07). |
+| GET | `/api/billing/payment-method` | principal | `{ card: { id, brand: 'VISA'\|'MASTERCARD', last4, expMonth, expYear, createdAt } \| null, legal: { recurring: { url, version }, wompi: { termsUrl, personalDataUrl } \| null } }`. `wompi` es `null` si Wompi no responde. Nunca tokens, `bin` ni id de Wompi (HU-BILL-04, ADR 0026). |
+| POST | `/api/billing/payment-method` | principal | Body **estricto** `{ cardToken, recurringAuthorizationVersion }`. `400` token con formato o entorno inválido; `409` versión no vigente u otro guardado concurrente; `422` Wompi rechaza o no valida la tarjeta, no es Visa/Mastercard o pide 3DS; `429` límite por tenant (`RATE_LIMIT_PAYMENT_METHOD_MAX` cada 10 min). `201` con la tarjeta. Reemplaza la activa anterior; no enciende el switch. |
+| DELETE | `/api/billing/payment-method` | principal | Borrado lógico y `renovacionAutomatica: false` en una transacción → `204`; `404` sin tarjeta activa. |
+| PATCH | `/api/billing/subscription/auto-renew` | principal | Body estricto `{ enabled: boolean }`. `409` al encender sin tarjeta activa, sin plan o sin perfil fiscal completo. `200` con la forma de `GET /api/billing/subscription`. |
 | GET | `/api/billing/invoices/:invoiceId/files/:kind` | principal | `kind` = `pdf` \| `xml` (otro → `400`). Factura `issued` del tenant del token: `302` a una URL firmada de 300 s (driver `spaces`) o el archivo con `Content-Disposition: attachment` (driver `local`). `404` de otro tenant o inexistente (sin tocar el almacenamiento), `409` si aún no se emitió, `403` superadmin o admin no principal (HU-BILL-07). |
 | POST | `/api/webhooks/wompi` | público (checksum `X-Event-Checksum`) | Eventos `transaction.updated` de Wompi (HT-PAY-02). `200` evento válido y encolado · `401 { message }` checksum/cuerpo inválido (sin detalle) · `429` límite por IP · `500` si la cola falla (Wompi reintenta). Ver `integrations/wompi.md` §4. |
 | POST | `/api/conversations/:id/messages/media` | admin | **multipart/form-data** (`archivo` + `texto` opcional, máx. 1024). Sube el archivo, lo manda por WhatsApp y devuelve `201` con el `IMessageResponse`. `415` mime no admitido, `413` tamaño excedido, `422` fuera de la ventana de 24 h (HU-OMNI-06). |

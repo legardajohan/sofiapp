@@ -23,6 +23,7 @@ vi.mock('../../realtime/realtime.publisher.js', () => ({
 import app from '../../app.js';
 import { crearContacto, crearTenant, crearUsuario } from '../pendiente/pendiente.fixtures.js';
 import { crearRecordatorio, HACE_UNA_HORA } from './organizador.fixtures.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CSRF = 'test-csrf-token';
@@ -51,6 +52,7 @@ describe('HU-PDF-02 — rutas del Organizador', () => {
 
   beforeEach(async () => {
     tenant = await crearTenant('Academia');
+    await enableTenantForTest(tenant.toString());
     ana = await crearUsuario(tenant, 'Ana');
     const contacto = await crearContacto(tenant, { nombre: 'Luis' });
     const at = HACE_UNA_HORA();

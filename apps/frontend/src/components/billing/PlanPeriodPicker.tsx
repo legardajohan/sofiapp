@@ -132,8 +132,9 @@ function NoPlanCard({
     <Card
       onClick={disabled ? undefined : onSelect}
       className={cn(
-        'flex h-full min-h-32 cursor-pointer flex-col gap-2 rounded-2xl bg-card p-6 transition-[border-color,background-color] duration-200 ease-out hover:border-muted-foreground/40 motion-reduce:transition-none',
-        selected && 'border-primary bg-primary/5',
+        'flex h-full min-h-32 cursor-pointer flex-col gap-2 rounded-2xl bg-card p-6 transition-[border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none',
+        !selected && 'hover:border-muted-foreground/40',
+        selected && 'border-primary ring-1 ring-inset ring-primary',
         disabled && 'cursor-not-allowed opacity-60',
       )}
     >

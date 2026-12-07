@@ -1,7 +1,7 @@
 import { ChevronLeft } from 'lucide-react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
-import { navGroupsForRole } from '@/components/layout/nav-config';
+import { LOCKED_NAV_TOOLTIP, navGroupsForRole } from '@/components/layout/nav-config';
 import { SidebarUserBar } from '@/components/layout/SidebarUserBar';
 import { SidebarLogo } from '@/components/layout/SidebarLogo';
 import { cn } from '@/lib/utils';
@@ -20,6 +20,7 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from '@/components/ui/sidebar';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 function SidebarCollapseTrigger(): React.ReactElement {
   const { state, toggleSidebar } = useSidebar();
@@ -39,7 +40,7 @@ function SidebarCollapseTrigger(): React.ReactElement {
   );
 }
 
-export function AppSidebar(): React.ReactElement | null {
+export function AppSidebar({ locked = false }: { locked?: boolean }): React.ReactElement | null {
   const user = useAuthStore((s) => s.user);
   const location = useLocation();
   if (!user) return null;
@@ -68,7 +69,26 @@ export function AppSidebar(): React.ReactElement | null {
             <SidebarMenu>
               {group.items.map((item) => (
                 <SidebarMenuItem key={item.to}>
-                  {item.disabled ? (
+                  {locked && !item.allowedWithoutSubscription ? (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        {/* Focusable wrapper: the inner button is aria-disabled (no pointer events in the
+                            kit), so the wrapper receives hover and keyboard focus for the tooltip. */}
+                        <span
+                          tabIndex={0}
+                          className="block cursor-not-allowed rounded-md outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                        >
+                          <SidebarMenuButton aria-disabled="true" tabIndex={-1}>
+                            <item.icon />
+                            <span>{item.label}</span>
+                          </SidebarMenuButton>
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent side="right" align="center">
+                        {LOCKED_NAV_TOOLTIP}
+                      </TooltipContent>
+                    </Tooltip>
+                  ) : item.disabled ? (
                     <SidebarMenuButton disabled tooltip={`${item.label} (próximamente)`}>
                       <item.icon />
                       <span>{item.label}</span>
@@ -104,7 +124,7 @@ export function AppSidebar(): React.ReactElement | null {
         ))}
       </SidebarContent>
       <SidebarFooter>
-        <SidebarUserBar />
+        <SidebarUserBar showNotifications={!locked} />
       </SidebarFooter>
     </Sidebar>
   );

@@ -1,8 +1,9 @@
-import { vi, describe, it, expect } from 'vitest';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { Types } from 'mongoose';
 import { AuditEvent } from '../audit/audit.model.js';
 import { UserModel } from './user.model.js';
 import { crearUsuario, llamar, tokenDe, type IUsuarioPrueba } from './user.test-helpers.js';
+import { enableTenantForTest, enabledRandomTenantId } from '../billing/billing.test-helpers.js';
 
 // AUTH-05, criterios 1 y 4–7: usuario principal y permiso de gestionar administradores.
 vi.mock('../../realtime/realtime.publisher.js', () => ({ publishRealtime: vi.fn(), subscribeRealtime: vi.fn() }));
@@ -14,6 +15,10 @@ vi.mock('../../realtime/internal-bus.js', async (orig) => ({
 const { default: app } = await import('../../app.js');
 
 const tenantId = new Types.ObjectId().toString();
+
+beforeEach(async () => {
+  await enableTenantForTest(tenantId);
+});
 
 const alta = (extra: object = {}): object => ({
   nombre: 'Nueva',
@@ -188,7 +193,7 @@ describe('Usuario principal y jerarquía — AUTH-05', () => {
   describe('aislamiento multi-tenant (CA-16)', () => {
     it('el principal de otro tenant no gestiona nada aquí (404) y su permiso no cruza', async () => {
       const { asesor, adminSin } = await empresa();
-      const ajeno = await crearUsuario(new Types.ObjectId().toString(), { esPrincipal: true });
+      const ajeno = await crearUsuario(await enabledRandomTenantId(), { esPrincipal: true });
       const t = tokenDe(ajeno);
       expect(await acciones(t, asesor.id)).toEqual([404, 404, 404, 404]);
       expect((await llamar(app, 'get', `/api/users/${adminSin.id}`, t)).status).toBe(404);

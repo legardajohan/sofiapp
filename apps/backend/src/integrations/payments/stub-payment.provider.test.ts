@@ -79,3 +79,44 @@ describe('stub payment provider', () => {
     expect(p.verificarEvento(alterado, checksum)).toEqual({ valido: false });
   });
 });
+
+describe('stub payment sources (HU-BILL-04)', () => {
+  const ACC = { acceptanceToken: 'a', personalDataAuthToken: 'b' };
+
+  it('special tokens give DECLINED, PENDING and an Amex BIN; others an AVAILABLE Visa', async () => {
+    const p = createStubPaymentProvider();
+    expect((await p.createPaymentSource('tok_test_declined_1', 'a@a.co', ACC)).status).toBe('DECLINED');
+    const pending = await p.createPaymentSource('tok_test_pending_1', 'a@a.co', ACC);
+    expect(pending.status).toBe('PENDING');
+    p.setPaymentSourceStatus(pending.id, 'AVAILABLE');
+    expect((await p.getPaymentSource(pending.id)).status).toBe('AVAILABLE');
+    const amex = await p.createPaymentSource('tok_test_amex_1', 'a@a.co', ACC);
+    expect((await p.getPaymentSource(amex.id)).card?.bin).toBe('378282');
+    const visa = await p.createPaymentSource('tok_test_ok', 'a@a.co', ACC);
+    expect(visa.card).toBeNull(); // like Wompi's POST
+    expect((await p.getPaymentSource(visa.id)).card).toMatchObject({ last4: '4242', expYear: 2030 });
+    await expect(p.createPaymentSource('tok_test_invalid', 'a@a.co', ACC)).rejects.toMatchObject({
+      statusCode: 422,
+    });
+  });
+
+  it('charge outcomes are configurable and every call is recorded', async () => {
+    const p = createStubPaymentProvider();
+    const params = {
+      paymentSourceId: '1001',
+      reference: REF,
+      amountInCents: 1000,
+      currency: 'COP' as const,
+      customerEmail: 'a@a.co',
+      recurrent: true,
+    };
+    expect((await p.chargePaymentSource(params)).estado).toBe('PENDIENTE');
+    p.setNextChargeOutcome('APPROVED');
+    const approved = await p.chargePaymentSource(params);
+    expect(approved.estado).toBe('APROBADO');
+    expect(await p.consultarTransaccion(approved.id)).toEqual(approved);
+    p.setNextChargeOutcome('throw');
+    await expect(p.chargePaymentSource(params)).rejects.toMatchObject({ statusCode: 504 });
+    expect(p.chargeCalls).toHaveLength(3);
+  });
+});

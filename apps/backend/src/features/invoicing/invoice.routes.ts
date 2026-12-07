@@ -10,7 +10,7 @@ import { downloadInvoiceFileController } from './invoice.controller.js';
 
 const router: ExpressRouter = Router();
 
-// Same chain as `billing.routes.ts`: principal user only, NO `requireActiveTenant` (a suspended
+// Same chain as `billing.routes.ts`: principal user only, exempt from `requireCurrentSubscription` (ADR 0025 §3: a suspended
 // tenant must still be able to download what it already paid for). `authorize` goes before
 // `requireTenant` so a superadmin (no tenant) gets 403 instead of 500.
 const base = [authenticateJWT, authorize(['admin']), requireTenant, requirePrincipal] as const;

@@ -33,6 +33,7 @@ vi.mock('../../integrations/meta/meta-phone-number.client.js', () => ({
 
 import app from '../../app.js';
 import { MetaIntegration } from './channel.model.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CSRF = 'test-csrf-token';
@@ -53,6 +54,10 @@ function auth(req: request.Test, tenantId: string, rol = 'admin'): request.Test 
 
 describe('HT-WA-03 — contrato HTTP de /api/channels/whatsapp', () => {
   const tenantId = new Types.ObjectId().toString();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantId);
+  });
   const body = { code: 'code-1', wabaId: 'waba-1', phoneNumberId: 'phone-1' };
 
   beforeEach(async () => {

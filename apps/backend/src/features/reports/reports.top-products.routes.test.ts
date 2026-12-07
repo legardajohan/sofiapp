@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import app from '../../app.js';
@@ -6,6 +7,10 @@ import app from '../../app.js';
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const URL = '/api/reports/top-products';
 const TENANT = '507f1f77bcf86cd799439013';
+
+beforeEach(async () => {
+  await enableTenantForTest(TENANT);
+});
 
 function token(rol: 'admin' | 'superadmin', subrol?: string): string {
   return jwt.sign(

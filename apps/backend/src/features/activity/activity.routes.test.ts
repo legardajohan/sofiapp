@@ -1,10 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { Types } from 'mongoose';
 import app from '../../app.js';
 import { crearAsesor } from '../reports/reports.fixtures.js';
 import { ActividadAsesor } from './activity.model.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const URL = '/api/activity/heartbeat';
@@ -23,6 +24,10 @@ const latir = (t: string, body: Record<string, unknown> = {}): request.Test =>
 
 describe('POST /api/activity/heartbeat — HU-REP-06', () => {
   const tenantId = new Types.ObjectId();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantId.toString());
+  });
 
   it('sin JWT → 401', async () => {
     const res = await request(app).post(URL).set('Cookie', `csrfToken=${CSRF}`).set('X-CSRF-Token', CSRF);

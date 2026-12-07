@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { objectIdSchema } from '../../utils/validation.js';
 import { PERFILES_BASE } from '../admin-profile/admin-profile.constants.js';
 import { Decimal } from 'decimal.js';
+import { MIN_PLAN_PRICE_COP } from '@sofiapp/shared';
 
 // Cada perfil permitido debe pertenecer al catálogo BASE global. Las etiquetas propias del tenant
 // no se validan aquí (viven en admin_profiles, tenant-scoped).
@@ -16,7 +17,11 @@ const montoCop = z
   .string()
   .regex(FORMATO_MONTO, 'Monto inválido: usa un decimal como "119000" o "119000.50".')
   // En Zod 4 los checks no se cortan entre sí: sin la guarda, `new Decimal('abc')` lanzaría (500).
-  .refine((v) => FORMATO_MONTO.test(v) && new Decimal(v).gt(0), 'El precio debe ser mayor que 0.');
+  .refine((v) => FORMATO_MONTO.test(v) && new Decimal(v).gt(0), 'El precio debe ser mayor que 0.')
+  // HU-SAAS-06: floor per period, so a USD price never reaches Wompi.
+  .refine((v) => !FORMATO_MONTO.test(v) || new Decimal(v).gte(MIN_PLAN_PRICE_COP), {
+    message: `El precio mínimo por periodo es $${MIN_PLAN_PRICE_COP.toLocaleString('es-CO')} COP (IVA incluido).`,
+  });
 
 const preciosCreateSchema = z
   .object({

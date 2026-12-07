@@ -23,6 +23,7 @@ import app from '../../app.js';
 import { env } from '../../config/env.js';
 import { HandoffSettings } from './ai-handoff.model.js';
 import { User } from '../users/user.model.js';
+import { enableTenantForTest, enabledRandomTenantId } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const ACTOR = '507f1f77bcf86cd799439012';
@@ -68,6 +69,7 @@ describe('GET/PUT /api/ai/handoff-rules (HU-IA-03)', () => {
 
   beforeEach(async () => {
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     token = makeToken(tenantId.toString(), 'admin');
     await Promise.all([HandoffSettings.deleteMany({}), User.deleteMany({})]);
   });
@@ -167,7 +169,7 @@ describe('GET/PUT /api/ai/handoff-rules (HU-IA-03)', () => {
   it('AISLAMIENTO: lo guardado por un tenant no lo ve otro', async () => {
     await put(token, body({ mensajeTransicion: 'Solo de A' }));
 
-    const otro = makeToken(new Types.ObjectId().toString(), 'admin');
+    const otro = makeToken(await enabledRandomTenantId(), 'admin');
     const res = await request(app).get(RUTA).set('Cookie', [`token=${otro}`]);
 
     expect(res.body.heredado).toBe(true);
@@ -195,6 +197,7 @@ describe('PUT /api/ai/handoff-rules — condiciones propias y estrategia (HU-IA-
     await HandoffSettings.deleteMany({});
     await User.deleteMany({});
     tenantId = new Types.ObjectId().toString();
+    await enableTenantForTest(tenantId);
     token = makeToken(tenantId, 'admin');
   });
 
@@ -316,6 +319,7 @@ describe('GET /api/ai/handoff-rules/asesores/metricas (HU-IA-07)', () => {
   beforeEach(async () => {
     await User.deleteMany({});
     tenantId = new Types.ObjectId().toString();
+    await enableTenantForTest(tenantId);
     token = makeToken(tenantId, 'admin');
   });
 

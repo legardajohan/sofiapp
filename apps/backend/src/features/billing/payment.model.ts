@@ -5,6 +5,7 @@ import {
   FISCAL_DOCUMENT_TYPES,
   TAX_RESPONSIBILITIES,
 } from '@sofiapp/shared';
+import { PAYMENT_ORIGINS } from './billing.types.js';
 import type { IPaymentDocument } from './billing.types.js';
 
 const AceptacionesSchema = new Schema(
@@ -66,7 +67,18 @@ const PaymentSchema = new Schema<IPaymentDocument>(
     estado: { type: String, enum: ESTADOS_PAGO, default: 'PENDIENTE', required: true },
     metodo: { type: String, default: null },
     detalleProveedor: { type: String, default: null, maxlength: 500 },
-    aceptaciones: { type: AceptacionesSchema, required: true },
+    aceptaciones: {
+      type: AceptacionesSchema,
+      // ADR 0026: a renewal payment relies on the acceptance of the card it is charged to.
+      required(this: { origin?: string }): boolean {
+        return this.origin !== 'renewal';
+      },
+    },
+    // HU-BILL-04. Payments created before it have no `origin`: they are read as `checkout`.
+    origin: { type: String, enum: PAYMENT_ORIGINS, default: 'checkout', required: true },
+    renewalFor: { type: Date, default: null },
+    renewalAttempt: { type: Number, enum: [1, 2, null], default: null },
+    paymentMethodId: { type: Schema.Types.ObjectId, ref: 'PaymentMethod', default: null },
     // Optional in the schema: payments created before HU-BILL-02 do not have it. `createAttempt` always sets it.
     fiscalData: { type: FiscalDataSchema },
     expiraEn: { type: Date, required: true },
@@ -80,6 +92,18 @@ const PaymentSchema = new Schema<IPaymentDocument>(
   },
   { timestamps: true, collection: 'payments' },
 );
+
+// A renewal payment always names its cycle, its attempt and the card it is charged to.
+PaymentSchema.pre('validate', function requireRenewalFields(next) {
+  if (
+    this.origin === 'renewal' &&
+    (this.renewalFor == null || this.renewalAttempt == null || this.paymentMethodId == null)
+  ) {
+    next(new Error('A renewal payment needs renewalFor, renewalAttempt and paymentMethodId'));
+    return;
+  }
+  next();
+});
 
 // `reference` y `providerTransactionId` son únicos GLOBALES, no por tenant: cumplen el papel que
 // `phoneNumberId` cumple en el webhook de Meta (ADR 0022).
@@ -98,5 +122,11 @@ PaymentSchema.index(
 // Barrido de HT-PAY-03 (PENDIENTE vencidos): cross-tenant por naturaleza, por eso NO empieza por
 // `tenantId`. Solo proyectará identificadores (multi-tenancy.md §5).
 PaymentSchema.index({ estado: 1, expiraEn: 1 });
+// HU-BILL-04 (ADR 0026 §7): one charge per attempt and cycle. The subscription is unique per tenant,
+// so `tenantId` identifies it. The guarantee lives here, not in the BullMQ jobId.
+PaymentSchema.index(
+  { tenantId: 1, renewalFor: 1, renewalAttempt: 1 },
+  { unique: true, partialFilterExpression: { origin: 'renewal' } },
+);
 
 export const Payment = model<IPaymentDocument>('Payment', PaymentSchema);
