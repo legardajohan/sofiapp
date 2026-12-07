@@ -166,9 +166,11 @@
 - [x] Checklist de PR de `docs/multi-tenancy.md` §9: `subscriptions` y `payments` solo por `*Scoped`
       con el `tenantId` del token; `Plan` como catálogo global; ninguna ruta cambia su cadena.
 - [x] Sin `any`; tipos de retorno explícitos en funciones exportadas.
-- [ ] (PENDIENTE MANUAL DE JOHAN, no ejecutado) **Sandbox de Wompi (CA 19):** abrir el Widget en `test` sin `acceptance_token`, confirmar que pide
+- [x] **Sandbox de Wompi (CA 19):** abrir el Widget en `test` sin `acceptance_token`, confirmar que pide
       y exige la aceptación de Wompi y anotar fecha y resultado en `docs/integrations/wompi.md` §6. Si
       falla, detener el merge y abrir la spec del respaldo del ADR 0024.
+      **Confirmado por Johan en sandbox el 2026-12-01:** el Widget muestra y exige la aceptación de
+      Wompi. El respaldo no aplica (HT-PAY-07 descartada; ADR 0026, D1 del plan 06).
 
 ## Definición de "hecho"
 

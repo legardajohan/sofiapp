@@ -20,6 +20,7 @@ import { createDocument } from './kb.service.js';
 import { createScoped } from '../../repositories/base.repository.js';
 import { KbDocument } from './kb-document.model.js';
 import type { KbEstructura } from './kb.types.js';
+import { enableTenantForTest, enabledRandomTenantId } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CSRF = 'test-csrf-token';
@@ -38,14 +39,16 @@ describe('GET /api/kb/documents', () => {
   });
 
   it('rol superadmin (no admin) → 403', async () => {
-    const token = makeToken(new Types.ObjectId().toString(), 'superadmin');
+    const token = makeToken(await enabledRandomTenantId(), 'superadmin');
     const res = await request(app).get('/api/kb/documents').set('Cookie', `token=${token}`);
     expect(res.status).toBe(403);
   });
 
   it('admin → 200 y solo ve los documentos de su tenant', async () => {
     const tenantA = new Types.ObjectId();
+    await enableTenantForTest(tenantA.toString());
     const tenantB = new Types.ObjectId();
+    await enableTenantForTest(tenantB.toString());
     await createDocument(tenantA, { titulo: 'Solo A', contenido: 'contenido de A' });
 
     const tokenB = makeToken(tenantB.toString(), 'admin');
@@ -62,6 +65,7 @@ describe('GET /api/kb/documents', () => {
 
   it('coordinador o asesor → 200: la configuración es de los tres roles (AUTH-05)', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     for (const subrol of ['coordinator', 'secretary']) {
       // Token emitido antes de AUTH-04: el subrol viejo se traduce a coordinador/asesor.
       const token = makeToken(tenantId.toString(), 'admin', subrol);
@@ -73,7 +77,7 @@ describe('GET /api/kb/documents', () => {
 
 describe('POST /api/kb/documents', () => {
   it('admin con datos válidos → 201 y estado pendiente', async () => {
-    const token = makeToken(new Types.ObjectId().toString(), 'admin');
+    const token = makeToken(await enabledRandomTenantId(), 'admin');
     const res = await request(app)
       .post('/api/kb/documents')
       .set('Cookie', [`token=${token}`, `csrfToken=${CSRF}`])
@@ -87,7 +91,7 @@ describe('POST /api/kb/documents', () => {
   });
 
   it('título de 400 caracteres → 201, y de 401 → 400 (HU-REP-05-V2)', async () => {
-    const token = makeToken(new Types.ObjectId().toString(), 'admin');
+    const token = makeToken(await enabledRandomTenantId(), 'admin');
     const crear = (titulo: string) =>
       request(app)
         .post('/api/kb/documents')
@@ -100,7 +104,7 @@ describe('POST /api/kb/documents', () => {
   });
 
   it('contenido vacío → 400', async () => {
-    const token = makeToken(new Types.ObjectId().toString(), 'admin');
+    const token = makeToken(await enabledRandomTenantId(), 'admin');
     const res = await request(app)
       .post('/api/kb/documents')
       .set('Cookie', [`token=${token}`, `csrfToken=${CSRF}`])
@@ -114,6 +118,7 @@ describe('POST /api/kb/documents', () => {
 describe('PATCH /api/kb/documents/:id', () => {
   it('admin edita el contenido de su documento → 200 y versión incrementada', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const doc = await createDocument(tenantId, { titulo: 'Editable', contenido: 'v1' });
     const token = makeToken(tenantId.toString(), 'admin');
 
@@ -131,6 +136,7 @@ describe('PATCH /api/kb/documents/:id', () => {
 
   it('primer llenado de un preset vacío → 200 y versión 1 (no incrementa)', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const preset = await createScoped(KbDocument, tenantId, {
       titulo: 'Información de la empresa',
       contenido: '',
@@ -156,6 +162,7 @@ describe('PATCH /api/kb/documents/:id', () => {
 
   it('guardar el mismo contenido → 200 sin subir de versión (HU-KB-06)', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const doc = await createDocument(tenantId, { titulo: 'Estable', contenido: 'texto estable' });
     const token = makeToken(tenantId.toString(), 'admin');
 
@@ -172,7 +179,9 @@ describe('PATCH /api/kb/documents/:id', () => {
 
   it('documento de otro tenant → 404', async () => {
     const tenantA = new Types.ObjectId();
+    await enableTenantForTest(tenantA.toString());
     const tenantB = new Types.ObjectId();
+    await enableTenantForTest(tenantB.toString());
     const doc = await createDocument(tenantA, { titulo: 'Solo A', contenido: 'v1' });
     const tokenB = makeToken(tenantB.toString(), 'admin');
 
@@ -187,6 +196,7 @@ describe('PATCH /api/kb/documents/:id', () => {
 
   it('contenido que excede 15.000 caracteres → 400, y 15.000 exactos → 200 (HU-REP-05-V2)', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const doc = await createDocument(tenantId, { titulo: 'Largo', contenido: 'v1' });
     const token = makeToken(tenantId.toString(), 'admin');
     const patch = (contenido: string) =>
@@ -203,7 +213,7 @@ describe('PATCH /api/kb/documents/:id', () => {
   });
 
   it('id con formato inválido → 400', async () => {
-    const token = makeToken(new Types.ObjectId().toString(), 'admin');
+    const token = makeToken(await enabledRandomTenantId(), 'admin');
     const res = await request(app)
       .patch('/api/kb/documents/no-es-un-objectid')
       .set('Cookie', [`token=${token}`, `csrfToken=${CSRF}`])
@@ -215,6 +225,7 @@ describe('PATCH /api/kb/documents/:id', () => {
 
   it('rol superadmin (no admin) → 403', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const doc = await createDocument(tenantId, { titulo: 'Protegido', contenido: 'v1' });
     const token = makeToken(tenantId.toString(), 'superadmin');
 
@@ -231,6 +242,7 @@ describe('PATCH /api/kb/documents/:id', () => {
 describe('DELETE /api/kb/documents/:id', () => {
   it('admin borra un documento de su propio tenant → 200', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const doc = await createDocument(tenantId, { titulo: 'Borrable', contenido: 'contenido' });
     const token = makeToken(tenantId.toString(), 'admin');
 
@@ -245,6 +257,7 @@ describe('DELETE /api/kb/documents/:id', () => {
 
   it('documento obligatorio → 400, aunque la UI ya esconda el botón (HU-KB-06)', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const obligatorio = await createScoped(KbDocument, tenantId, {
       titulo: 'Información de la empresa',
       contenido: 'misión y visión',
@@ -267,7 +280,9 @@ describe('DELETE /api/kb/documents/:id', () => {
 
   it('documento de otro tenant → 404 (no se filtra existencia entre tenants)', async () => {
     const tenantA = new Types.ObjectId();
+    await enableTenantForTest(tenantA.toString());
     const tenantB = new Types.ObjectId();
+    await enableTenantForTest(tenantB.toString());
     const doc = await createDocument(tenantA, { titulo: 'Solo A', contenido: 'contenido' });
     const tokenB = makeToken(tenantB.toString(), 'admin');
 
@@ -280,7 +295,7 @@ describe('DELETE /api/kb/documents/:id', () => {
   });
 
   it('id con formato inválido → 400', async () => {
-    const token = makeToken(new Types.ObjectId().toString(), 'admin');
+    const token = makeToken(await enabledRandomTenantId(), 'admin');
     const res = await request(app)
       .delete('/api/kb/documents/no-es-un-objectid')
       .set('Cookie', [`token=${token}`, `csrfToken=${CSRF}`])
@@ -291,6 +306,7 @@ describe('DELETE /api/kb/documents/:id', () => {
 
   it('rol superadmin (no admin) → 403', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const doc = await createDocument(tenantId, { titulo: 'Protegido', contenido: 'contenido' });
     const token = makeToken(tenantId.toString(), 'superadmin');
 
@@ -320,6 +336,7 @@ describe('estructura en el borde HTTP (HU-KB-07)', () => {
 
   it('POST con estructura → 201, la devuelve y el GET la lista', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const token = makeToken(tenantId.toString(), 'admin');
 
     const res = await post(token, { titulo: 'Empresa', contenido: 'Nombre: Acme', estructura });
@@ -332,6 +349,7 @@ describe('estructura en el borde HTTP (HU-KB-07)', () => {
 
   it('PATCH con estructura → 200 y la devuelve', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const doc = await createDocument(tenantId, { titulo: 'Empresa', contenido: 'v1' });
     const token = makeToken(tenantId.toString(), 'admin');
 
@@ -347,6 +365,7 @@ describe('estructura en el borde HTTP (HU-KB-07)', () => {
 
   it('sobre inválido → 400 (falta `adicional`, y `schemaVersion: 0`)', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const token = makeToken(tenantId.toString(), 'admin');
 
     const sinAdicional = await post(token, {
@@ -366,6 +385,7 @@ describe('estructura en el borde HTTP (HU-KB-07)', () => {
 
   it('estructura que supera el tope de tamaño → 400', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const token = makeToken(tenantId.toString(), 'admin');
 
     const gorda = {
@@ -382,6 +402,7 @@ describe('estructura en el borde HTTP (HU-KB-07)', () => {
 
   it('un documento sin estructura recorre create/list/update igual que antes', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const token = makeToken(tenantId.toString(), 'admin');
 
     const creado = await post(token, { titulo: 'Libre', contenido: 'Texto suelto' });
@@ -401,7 +422,9 @@ describe('estructura en el borde HTTP (HU-KB-07)', () => {
 
   it('cross-tenant: PATCH con estructura sobre un documento ajeno → 404 y no lo toca', async () => {
     const tenantA = new Types.ObjectId();
+    await enableTenantForTest(tenantA.toString());
     const tenantB = new Types.ObjectId();
+    await enableTenantForTest(tenantB.toString());
     const doc = await createDocument(tenantA, {
       titulo: 'Solo A',
       contenido: 'Nombre: Acme',

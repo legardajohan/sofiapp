@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { Types } from 'mongoose';
@@ -69,6 +70,7 @@ describe('HU-MARK-07 — contrato HTTP', () => {
       slug: `e-${t}`,
       contacto: { email: 'a@e.com', telefono: '1' },
     });
+    await enableTenantForTest(t);
     await createScoped(MetaIntegration, tenantId, {
       canal: 'whatsapp',
       wabaId: 'waba-1',

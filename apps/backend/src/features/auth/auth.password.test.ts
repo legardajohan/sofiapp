@@ -1,4 +1,5 @@
 import { vi, describe, it, expect } from 'vitest';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 import { Types } from 'mongoose';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
@@ -66,6 +67,7 @@ describe('PATCH /api/auth/me/password — AUTH-05 CA-10', () => {
   });
 
   it('el principal también la cambia; el reset de gestión sobre uno mismo sigue en 409', async () => {
+    await enableTenantForTest(tenantId);
     const p = await crearUsuario(tenantId, { esPrincipal: true, password: 'actual-123' });
     const t = tokenDe(p);
     expect((await llamar(app, 'post', `/api/users/${p.id}/password`, t, { password: '12345678' })).status).toBe(409);

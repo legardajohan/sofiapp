@@ -48,11 +48,11 @@ describe('CookieCsrfTransport', () => {
     expect(events).toHaveLength(1);
   });
 
-  it('403 TENANT_SUSPENDED emits access-unavailable', async () => {
-    const { transport, events } = setup(() => ({ status: 403, body: { code: 'TENANT_SUSPENDED', message: 'x' } }));
+  it('402 SUBSCRIPTION_REQUIRED emits access-unavailable', async () => {
+    const { transport, events } = setup(() => ({ status: 402, body: { code: 'SUBSCRIPTION_REQUIRED', message: 'x' } }));
     const error: unknown = await transport.request({ method: 'GET', path: '/auth/me' }).catch((e: unknown) => e);
-    expect(isApiError(error) && error.code).toBe('TENANT_SUSPENDED');
-    expect(events).toEqual([{ type: 'access-unavailable', code: 'TENANT_SUSPENDED' }]);
+    expect(isApiError(error) && error.code).toBe('SUBSCRIPTION_REQUIRED');
+    expect(events).toEqual([{ type: 'access-unavailable', code: 'SUBSCRIPTION_REQUIRED' }]);
   });
 
   it("errors carry the API message; without one the caller's fallback is used", async () => {

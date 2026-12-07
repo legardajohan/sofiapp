@@ -55,6 +55,45 @@ export interface EventoProveedor {
 
 export type ResultadoVerificacion = { valido: true; evento: EventoProveedor } | { valido: false };
 
+// ─── HU-BILL-04: payment sources (ADR 0026) ──────────────────────────────────────────
+
+export const PAYMENT_SOURCE_STATUSES = ['AVAILABLE', 'PENDING', 'DECLINED', 'ERROR', 'VOIDED'] as const;
+export type PaymentSourceStatus = (typeof PAYMENT_SOURCE_STATUSES)[number];
+
+/** Wompi's acceptance tokens (`GET /merchants/info`), required to create a payment source. */
+export interface PaymentSourceAcceptance {
+  acceptanceToken: string;
+  personalDataAuthToken: string;
+}
+
+export interface ProviderPaymentSourceCard {
+  /** Only to derive the brand; never persisted. */
+  bin: string | null;
+  last4: string | null;
+  expMonth: number | null;
+  expYear: number | null;
+  /** Only if Wompi ever sends it (not documented). */
+  brand: string | null;
+}
+
+export interface ProviderPaymentSource {
+  /** Wompi returns a number; kept as a string. */
+  id: string;
+  /** `null` = status unknown to SofiApp. */
+  status: PaymentSourceStatus | null;
+  providerStatus: string;
+  card: ProviderPaymentSourceCard | null;
+}
+
+export interface ChargePaymentSourceParams {
+  paymentSourceId: string;
+  reference: string;
+  amountInCents: number;
+  currency: 'COP';
+  customerEmail: string;
+  recurrent: boolean;
+}
+
 export interface IPaymentProvider {
   readonly nombre: 'wompi' | 'stub';
   crearIntento(params: CrearIntentoParams): Promise<DatosCheckout>;
@@ -64,4 +103,14 @@ export interface IPaymentProvider {
   buscarPorReferencia(reference: string): Promise<TransaccionProveedor | null>;
   /** Síncrona y pura: no hace red. */
   verificarEvento(body: unknown, checksumCabecera?: string): ResultadoVerificacion;
+  /** POST, never retried. */
+  createPaymentSource(
+    token: string,
+    customerEmail: string,
+    acceptance: PaymentSourceAcceptance,
+  ): Promise<ProviderPaymentSource>;
+  /** GET, retried like the other reads. */
+  getPaymentSource(id: string): Promise<ProviderPaymentSource>;
+  /** POST, never retried. Returns the transaction as Wompi created it (usually PENDING). */
+  chargePaymentSource(params: ChargePaymentSourceParams): Promise<TransaccionProveedor>;
 }

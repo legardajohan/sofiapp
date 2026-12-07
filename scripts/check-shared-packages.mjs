@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// MOB-03 (ADR 0025 D2, D6): `@sofiapp/core` and `@sofiapp/api-client` run on the web and on React
+// MOB-03 (ADR 0027 D2, D6): `@sofiapp/core` and `@sofiapp/api-client` run on the web and on React
 // Native, and never carry billing to the mobile bundle. Fails if their source uses a platform API
 // or imports billing or the root of `@sofiapp/shared` (which exports billing).
 //

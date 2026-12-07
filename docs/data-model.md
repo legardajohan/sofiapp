@@ -120,7 +120,13 @@
   vigenciaHasta: Date | null,
   origen: "pago" | "manual" | null,
   ultimoPagoId: ObjectId | null,  // ref Payment
-  renovacionAutomatica: Boolean,  // default false; reservado para HU-BILL-04
+  renovacionAutomatica: Boolean,  // default false; switch «Cobro automático» (HU-BILL-04, ADR 0026).
+                                  // Solo true con una payment_method activa; borrar la tarjeta lo apaga
+  renewalIssue: {                 // ADR 0026 §9: motivo por el que el barrido NO creó el cobro
+    code: "price_missing" | "plan_inactive",   // sin precio para el periodo vigente | plan inactivo
+    detectedAt: Date
+  } | null,                       // default null; se limpia al crear un cobro de renovación o al
+                                  // aprobarse un pago de la suscripción
   activatedBy: ObjectId | null,   // ref User; superadmin en activación manual, null si fue por pago (HU-BILL-03)
   activatedAt: Date | null,       // cuándo se activó o renovó por última vez
   planChangedBy: ObjectId | null, // ref User (superadmin) del último «Cambiar plan» (ADR 0024, HU-SAAS-05)
@@ -139,6 +145,10 @@
 > sin cambiar nada más de la suscripción ni el `estado` del tenant. «Cambiar plan» del superadmin
 > (HU-SAAS-05) solo reescribe `planId`, `planVersion` y la fotografía contratada del tenant, y anota
 > `planChangedBy`/`planChangedAt`; sin documento responde 409 (ADR 0024).
+> **Renovación (HU-BILL-04, ADR 0026):** el barrido `subscription-renewal` lee cross-tenant las
+> `activa` con `renovacionAutomatica: true` y `vigenciaHasta` a `RENEWAL_DAYS_BEFORE` días o menos,
+> proyectando solo `{ _id, tenantId }` (mismo índice `{ estado, vigenciaHasta }`). Nunca cambia
+> `planId` ni `periodo`.
 
 ## payments  (intentos de pago — HT-PAY-04, ADR 0021)
 ```js
@@ -157,7 +167,8 @@
   estado: "PENDIENTE" | "APROBADO" | "RECHAZADO" | "ANULADO" | "ERROR" | "EXPIRADO",
   metodo: String | null,          // CARD, PSE, NEQUI…
   detalleProveedor: String | null,        // máx. 500
-  aceptaciones: {                 // términos y Habeas Data de SofiApp (ADR 0024)
+  aceptaciones: {                 // términos y Habeas Data de SofiApp (ADR 0024). Obligatorio salvo
+                                  // en origin "renewal" (HU-BILL-04): ahí está AUSENTE
     versionTerminosSofi, versionPoliticaDatos, aceptadoEn: Date, ip: String,
     tokenAceptacionWompi?, tokenDatosPersonalesWompi?   // opcionales desde ADR 0024: la aceptación de
                                   // Wompi la recoge su Widget; solo los traen los pagos anteriores
@@ -172,15 +183,67 @@
   intentadoPor: ObjectId,         // ref User (usuario principal, AUTH-05)
   finalizadoEn: Date | null,
   origenTransicion: "webhook" | "conciliacion" | "consulta" | null,
+  // ADR 0026 (HU-BILL-04): cobro automático. Campos nuevos en inglés (regla 8).
+  origin: "checkout" | "renewal", // default "checkout"; los pagos anteriores se leen como "checkout"
+  renewalFor: Date | null,        // solo renewal: la vigenciaHasta que se renueva (identifica el ciclo)
+  renewalAttempt: 1 | 2 | null,   // solo renewal: 1 = cobro, 2 = único reintento tras cualquier final
+                                  // no aprobado (RECHAZADO, ERROR, EXPIRADO o ANULADO)
+  paymentMethodId: ObjectId | null,   // solo renewal: ref PaymentMethod con la que se cobró
   createdAt, updatedAt
 }
 // Índices: { reference: 1 } unique · { providerTransactionId: 1 } unique parcial ($type: string)
 //          { tenantId: 1, createdAt: -1 }
 //          { tenantId: 1, estado: 1 } UNIQUE parcial { estado: 'PENDIENTE' } (un PENDIENTE por tenant)
 //          { estado: 1, expiraEn: 1 }  (barrido de HT-PAY-03; cross-tenant, no empieza por tenantId)
+//          { tenantId: 1, renewalFor: 1, renewalAttempt: 1 } UNIQUE parcial { origin: 'renewal' }
+//              (un cobro por intento y ciclo: dos workers nunca cobran dos veces, ADR 0026 §7)
 ```
 > Los estados terminales son inmutables: la transición es una escritura condicional sobre
 > `estado: 'PENDIENTE'`. `amountInCents` y `precio.*` salen del mismo string COP con `decimal.js`.
+> Un pago `renewal` cobra el mismo plan y periodo de la suscripción al precio actual (snapshot en
+> `precio`), y se confirma por el mismo camino que un `checkout` (`aplicarTransaccionProveedor`). El
+> **Detalle del pago `renewal` (HU-BILL-04):** `expiraEn` = creación + 60 min (constante
+> `RENEWAL_PAYMENT_TTL_MINUTES`: supera con holgura el timeout del `POST` y libera pronto el índice de un
+> solo `PENDIENTE`); `intentadoPor` = `createdBy` de la tarjeta con la que se cobra; `aceptaciones`
+> **ausente** (el cobro se apoya en la autorización recurrente de la tarjeta, enlazada por
+> `paymentMethodId` → `payment_methods.acceptance`; copiar las del último pago inventaría una
+> aceptación); `fiscalData` = copia del perfil fiscal vigente al crear el pago, como el `checkout`. Un
+> `POST` a Wompi fallido deja el pago `PENDIENTE` y la conciliación lo expira tras `expiraEn`; ese
+> `EXPIRADO` cuenta como fallo para el reintento. Un intento manual nunca reutiliza ni expira un
+> `renewal` `PENDIENTE` (409).
+
+## payment_methods  (tarjeta guardada para el cobro automático — HU-BILL-04, ADR 0026)
+```js
+{
+  _id: ObjectId,
+  tenantId: ObjectId,             // required + index; solo por el repositorio scoped
+  provider: "wompi",
+  type: "CARD",                   // solo tarjetas (Nequi, PSE y Bancolombia fuera de alcance)
+  providerPaymentSourceId: String,    // id de la fuente en Wompi (POST /v1/payment_sources)
+  brand: String,                  // marca que reporta Wompi (VISA, MASTERCARD)
+  last4: String,                  // 4 dígitos
+  expMonth: Number | null,        // 1–12, si Wompi lo devuelve (aviso de tarjeta por vencer)
+  expYear: Number | null,         // 4 dígitos, si Wompi lo devuelve
+  status: "active" | "removed",
+  acceptance: {                   // ADR 0026 §3; evidencia del consentimiento
+    recurringVersion: String,     // LEGAL_RECURRING_VERSION aceptada
+    acceptedAt: Date,
+    ip: String,                   // req.ip (TRUST_PROXY_HOPS)
+    wompiAcceptanceToken: String,       // acceptance_token enviado a Wompi (obligatorio aquí)
+    wompiPersonalDataAuthToken: String  // accept_personal_auth enviado a Wompi (obligatorio aquí)
+  },
+  createdBy: ObjectId,            // ref User (usuario principal)
+  removedAt: Date | null,
+  removedBy: ObjectId | null,     // ref User
+  createdAt, updatedAt
+}
+// Índices: { tenantId: 1, status: 1 } UNIQUE parcial { status: 'active' } (una activa por tenant)
+//          { providerPaymentSourceId: 1 } unique
+```
+> **Nunca** se guarda el token de la tarjeta (`tok_…`), el número, el CVC, el titular ni el cuerpo de
+> la respuesta de Wompi. Guardar una tarjeta nueva marca la anterior `removed` en la misma
+> transacción. Borrar es lógico (`removed`) y apaga `subscriptions.renovacionAutomatica` en la misma
+> transacción. El aviso de «tarjeta vence antes del próximo cobro» se deriva al leer, no se guarda.
 
 ## invoices  (factura electrónica DIAN de cada pago aprobado — HU-BILL-07)
 ```js
@@ -288,7 +351,7 @@
 > Desde MOB-01, escribir aquí (`revokeUserSessions`) también revoca los `refresh_tokens` del usuario.
 > Desde MOB-02 también borra sus `device_tokens`, en la misma transacción.
 
-### `refresh_tokens` (MOB-01, ADR 0025)
+### `refresh_tokens` (MOB-01, ADR 0027)
 
 ```js
 {
@@ -312,7 +375,7 @@
 > `jti`). Rotar es una escritura condicional (`usedAt: null`, `revokedAt: null`): reusar un token
 > usado revoca toda su `family`.
 
-### `device_tokens` (MOB-02, ADR 0025 D8)
+### `device_tokens` (MOB-02, ADR 0027 D8)
 
 ```js
 {

@@ -1,5 +1,5 @@
 import { createApiError, NETWORK_MESSAGE, TIMEOUT_MESSAGE } from './errors.js';
-import { isTenantSuspended, type AccessEventListener } from './access-events.js';
+import { isSubscriptionRequired, type AccessEventListener } from './access-events.js';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -12,7 +12,7 @@ export interface HttpRequest {
   authenticated?: boolean;
 }
 
-/** The single way api-client talks to the API (ADR 0025 D3). */
+/** The single way api-client talks to the API (ADR 0027 D3). */
 export interface HttpTransport {
   request<T>(req: HttpRequest): Promise<T>;
 }
@@ -103,11 +103,11 @@ export async function sendRequest(
   }
 }
 
-/** Turns a raw answer into the result: 2xx → body; otherwise `ApiError` (and the suspension event). */
+/** Turns a raw answer into the result: 2xx → body; otherwise `ApiError` (and the access event). */
 export function settle<T>(options: BaseTransportOptions, res: RawResponse): T {
   if (res.status >= 200 && res.status < 300) return res.data as T;
-  if (isTenantSuspended(res.status, res.data)) {
-    options.onAccessEvent?.({ type: 'access-unavailable', code: 'TENANT_SUSPENDED' });
+  if (isSubscriptionRequired(res.status, res.data)) {
+    options.onAccessEvent?.({ type: 'access-unavailable', code: 'SUBSCRIPTION_REQUIRED' });
   }
   throw createApiError(res.status, res.data);
 }

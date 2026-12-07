@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   authorizeRolEmpresa,
@@ -24,6 +25,7 @@ router.post(
   '/answer',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   aiRoles,
   validate(aiAnswerSchema),
   asyncHandler(aiAnswerController),
@@ -33,6 +35,7 @@ router.get(
   '/assistant',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   aiRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(getAssistantSchema),
@@ -43,6 +46,7 @@ router.put(
   '/assistant',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   aiRoles,
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(updateAssistantSchema),

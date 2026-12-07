@@ -4,7 +4,18 @@ import { createAttempt, getAttemptStatus, listPayments } from './billing-attempt
 import { getFiscalProfile, saveFiscalProfile } from './billing-fiscal-profile.service.js';
 import { getTerms } from './billing-terms.service.js';
 import { getTenantSubscription } from './billing-subscription.service.js';
-import type { CreateAttemptDTO, SaveFiscalProfileDTO } from './billing.types.js';
+import {
+  getPaymentMethodView,
+  removePaymentMethod,
+  savePaymentMethod,
+} from './payment-method.service.js';
+import { setAutoRenew } from './auto-renew.service.js';
+import type {
+  CreateAttemptDTO,
+  SaveFiscalProfileDTO,
+  SavePaymentMethodDTO,
+  SetAutoRenewDTO,
+} from './billing.types.js';
 
 // Thin controllers: `tenantId` ALWAYS comes from the token (rule 2).
 
@@ -46,4 +57,29 @@ export async function getAttemptStatusController(req: Request, res: Response): P
 export async function listPaymentsController(req: Request, res: Response): Promise<void> {
   const { page, limit } = req.validatedQuery as { page: number; limit: number };
   res.json(await listPayments(req.user!.tenantId!.toString(), page, limit));
+}
+
+// ─── HU-BILL-04 ──────────────────────────────────────────────────────────────────────
+
+export async function getPaymentMethodController(req: Request, res: Response): Promise<void> {
+  res.json(await getPaymentMethodView(req.user!.tenantId!.toString()));
+}
+
+export async function savePaymentMethodController(req: Request, res: Response): Promise<void> {
+  const card = await savePaymentMethod(
+    req.user!.tenantId!.toString(),
+    { userId: req.user!.sub, ip: req.ip ?? 'unknown' },
+    req.body as SavePaymentMethodDTO,
+  );
+  res.status(201).json(card);
+}
+
+export async function removePaymentMethodController(req: Request, res: Response): Promise<void> {
+  await removePaymentMethod(req.user!.tenantId!.toString(), req.user!.sub);
+  res.status(204).end();
+}
+
+export async function setAutoRenewController(req: Request, res: Response): Promise<void> {
+  const { enabled } = req.body as SetAutoRenewDTO;
+  res.json(await setAutoRenew(req.user!.tenantId!.toString(), enabled));
 }

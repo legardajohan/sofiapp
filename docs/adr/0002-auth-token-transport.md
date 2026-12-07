@@ -41,7 +41,7 @@ cookie ambiental, no requiere CSRF.
 - Afecta a: `apps/frontend/CLAUDE.md` (apiClient), `docs/api-contract.md` §2, y el feature de auth
   `AUTH-01`.
 
-## Actualización MOB-01 (2026-12-03, ADR 0025)
+## Actualización MOB-01 (2026-12-03, ADR 0027)
 
 El Bearer prometido para la app móvil se implementa así:
 

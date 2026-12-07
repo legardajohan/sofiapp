@@ -12,9 +12,8 @@ export interface CreateTenantPayload {
   slug: string;
   nit?: string;
   contacto: { email: string; telefono: string };
-  /** Creating with a plan activates it: the period is mandatory (HU-SAAS-05). */
-  plan?: AssignPlanPayload;
-  adminUser?: IAdminUserPayload;
+  /** HU-SAAS-06: the company is born without a plan; the principal user is mandatory. */
+  adminUser: IAdminUserPayload;
 }
 
 export interface UpdateTenantPayload {
@@ -31,8 +30,6 @@ export interface AssignPlanPayload {
 }
 
 export type IAssignPlanResponse = ITenant & { subscription: IAdminSubscription };
-
-export type ICreateTenantResponse = ITenant & { subscription: IAdminSubscription | null };
 
 /** «Cambiar plan» (HU-SAAS-05): only the plan travels; period and validity are kept. */
 export interface ChangePlanPayload {

@@ -1,7 +1,7 @@
 packages:
   - 'apps/*'
   - 'packages/*'
-# One version of React and TanStack Query for web and mobile (MOB-03, ADR 0025).
+# One version of React and TanStack Query for web and mobile (MOB-03, ADR 0027).
 catalog:
   react: ^19.0.0
   react-dom: ^19.0.0

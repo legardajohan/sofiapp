@@ -166,11 +166,11 @@ describe('BearerTransport', () => {
     expect(events).toEqual([{ type: 'session-ended', reason: 'expired' }]);
   });
 
-  it('403 TENANT_SUSPENDED emits access-unavailable and does not refresh', async () => {
-    const { fetch, calls } = fakeFetch(() => ({ status: 403, body: { code: 'TENANT_SUSPENDED' } }));
+  it('402 SUBSCRIPTION_REQUIRED emits access-unavailable and does not refresh', async () => {
+    const { fetch, calls } = fakeFetch(() => ({ status: 402, body: { code: 'SUBSCRIPTION_REQUIRED' } }));
     const { transport, events } = transportFor(fetch, memoryStore('access-1', 'refresh-1'));
     await expect(transport.request({ method: 'GET', path: '/a' })).rejects.toSatisfy(isApiError);
     expect(calls.filter(isRefresh)).toHaveLength(0);
-    expect(events).toEqual([{ type: 'access-unavailable', code: 'TENANT_SUSPENDED' }]);
+    expect(events).toEqual([{ type: 'access-unavailable', code: 'SUBSCRIPTION_REQUIRED' }]);
   });
 });

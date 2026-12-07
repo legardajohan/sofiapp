@@ -1,5 +1,5 @@
 // `@sofiapp/shared/auth` (MOB-03): what `core` and `api-client` may import from `shared`.
-// Never billing (ADR 0025 D6).
+// Never billing (ADR 0027 D6).
 export { USER_ROLES, COMPANY_ROLES, MOBILE_PLATFORMS } from './roles.js';
 export type { UserRole, CompanyRole, MobilePlatform } from './roles.js';
 export {
@@ -14,8 +14,9 @@ export type {
   RefreshTokenRequest,
   ChangeOwnPasswordRequest,
   ISessionUser,
+  ISessionProfile,
   IMobileTokens,
   IMobileLoginResponse,
 } from './auth.schemas.js';
-export { TENANT_SUSPENDED } from '../access-errors.js';
+export { SUBSCRIPTION_REQUIRED_CODE } from '../access-errors.js';
 export type { AccessErrorCode } from '../access-errors.js';

@@ -1,4 +1,4 @@
-import { vi, describe, it, expect } from 'vitest';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { Types } from 'mongoose';
 import request from 'supertest';
 import { AuditEvent } from '../audit/audit.model.js';
@@ -7,6 +7,7 @@ import { Plan } from '../plan/plan.model.js';
 import { Tenant } from '../tenant/tenant.model.js';
 import { UserModel } from './user.model.js';
 import { crearClienteAsignado, crearUsuario, llamar, tokenDe } from './user.test-helpers.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 // AUTH-05, criterios 11 y 14: borrado lógico y uso del plan.
 vi.mock('../../realtime/realtime.publisher.js', () => ({ publishRealtime: vi.fn(), subscribeRealtime: vi.fn() }));
@@ -27,11 +28,16 @@ async function tenantConPlan(limites: { usuarios: number; administradores: numbe
   const t = await Tenant.create({
     nombre: 'Cupo', slug, contacto: { email: 'c@t.com', telefono: '3000000000' }, estado: 'activo', planId: plan._id,
   });
+  await enableTenantForTest(t._id.toString());
   return t._id.toString();
 }
 
 describe('Eliminar usuario (borrado lógico) — AUTH-05 CA-11', () => {
   const tenantId = new Types.ObjectId().toString();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantId);
+  });
 
   it('a sí mismo → 409; al principal → 403', async () => {
     const principal = await crearUsuario(tenantId, { esPrincipal: true });
@@ -125,6 +131,7 @@ describe('Eliminar usuario (borrado lógico) — AUTH-05 CA-11', () => {
 describe('GET /api/users/cupo — AUTH-05 CA-14', () => {
   it('sin plan: límites null; cuenta usuarios activos y administradores', async () => {
     const tenantId = new Types.ObjectId().toString();
+    await enableTenantForTest(tenantId);
     const principal = await crearUsuario(tenantId, { esPrincipal: true });
     await crearUsuario(tenantId, { rolEmpresa: 'asesor' });
     await crearUsuario(tenantId, { rolEmpresa: 'asesor', activo: false });

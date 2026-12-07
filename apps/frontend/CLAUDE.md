@@ -97,7 +97,18 @@ cerrado.
   montar layout: solo se agrega como ruta hija y, si aplica, una entrada en `nav-config.ts`.
   - **Aviso de facturación (HU-BILL-09):** `BillingNoticeBanner` vive en `AppLayout`, antes de `<main>`;
     solo para el usuario principal (`admin` + `esPrincipal`), oculto en `/settings/billing/**` y
-    descartable por pestaña (`sessionStorage`). No bloquea nada.
+    descartable por pestaña (`sessionStorage`). No bloquea nada, y se oculta mientras haya bloqueo.
+  - **Bloqueo por falta de pago (HU-BILL-11, ADR 0025 §6):** `AppLayout` decide con
+    `resolveSubscriptionGate` (`features/billing/lib/subscription-gate.ts`) leyendo
+    `subscriptionRequired` de `GET /auth/me` (`useSession()`, clave `['auth','me']`; **no** de
+    `/billing/subscription`). Estados: `loading` (`Loading`), `open`, `locked-principal` y
+    `locked-member`. El principal bloqueado ve un shell reducido: `RequireCurrentSubscription`
+    redirige todo lo que no sea Facturación a `/settings/billing?plans=open`, y el sidebar pinta
+    `aria-disabled` con tooltip todo ítem sin `allowedWithoutSubscription` en `nav-config.ts`. Con el
+    bloqueo **no se montan** el socket de sesión, el latido, la campana, `RecordatoriosStack`,
+    `GestionPendienteDialogs` ni `BillingNoticeBanner` (sus endpoints responden 402). El no principal
+    ve `SubscriptionRequiredScreen`. Es solo presentación: el bloqueo real es el 402 del backend.
+  - El `QueryClient` vive en `src/lib/query-client.ts` (no reintenta un 402 `SUBSCRIPTION_REQUIRED`).
 - **Login y loader (CSS aislado, no UI kit):** `src/features/auth/**` (incluye
   `SofiAppLogin.{tsx,css}` y `SofiAppWelcomeLoader.{tsx,css}`, con CSS aislado por
   `#sofiapp-login-wrapper` / `#sofiapp-loader-wrapper`) y `src/components/Loading.tsx` **no usan el
@@ -112,7 +123,8 @@ cerrado.
 - Todo el tráfico al API pasa por `src/api/apiClient.ts` (axios), **salvo los features ya
   extraídos a `@sofiapp/api-client`** (MOB-03: auth y sesión), que van por `src/api/auth-client.ts`
   (`CookieCsrfTransport` sobre `fetch`). Los dos comparten `API_BASE_URL`, cookies, CSRF
-  (`src/api/cookies.ts`) y la regla del 401 (solo cierra una sesión `authenticated`). La convivencia
+  (`src/api/cookies.ts`), la regla del 401 (solo cierra una sesión `authenticated`) y la del 402
+  `SUBSCRIPTION_REQUIRED` (`notifySubscriptionRequired()`, nunca cierra la sesión). La convivencia
   es temporal y por feature: un feature usa uno u otro, nunca ambos. Los errores de los extraídos
   son `ApiError` (`isApiError`, `apiErrorMessage` de `@sofiapp/api-client`), no `AxiosError`.
 - La lógica compartida con el móvil (roles, formato, moneda, agenda, grupos de usuarios) se importa
@@ -123,7 +135,9 @@ cerrado.
   token**; el cliente nunca lo envía aparte. (Ver `docs/adr/0002-auth-token-transport.md`.)
 - **CSRF (double-submit):** el backend deja una cookie legible `csrfToken`; el `apiClient` la
   reenvía en el header `X-CSRF-Token` en métodos mutadores (POST/PUT/PATCH/DELETE).
-- Interceptor de respuesta: `401 → logout()`.
+- Interceptor de respuesta (`onResponseError`): `401 → logout()`; `402 SUBSCRIPTION_REQUIRED` →
+  `notifySubscriptionRequired()` (el layout revalida `['auth','me']` y, si es el principal,
+  `['billing','subscription']`), **nunca** cierra la sesión.
 
 - **Rutas SIN el prefijo `/api`.** `baseURL` ya lo incluye (ver abajo): todo `apiClient.get/post/
   patch/delete(...)` recibe la ruta relativa al recurso, **nunca** empezando en `/api`.
@@ -147,11 +161,16 @@ apiClient.interceptors.request.use((c) => {
   }
   return c;
 });
-apiClient.interceptors.response.use(r => r, (e) => {
+export function onResponseError(e: unknown): Promise<never> {
   // Solo forzar logout+redirect si había sesión autenticada (evita bucle de reload en el probe /auth/me sin sesión).
-  if (e.response?.status === 401 && useAuthStore.getState().status === 'authenticated') useAuthStore.getState().logout();
+  if (axios.isAxiosError(e) && e.response?.status === 401 && useAuthStore.getState().status === 'authenticated') {
+    useAuthStore.getState().logout();
+  } else if (isSubscriptionRequiredError(e)) {
+    notifySubscriptionRequired();   // ADR 0025 §6: revalidar, nunca cerrar sesión
+  }
   return Promise.reject(e);
-});
+}
+apiClient.interceptors.response.use((r) => r, onResponseError);
 ```
 
 > La app **móvil** (Fase 4) no usa cookies: se autentica con `Authorization: Bearer <token>`.

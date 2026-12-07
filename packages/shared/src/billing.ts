@@ -7,6 +7,12 @@
 export const PERIODOS_COBRO = ['mensual', 'trimestral', 'semestral', 'anual'] as const;
 export type PeriodoCobro = (typeof PERIODOS_COBRO)[number];
 
+/**
+ * Minimum charge price per period, in COP with VAT included (HU-SAAS-06). Applies to every period
+ * that has a price. Business floor set by Johan so a price loaded in USD never reaches Wompi.
+ */
+export const MIN_PLAN_PRICE_COP = 10_000;
+
 export const MESES_POR_PERIODO_COBRO: Readonly<Record<PeriodoCobro, number>> = {
   mensual: 1,
   trimestral: 3,
@@ -36,6 +42,10 @@ export type EstadoPagoTerminal = (typeof ESTADOS_PAGO_TERMINALES)[number];
 
 export const ESTADOS_SUSCRIPCION = ['sin_plan', 'activa', 'vencida'] as const;
 export type EstadoSuscripcion = (typeof ESTADOS_SUSCRIPCION)[number];
+
+/** Stable `code` of the 402 returned when the tenant is not enabled (ADR 0025 §4). Defined with the
+ * access codes so mobile and the shared client packages read it without billing (ADR 0027 D6). */
+export { SUBSCRIPTION_REQUIRED_CODE } from './access-errors.js';
 
 export const ORIGENES_SUSCRIPCION = ['pago', 'manual'] as const;
 export type OrigenSuscripcion = (typeof ORIGENES_SUSCRIPCION)[number];

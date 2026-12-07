@@ -24,7 +24,7 @@ const router = Router();
 
 router.post('/login', validate(loginSchema), asyncHandler(loginController));
 
-// MOB-01 (ADR 0025): public routes. The tenant comes from the email (login, ADR 0003) or from the
+// MOB-01 (ADR 0027): public routes. The tenant comes from the email (login, ADR 0003) or from the
 // server-signed refresh token (refresh, logout); never from the body.
 router.post(
   '/mobile/login',

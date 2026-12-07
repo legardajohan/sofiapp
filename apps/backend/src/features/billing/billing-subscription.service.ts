@@ -4,6 +4,7 @@ import { obtenerSuscripcion } from './subscription.service.js';
 import { buildCatalogPlan, CATALOG_PLAN_SELECT } from './billing-catalog.service.js';
 import type { CatalogPlanLean } from './billing-catalog.service.js';
 import { computeDaysRemaining } from './billing-plan-rules.js';
+import { getRenewalStatus } from './renewal.service.js';
 import type { ICatalogPlan, ITenantSubscriptionResponse } from './billing.types.js';
 
 /** Card of the contracted plan; shown even if the plan is no longer active (global catalog, no scope). */
@@ -30,5 +31,8 @@ export async function getTenantSubscription(
     pendingReactivation,
     plan: contracted?.card ?? null,
     daysRemaining: computeDaysRemaining(subscription, now),
+    // HU-BILL-04: what the billing screen needs to show the automatic renewal.
+    autoRenew: subscription.renovacionAutomatica,
+    renewal: await getRenewalStatus(tenantId),
   };
 }

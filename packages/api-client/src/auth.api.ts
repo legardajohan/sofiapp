@@ -1,6 +1,7 @@
 import type {
   ChangeOwnPasswordRequest,
   IMobileLoginResponse,
+  ISessionProfile,
   ISessionUser,
   LoginRequest,
   MobileLoginRequest,
@@ -10,7 +11,8 @@ import type { HttpTransport } from './transport.js';
 export interface AuthApi {
   /** Web login: the API sets the session cookies and returns the session. */
   login(dto: LoginRequest): Promise<ISessionUser>;
-  me(): Promise<ISessionUser>;
+  /** Session plus `subscriptionRequired` (ADR 0025 §6). */
+  me(): Promise<ISessionProfile>;
   logout(): Promise<void>;
   changeOwnPassword(dto: ChangeOwnPasswordRequest): Promise<void>;
   /** Mobile login (MOB-01): tokens in the body. The app stores them in its `TokenStore`. */
@@ -23,7 +25,7 @@ export interface AuthApi {
 export function createAuthApi(transport: HttpTransport): AuthApi {
   return {
     login: (dto) => transport.request<ISessionUser>({ method: 'POST', path: '/auth/login', body: dto, authenticated: false }),
-    me: () => transport.request<ISessionUser>({ method: 'GET', path: '/auth/me' }),
+    me: () => transport.request<ISessionProfile>({ method: 'GET', path: '/auth/me' }),
     logout: () => transport.request<void>({ method: 'POST', path: '/auth/logout' }),
     changeOwnPassword: (dto) => transport.request<void>({ method: 'PATCH', path: '/auth/me/password', body: dto }),
     mobileLogin: (dto) =>

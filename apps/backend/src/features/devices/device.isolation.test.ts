@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { describe, it, expect, vi } from 'vitest';
 import { Types } from 'mongoose';
-import { Tenant } from '../tenant/tenant.model.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 import { processPushSendJob } from '../../workers/push.processor.js';
 import type { IPushProvider } from '../../integrations/push/push-provider.interface.js';
 import { DeviceToken } from './device.model.js';
@@ -52,7 +52,9 @@ describe('device_tokens isolation', () => {
   });
 
   it('a push job of A only reads the tokens of A', async () => {
-    await Tenant.create({ _id: tenantA, nombre: 'A', slug: `t-${tenantA}`, contacto: { email: 'a@e.com', telefono: '1' } });
+    // Both enabled (ADR 0025): only the tenantId of the job may decide whose tokens are read.
+    await enableTenantForTest(tenantA);
+    await enableTenantForTest(tenantB);
     const tokenA = `ExponentPushToken[${randomUUID()}]`;
     const tokenB = `ExponentPushToken[${randomUUID()}]`;
     await registerDevice(tenantA, userId, { deviceId: randomUUID(), platform: 'ios', token: tokenA, appVersion: '1.0.0' });

@@ -3,6 +3,7 @@ import { vi, describe, it, expect } from 'vitest';
 import { Types } from 'mongoose';
 import request from 'supertest';
 import { crearUsuario, tokenDe, type IUsuarioPrueba } from '../users/user.test-helpers.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 import { DeviceToken } from './device.model.js';
 
 // MOB-02: device registration for push (CA-3, CA-4, CA-5 logout).
@@ -33,6 +34,7 @@ function remove(u: IUsuarioPrueba, deviceId: string): request.Test {
 }
 
 async function newUser(tenantId = new Types.ObjectId().toString()): Promise<IUsuarioPrueba> {
+  await enableTenantForTest(tenantId);
   return crearUsuario(tenantId);
 }
 
@@ -123,6 +125,7 @@ describe('POST /api/auth/mobile/logout (CA-5)', () => {
   it('drops the push token of the device that logs out, not the others', async () => {
     const tenantId = new Types.ObjectId().toString();
     const email = `push-${new Types.ObjectId().toString()}@t.com`;
+    await enableTenantForTest(tenantId);
     const u = await crearUsuario(tenantId, { email, password: PASSWORD });
     const deviceId = randomUUID();
     const login = await request(app)
@@ -142,5 +145,17 @@ describe('POST /api/auth/mobile/logout (CA-5)', () => {
     expect((await request(app).post('/api/auth/mobile/logout').send({ refreshToken })).status).toBe(204);
     expect(await DeviceToken.countDocuments({ deviceId })).toBe(0);
     expect(await DeviceToken.countDocuments({ deviceId: otherDevice['deviceId'] })).toBe(1);
+  });
+});
+
+describe('/api/devices — tenant not enabled (ADR 0025 §3)', () => {
+  it('answers 402 SUBSCRIPTION_REQUIRED and stores nothing', async () => {
+    const u = await crearUsuario(new Types.ObjectId().toString());
+    const payload = body();
+    const res = await register(u, payload);
+    expect(res.status).toBe(402);
+    expect(res.body).toMatchObject({ code: 'SUBSCRIPTION_REQUIRED' });
+    expect(await DeviceToken.countDocuments({ deviceId: payload['deviceId'] })).toBe(0);
+    expect((await remove(u, payload['deviceId'] as string)).status).toBe(402);
   });
 });

@@ -45,6 +45,7 @@ import app from '../../app.js';
 import { env } from '../../config/env.js';
 import { createFaq } from './kb-faq.service.js';
 import type { IKbFaqResponse } from './kb-faq.types.js';
+import { enableTenantForTest, enabledRandomTenantId } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CSRF = 'test-csrf-token';
@@ -87,14 +88,16 @@ describe('GET /api/kb/faqs', () => {
   });
 
   it('rol superadmin (no admin) → 403', async () => {
-    const token = makeToken(new Types.ObjectId().toString(), 'superadmin');
+    const token = makeToken(await enabledRandomTenantId(), 'superadmin');
     const res = await request(app).get('/api/kb/faqs').set('Cookie', `token=${token}`);
     expect(res.status).toBe(403);
   });
 
   it('admin → 200 y solo ve las FAQs de su tenant', async () => {
     const tenantA = new Types.ObjectId();
+    await enableTenantForTest(tenantA.toString());
     const tenantB = new Types.ObjectId();
+    await enableTenantForTest(tenantB.toString());
     await createFaq(tenantA, { pregunta: '¿Solo A?', respuesta: 'Sí.' });
 
     const resB = await request(app)
@@ -115,7 +118,7 @@ describe('GET /api/kb/faqs', () => {
 
 describe('POST /api/kb/faqs', () => {
   it('admin con datos válidos → 201 sin exponer el embedding', async () => {
-    const token = makeToken(new Types.ObjectId().toString(), 'admin');
+    const token = makeToken(await enabledRandomTenantId(), 'admin');
     const res = await authed(request(app).post('/api/kb/faqs'), token).send({
       pregunta: '¿Cuánto cuesta el curso?',
       respuesta: 'El curso cuesta $500.000 COP.',
@@ -128,7 +131,7 @@ describe('POST /api/kb/faqs', () => {
   });
 
   it('pregunta demasiado corta → 400', async () => {
-    const token = makeToken(new Types.ObjectId().toString(), 'admin');
+    const token = makeToken(await enabledRandomTenantId(), 'admin');
     const res = await authed(request(app).post('/api/kb/faqs'), token).send({
       pregunta: 'ab',
       respuesta: 'x',
@@ -139,7 +142,7 @@ describe('POST /api/kb/faqs', () => {
   });
 
   it('pregunta de 700 caracteres → 201, y de 701 → 400 (HU-REP-05-V2)', async () => {
-    const token = makeToken(new Types.ObjectId().toString(), 'admin');
+    const token = makeToken(await enabledRandomTenantId(), 'admin');
     const crear = (pregunta: string) =>
       authed(request(app).post('/api/kb/faqs'), token).send({ pregunta, respuesta: 'Sí.' });
 
@@ -148,7 +151,7 @@ describe('POST /api/kb/faqs', () => {
   });
 
   it('respuesta que supera los 2.000 caracteres → 400', async () => {
-    const token = makeToken(new Types.ObjectId().toString(), 'admin');
+    const token = makeToken(await enabledRandomTenantId(), 'admin');
     const res = await authed(request(app).post('/api/kb/faqs'), token).send({
       pregunta: '¿Una muy larga?',
       respuesta: 'x'.repeat(2001),
@@ -158,7 +161,7 @@ describe('POST /api/kb/faqs', () => {
   });
 
   it('sin cabecera CSRF → rechazado', async () => {
-    const token = makeToken(new Types.ObjectId().toString(), 'admin');
+    const token = makeToken(await enabledRandomTenantId(), 'admin');
     const res = await request(app)
       .post('/api/kb/faqs')
       .set('Cookie', [`token=${token}`, `csrfToken=${CSRF}`])
@@ -170,6 +173,7 @@ describe('POST /api/kb/faqs', () => {
 
   it('pregunta duplicada en el tenant → 409', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     await createFaq(tenantId, { pregunta: '¿Repetida?', respuesta: 'Sí.' });
     const token = makeToken(tenantId.toString(), 'admin');
 
@@ -185,6 +189,7 @@ describe('POST /api/kb/faqs', () => {
 describe('PATCH /api/kb/faqs/:id', () => {
   it('admin edita una FAQ de su tenant → 200', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const faq = await createFaq(tenantId, { pregunta: '¿Editable?', respuesta: 'Antes.' });
     const token = makeToken(tenantId.toString(), 'admin');
 
@@ -198,6 +203,7 @@ describe('PATCH /api/kb/faqs/:id', () => {
 
   it('editar la pregunta a 701 caracteres → 400 (HU-REP-05-V2)', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const faq = await createFaq(tenantId, { pregunta: '¿Larga?', respuesta: 'x' });
     const token = makeToken(tenantId.toString(), 'admin');
 
@@ -209,6 +215,7 @@ describe('PATCH /api/kb/faqs/:id', () => {
 
   it('body vacío → 400', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const faq = await createFaq(tenantId, { pregunta: '¿Vacío?', respuesta: 'x' });
     const token = makeToken(tenantId.toString(), 'admin');
 
@@ -218,7 +225,9 @@ describe('PATCH /api/kb/faqs/:id', () => {
 
   it('aislamiento: FAQ de otro tenant → 404', async () => {
     const tenantA = new Types.ObjectId();
+    await enableTenantForTest(tenantA.toString());
     const tenantB = new Types.ObjectId();
+    await enableTenantForTest(tenantB.toString());
     const faq = await createFaq(tenantA, { pregunta: '¿Solo A?', respuesta: 'x' });
     const tokenB = makeToken(tenantB.toString(), 'admin');
 
@@ -233,6 +242,7 @@ describe('PATCH /api/kb/faqs/:id', () => {
 describe('DELETE /api/kb/faqs/:id', () => {
   it('admin borra una FAQ de su tenant → 200', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     // Con margen sobre el mínimo de activas (HU-KB-02-V3).
     await sembrarActivas(tenantId, env.FAQ_MIN_ACTIVAS);
     const faq = await createFaq(tenantId, { pregunta: '¿Borrable?', respuesta: 'x' });
@@ -245,7 +255,9 @@ describe('DELETE /api/kb/faqs/:id', () => {
 
   it('aislamiento: FAQ de otro tenant → 404 (no se filtra su existencia)', async () => {
     const tenantA = new Types.ObjectId();
+    await enableTenantForTest(tenantA.toString());
     const tenantB = new Types.ObjectId();
+    await enableTenantForTest(tenantB.toString());
     const faq = await createFaq(tenantA, { pregunta: '¿Solo A?', respuesta: 'x' });
 
     const res = await authed(
@@ -256,13 +268,14 @@ describe('DELETE /api/kb/faqs/:id', () => {
   });
 
   it('id con formato inválido → 400', async () => {
-    const token = makeToken(new Types.ObjectId().toString(), 'admin');
+    const token = makeToken(await enabledRandomTenantId(), 'admin');
     const res = await authed(request(app).delete('/api/kb/faqs/no-es-un-objectid'), token);
     expect(res.status).toBe(400);
   });
 
   it('rol asesor → 403', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const faq = await createFaq(tenantId, { pregunta: '¿Protegida?', respuesta: 'x' });
 
     const res = await authed(
@@ -279,6 +292,7 @@ describe('mínimo de preguntas activas', () => {
 
   it('DELETE que rompería el mínimo → 409 con las activas y el mínimo en el cuerpo', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const [primera] = await sembrarActivas(tenantId, MINIMO);
     const token = makeToken(tenantId.toString(), 'admin');
 
@@ -292,6 +306,7 @@ describe('mínimo de preguntas activas', () => {
 
   it('PATCH { activo: false } que rompería el mínimo → 409', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     const [primera] = await sembrarActivas(tenantId, MINIMO);
     const token = makeToken(tenantId.toString(), 'admin');
 
@@ -305,7 +320,7 @@ describe('mínimo de preguntas activas', () => {
 
   it('POST sigue devolviendo 201 aunque el tenant esté por debajo del mínimo', async () => {
     // Al mínimo se sube escribiendo: crear nunca se limita.
-    const token = makeToken(new Types.ObjectId().toString(), 'admin');
+    const token = makeToken(await enabledRandomTenantId(), 'admin');
 
     const res = await authed(request(app).post('/api/kb/faqs'), token).send({
       pregunta: '¿La primera de todas?',
@@ -317,6 +332,7 @@ describe('mínimo de preguntas activas', () => {
 
   it('GET expone las activas del tenant y el mínimo vigente', async () => {
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     await sembrarActivas(tenantId, 2);
     const token = makeToken(tenantId.toString(), 'admin');
 
@@ -330,6 +346,7 @@ describe('mínimo de preguntas activas', () => {
   it('GET ?activo=false sigue informando las activas del tenant, no 0', async () => {
     // Donde se notaría confundir `total` (que respeta el filtro) con `activas` (que no).
     const tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     await sembrarActivas(tenantId, 3);
     const token = makeToken(tenantId.toString(), 'admin');
 
@@ -343,7 +360,7 @@ describe('mínimo de preguntas activas', () => {
 
 describe('POST /api/kb/faqs/test', () => {
   it('admin prueba una pregunta → 200 con los tres mínimos vigentes', async () => {
-    const token = makeToken(new Types.ObjectId().toString(), 'admin');
+    const token = makeToken(await enabledRandomTenantId(), 'admin');
 
     const res = await authed(request(app).post('/api/kb/faqs/test'), token).send({
       pregunta: '¿Cuánto cuesta?',
@@ -369,7 +386,7 @@ describe('POST /api/kb/faqs/test', () => {
         score,
       },
     ]);
-    const token = makeToken(new Types.ObjectId().toString(), 'admin');
+    const token = makeToken(await enabledRandomTenantId(), 'admin');
 
     const res = await authed(request(app).post('/api/kb/faqs/test'), token).send({
       pregunta: '¿Vale mucho?',
@@ -382,7 +399,7 @@ describe('POST /api/kb/faqs/test', () => {
   });
 
   it('el probador acepta 700 caracteres y rechaza 701 (HU-REP-05-V2)', async () => {
-    const token = makeToken(new Types.ObjectId().toString(), 'admin');
+    const token = makeToken(await enabledRandomTenantId(), 'admin');
     const probar = (pregunta: string) =>
       authed(request(app).post('/api/kb/faqs/test'), token).send({ pregunta });
 
@@ -391,7 +408,7 @@ describe('POST /api/kb/faqs/test', () => {
   });
 
   it('rol asesor → 403', async () => {
-    const token = makeToken(new Types.ObjectId().toString(), 'asesor');
+    const token = makeToken(await enabledRandomTenantId(), 'asesor');
     const res = await authed(request(app).post('/api/kb/faqs/test'), token).send({
       pregunta: '¿Cuánto cuesta?',
     });

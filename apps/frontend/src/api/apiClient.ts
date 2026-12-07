@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { useAuthStore } from '../stores/authStore.js';
 import { getCookie } from './cookies.js';
+import { isSubscriptionRequiredError, notifySubscriptionRequired } from './subscription-required.js';
 
 /**
  * Base del API. La misma que usa `apiClient`, expuesta aparte para las URLs que **no** pasan por
@@ -35,15 +36,20 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
-apiClient.interceptors.response.use(
-  (r) => r,
-  (e: unknown) => {
-    // Solo forzamos logout+redirect si había una sesión activa que expiró a mitad de uso.
-    // Un 401 mientras el store está en 'idle'/'loading' es el probe normal de /auth/me al
-    // arrancar sin sesión: dispararía logout() -> hard reload -> vuelve a 'idle' -> bucle infinito.
-    if (axios.isAxiosError(e) && e.response?.status === 401 && useAuthStore.getState().status === 'authenticated') {
-      useAuthStore.getState().logout();
-    }
-    return Promise.reject(e);
-  },
-);
+/**
+ * Response error gate. 401 closes the session; 402 SUBSCRIPTION_REQUIRED only asks the layout to
+ * revalidate (ADR 0025 §6), it never logs out. Always rejects so the caller handles its own error.
+ */
+export function onResponseError(e: unknown): Promise<never> {
+  // Solo forzamos logout+redirect si había una sesión activa que expiró a mitad de uso.
+  // Un 401 mientras el store está en 'idle'/'loading' es el probe normal de /auth/me al
+  // arrancar sin sesión: dispararía logout() -> hard reload -> vuelve a 'idle' -> bucle infinito.
+  if (axios.isAxiosError(e) && e.response?.status === 401 && useAuthStore.getState().status === 'authenticated') {
+    useAuthStore.getState().logout();
+  } else if (isSubscriptionRequiredError(e)) {
+    notifySubscriptionRequired();
+  }
+  return Promise.reject(e);
+}
+
+apiClient.interceptors.response.use((r) => r, onResponseError);

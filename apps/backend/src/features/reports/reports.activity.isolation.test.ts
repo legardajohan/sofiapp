@@ -6,6 +6,7 @@ import app from '../../app.js';
 import { crearAsesor } from './reports.fixtures.js';
 import { ActividadAsesor } from '../activity/activity.model.js';
 import type { IAdvisorActivityResponse, IAdvisorReportResponse } from './reports.types.js';
+import { enableTenantForTest } from '../billing/billing.test-helpers.js';
 
 /*
  * Invariante multi-tenant de HU-REP-06 (docs/multi-tenancy.md §8): el tiempo activo de A nunca
@@ -24,7 +25,15 @@ const tokenDe = (tenantId: Types.ObjectId): string =>
 
 describe('HU-REP-06 — aislamiento del tiempo activo', () => {
   const tenantA = new Types.ObjectId();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantA.toString());
+  });
   const tenantB = new Types.ObjectId();
+
+  beforeEach(async () => {
+    await enableTenantForTest(tenantB.toString());
+  });
   let asesorA: Types.ObjectId;
 
   beforeEach(async () => {

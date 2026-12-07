@@ -2,7 +2,12 @@ import { createHash } from 'crypto';
 import type { Request, RequestHandler } from 'express';
 import { ipKeyGenerator, rateLimit, type Store } from 'express-rate-limit';
 import { env } from '../config/env.js';
-import { LIMITE_INTENTOS_PAGO, LIMITE_LOGIN_MOVIL, LIMITE_WEBHOOK_PAGOS } from '../config/rate-limits.js';
+import {
+  LIMITE_INTENTOS_PAGO,
+  LIMITE_LOGIN_MOVIL,
+  LIMITE_WEBHOOK_PAGOS,
+  PAYMENT_METHOD_LIMIT,
+} from '../config/rate-limits.js';
 import { logger } from '../utils/logger.js';
 import { crearStoreRedis } from './rate-limit.redis-store.js';
 
@@ -91,6 +96,10 @@ export function crearLimitadorLoginMovil(op: OpcionesLimitador = {}): RequestHan
   return crear('login-movil', LIMITE_LOGIN_MOVIL, env.RATE_LIMIT_MOBILE_LOGIN_MAX, clavePorIpYEmail, op);
 }
 
+/** Key from the TOKEN's tenant only; never the body, query, params or headers. */
+const tenantKey = (req: Request): string =>
+  req.user?.tenantId ? `tenant:${req.user.tenantId.toString()}` : clavePorIp(req);
+
 /** Webhook de Wompi: por IP. Va en `app.ts` ANTES de `express.json()` y no toca el cuerpo. */
 export function crearLimitadorWebhookPagos(op: OpcionesLimitador = {}): RequestHandler {
   return crear('webhook-pagos', LIMITE_WEBHOOK_PAGOS, env.RATE_LIMIT_WEBHOOK_PAGOS_MAX, clavePorIp, op);
@@ -105,7 +114,21 @@ export function crearLimitadorIntentosPago(op: OpcionesLimitador = {}): RequestH
     'intentos-pago',
     LIMITE_INTENTOS_PAGO,
     env.RATE_LIMIT_INTENTOS_MAX,
-    (req) => (req.user?.tenantId ? `tenant:${req.user.tenantId.toString()}` : clavePorIp(req)),
+    tenantKey,
+    op,
+  );
+}
+
+/**
+ * HU-BILL-04 — saving a card (`POST /api/billing/payment-method`): per tenant of the token, 10 min.
+ * Third use of the HT-PAY-05 exception: between `requirePrincipal` and `validate`. Fails open.
+ */
+export function createPaymentMethodLimiter(op: OpcionesLimitador = {}): RequestHandler {
+  return crear(
+    'payment-method',
+    PAYMENT_METHOD_LIMIT,
+    env.RATE_LIMIT_PAYMENT_METHOD_MAX,
+    tenantKey,
     op,
   );
 }

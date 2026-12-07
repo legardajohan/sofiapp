@@ -30,6 +30,11 @@ import {
   resolverParametros,
   type IContactoParametros,
 } from '../features/campaign/campaign.parametros.js';
+import { isTenantEnabledForJob } from './tenant-gate.js';
+import {
+  CAMPAIGN_NOT_SENT_INACTIVE_PLAN,
+  CAMPAIGN_PAUSED_INACTIVE_PLAN,
+} from '../features/campaign/campaign.types.js';
 import type {
   CampaignJobData,
   CampaignStartJobData,
@@ -154,6 +159,20 @@ export async function processCampaignJob(data: CampaignJobData): Promise<void> {
       campaignId,
       estado: campana.estado,
     });
+    return;
+  }
+
+  // ADR 0025 §5: a tenant without a current plan sends nothing. Pause (not close) so whoever pays
+  // decides whether to resume; the pending recipients stay `pendiente` and no next batch is queued.
+  if (!(await isTenantEnabledForJob('campaign-broadcast', tenantId, { campaignId }))) {
+    const pausada = await findOneAndUpdateScoped(
+      Campaign,
+      tenantId,
+      { _id: campana._id, estado: 'en_curso' },
+      { $set: { estado: 'pausada', motivo: CAMPAIGN_PAUSED_INACTIVE_PLAN } },
+      { new: true },
+    ).lean<LeanCampaign | null>();
+    if (pausada) await emitirProgreso(tenantId, pausada);
     return;
   }
 
@@ -343,6 +362,24 @@ async function lanzarProgramada(
   campana: LeanCampaign,
 ): Promise<void> {
   const campaignId = campana._id.toString();
+  // ADR 0025 §5: due while the tenant is blocked → definitively skipped (no retry, no quota used).
+  if (!(await isTenantEnabledForJob('campaign-broadcast', tenantId.toString(), { campaignId }))) {
+    const omitida = await findOneAndUpdateScoped(
+      Campaign,
+      tenantId,
+      { _id: campana._id, estado: 'programada' },
+      {
+        $set: {
+          estado: 'fallida',
+          finalizadaAt: new Date(),
+          motivo: CAMPAIGN_NOT_SENT_INACTIVE_PLAN,
+        },
+      },
+      { new: true },
+    ).lean<LeanCampaign | null>();
+    if (omitida) await emitirProgreso(tenantId.toString(), omitida);
+    return;
+  }
   try {
     await launchCampaign(tenantId.toString(), campana.creadaPor.toString(), campaignId);
     logger.info('Campaña programada lanzada', { campaignId });

@@ -2,7 +2,7 @@
 export interface ApiError extends Error {
   name: 'ApiError';
   status: number;
-  /** Machine-readable code from the body (`TENANT_SUSPENDED`, `USER_HAS_DEPENDENCIES`…). */
+  /** Machine-readable code from the body (`SUBSCRIPTION_REQUIRED`, `USER_HAS_DEPENDENCIES`…). */
   code?: string;
   /** Parsed response body, if any. */
   data: unknown;

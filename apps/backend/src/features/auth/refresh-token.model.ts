@@ -2,7 +2,7 @@ import { Schema, model, type Document, type Types } from 'mongoose';
 import { MOBILE_PLATFORMS, type MobilePlatform } from './auth.types.js';
 
 /**
- * Mobile refresh tokens (MOB-01, ADR 0025 D5). One document per issued token; every rotation of
+ * Mobile refresh tokens (MOB-01, ADR 0027 D5). One document per issued token; every rotation of
  * the same login shares `family`. Only the SHA-256 of the token is stored, never the token itself.
  *
  * Tenant-scoped like any other collection: read and write only through the `*Scoped` helpers.

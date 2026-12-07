@@ -1,11 +1,17 @@
 # MOB-03 — Paquetes `core` y `api-client` con transporte inyectable (spec)
 
 > **Spec-Driven Development.** Este es el QUÉ y el porqué. El CÓMO va en `plan.md`; la ejecución
-> en `tasks.md`. Orden 3 de `docs/plans/05-app-movil.md`; aplica ADR 0025 (D2, D3, D6, D7, D12, D14) y
+> en `tasks.md`. Orden 3 de `docs/plans/07-app-movil.md`; aplica ADR 0027 (D2, D3, D6, D7, D12, D14) y
 > la guía de extracción de `apps/mobile/CLAUDE.md` §6. Manda el `CLAUDE.md` raíz (regla 8: código en
 > inglés).
 
 **Estado:** implementado
+
+> **Nota posterior (2026-12-07).** El ADR de la estrategia móvil se renumeró de 0025 a 0027. Al traer
+> develop (ADR 0025, pago primero), el evento `access-unavailable` lo dispara el
+> `402 { code: 'SUBSCRIPTION_REQUIRED' }` y no el `403 TENANT_SUSPENDED` (retirado sin emitirse);
+> `@sofiapp/shared/auth` exporta `SUBSCRIPTION_REQUIRED_CODE` e `ISessionProfile`
+> (`subscriptionRequired`), y el transporte de la web avisa el 402 igual que el cliente axios.
 
 ## Historia
 
@@ -121,5 +127,5 @@ Fuera de alcance:
 
 ## Dependencias
 
-- **ADR-0025**. **MOB-01** para el contrato de `/api/auth/mobile/*` que usa `BearerTransport`.
+- **ADR-0027**. **MOB-01** para el contrato de `/api/auth/mobile/*` que usa `BearerTransport`.
 - Rama apilada sobre `feat/MOB-02` (la cadena va en orden). Lo consumen MOB-04, MOB-05 y MOB-06.

@@ -1,10 +1,15 @@
 # MOB-01 — Autenticación móvil: Bearer, refresh rotativo y revocación (spec)
 
 > **Spec-Driven Development.** Este es el QUÉ y el porqué. El CÓMO va en `plan.md`; la ejecución
-> en `tasks.md`. Orden 1 de `docs/plans/05-app-movil.md`; aplica ADR 0025 (D3, D4, D5, D14) y
+> en `tasks.md`. Orden 1 de `docs/plans/07-app-movil.md`; aplica ADR 0027 (D3, D4, D5, D14) y
 > actualiza ADR 0002. Manda el `CLAUDE.md` raíz (multi-tenancy, `tenantId` del token, regla 8).
 
 **Estado:** implementado
+
+> **Nota posterior (2026-12-07).** El ADR de la estrategia móvil se renumeró de 0025 a 0027. La
+> verificación de empresa suspendida que este documento atribuye a HU-SAAS-06 no va en el refresh: el
+> ADR 0025 (pago primero, HU-BILL-10) bloquea con `402 SUBSCRIPTION_REQUIRED` cada ruta de empresa, y
+> el refresh, como el login web, no se bloquea.
 
 ## Objetivo
 
@@ -39,7 +44,7 @@ en todas las rutas protegidas. La revocación de sesiones del ADR 0016 alcanza t
    usuario, en la misma transacción. Cambio de contraseña, desactivar, eliminar y cambiar rol lo
    heredan sin cambios.
 7. **Punto único de validación de acceso** en el refresh (`assertRefreshAccess`), donde HU-SAAS-06
-   agregará la verificación de empresa suspendida (ADR 0025, D14).
+   agregará la verificación de empresa suspendida (ADR 0027, D14).
 8. **Limitador del login móvil por `ip + email`**: con CGNAT de operadores muchos usuarios comparten IP,
    y un límite solo por IP los bloquearía entre sí.
 
@@ -93,5 +98,5 @@ Fuera de alcance (otros features):
 
 ## Dependencias
 
-- ADR-0025 (rama `feat/ADR-0025`).
+- ADR-0027 (rama `feat/ADR-0027`).
 - AUTH-03 / ADR 0016 (revocación de sesiones), ADR 0003 (login por email).

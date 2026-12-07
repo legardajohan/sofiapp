@@ -1,6 +1,7 @@
 import { Router, type Router as ExpressRouter } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
+import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import {
   authorizeRolEmpresa,
@@ -29,6 +30,7 @@ router.get(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(listFaqsSchema),
@@ -39,6 +41,7 @@ router.post(
   '/',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(createFaqSchema),
@@ -50,6 +53,7 @@ router.post(
   '/test',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(testFaqSchema),
@@ -60,6 +64,7 @@ router.patch(
   '/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(updateFaqSchema),
@@ -70,6 +75,7 @@ router.delete(
   '/:id',
   authenticateJWT,
   requireTenant,
+  requireCurrentSubscription,
   authorize(['admin']),
   authorizeRolEmpresa(ROLES_CONFIGURACION),
   validate(deleteFaqSchema),

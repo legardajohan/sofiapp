@@ -22,10 +22,12 @@ import { removeDevice } from '../devices/device.service.js';
 import type {
   IMobileLoginResult,
   IMobileTokens,
+  ISessionProfile,
   ISessionUser,
   ISessionUserSource,
   MobileLoginDTO,
 } from './auth.types.js';
+import { isTenantEnabled } from '../billing/tenant-enablement.service.js';
 
 const CREDENTIALS_ERROR = 'Credenciales inválidas.';
 const BCRYPT_ROUNDS = 10;
@@ -93,7 +95,7 @@ export async function login(email: string, password: string): Promise<ILoginResu
   return { token: firmarSesion(session), csrfToken: nuevoCsrf(), session };
 }
 
-// ─── Mobile sessions (MOB-01, ADR 0025 D4–D5) ───────────────────────────────────
+// ─── Mobile sessions (MOB-01, ADR 0027 D4–D5) ───────────────────────────────────
 
 function mobileAccessTokens(session: ISessionUser, refreshToken: string): IMobileTokens {
   return {
@@ -103,7 +105,7 @@ function mobileAccessTokens(session: ISessionUser, refreshToken: string): IMobil
   };
 }
 
-/** Tokens in the body, never cookies. The superadmin has no mobile app (ADR 0025 D9). */
+/** Tokens in the body, never cookies. The superadmin has no mobile app (ADR 0027 D9). */
 export async function mobileLogin(dto: MobileLoginDTO): Promise<IMobileLoginResult> {
   const user = await verifyCredentials(dto.email, dto.password);
   if (user.rol !== 'admin' || !user.tenantId) {
@@ -136,14 +138,16 @@ export async function mobileLogout(refreshToken: string): Promise<void> {
   if (device) await removeDevice(claims.tenantId, device.userId, device.deviceId);
 }
 
-export async function getProfile(sub: string): Promise<ISessionUser> {
+export async function getProfile(sub: string, tenantId: string | null): Promise<ISessionProfile> {
   const user = await User.findById(sub).lean<UserActivo>();
 
   if (!user || !user.activo || user.eliminado) {
     throw new AppError(CREDENTIALS_ERROR, 401);
   }
 
-  return mapUserToSession(user);
+  // ADR 0025 §6: tells the UI to block; `tenantId` comes from the token (null for the superadmin).
+  const subscriptionRequired = tenantId ? !(await isTenantEnabled(tenantId)) : false;
+  return { ...mapUserToSession(user), subscriptionRequired };
 }
 
 /**

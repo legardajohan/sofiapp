@@ -103,3 +103,23 @@ export const listPaymentsSchema = z.object({
     limit: z.coerce.number().int().min(1).max(100).default(20),
   }),
 });
+
+// ─── HU-BILL-04 ──────────────────────────────────────────────────────────────────────
+
+/** Wompi's single-use card token. Its environment is checked again in the service. */
+export const CARD_TOKEN_REGEX = /^tok_(test|prod)_[A-Za-z0-9_-]{1,120}$/;
+
+export const savePaymentMethodSchema = z.object({
+  body: z
+    .object({
+      cardToken: z.string().regex(CARD_TOKEN_REGEX),
+      recurringAuthorizationVersion: z.string().min(1).max(40),
+    })
+    .strict(),
+  query: z.object({}),
+});
+
+export const autoRenewSchema = z.object({
+  body: z.object({ enabled: z.boolean() }).strict(),
+  query: z.object({}),
+});

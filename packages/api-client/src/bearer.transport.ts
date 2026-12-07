@@ -11,7 +11,7 @@ import {
 } from './transport.js';
 
 /**
- * Where the mobile app keeps its tokens (ADR 0025 D3): the access token in memory, the refresh
+ * Where the mobile app keeps its tokens (ADR 0027 D3): the access token in memory, the refresh
  * token in the secure store. Injected, so this package never touches a platform API.
  */
 export interface TokenStore {

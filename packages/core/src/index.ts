@@ -1,4 +1,4 @@
-// `@sofiapp/core` (MOB-03, ADR 0025 D2): pure client logic shared by web and mobile.
+// `@sofiapp/core` (MOB-03, ADR 0027 D2): pure client logic shared by web and mobile.
 // No DOM, no React Native, no billing.
 export {
   USER_ROLE_LABEL,

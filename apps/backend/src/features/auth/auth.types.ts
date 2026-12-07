@@ -16,7 +16,7 @@ import {
 // MOB-03: request and session shapes live in `@sofiapp/shared/auth`; legacy names stay as aliases.
 export type LoginDTO = LoginRequest;
 
-// ─── Mobile sessions (MOB-01, ADR 0025) ──────────────────────────────────────────
+// ─── Mobile sessions (MOB-01, ADR 0027) ──────────────────────────────────────────
 
 export { MOBILE_PLATFORMS };
 export type { MobilePlatform, IMobileTokens };
@@ -27,6 +27,9 @@ export type IMobileLoginResult = IMobileLoginResponse;
 export type ChangeOwnPasswordDTO = ChangeOwnPasswordRequest;
 
 export type { ISessionUser };
+
+/** `GET /api/auth/me` response: the session plus the gating flag (ADR 0025 §6). */
+export type { ISessionProfile } from '@sofiapp/shared/auth';
 
 export interface ISessionUserSource {
   _id: Types.ObjectId;

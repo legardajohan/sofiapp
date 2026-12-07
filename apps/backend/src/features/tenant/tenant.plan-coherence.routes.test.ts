@@ -6,9 +6,11 @@ import app from '../../app.js';
 import { Tenant } from './tenant.model.js';
 import { Subscription } from '../billing/subscription.model.js';
 import { Payment } from '../billing/payment.model.js';
+import { UserModel } from '../users/user.model.js';
+import { findScoped } from '../../repositories/base.repository.js';
 import { createPayablePlan, createTenantWithPrincipal } from '../billing/billing.test-helpers.js';
 
-// HU-SAAS-05: create = activate, «Cambiar plan» and the superadmin subscription read.
+// HU-SAAS-06 (signup without plan, replaces HU-SAAS-05 create = activate), «Cambiar plan» and the superadmin subscription read.
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CSRF = 'test-csrf-token';
@@ -49,75 +51,99 @@ async function withTimestamps(tenantId: string): Promise<void> {
   );
 }
 
-const base = (slug: string): Record<string, unknown> => ({
-  nombre: 'Empresa HU05',
-  slug,
-  contacto: { email: `${slug}@empresa.com`, telefono: '3001234567' },
+const principal = (slug: string): Record<string, unknown> => ({
+  nombre: 'Principal',
+  email: `principal@${slug}.test`,
+  password: 'password123',
 });
 
-describe('POST /api/admin/tenants — create = activate (HU-SAAS-05)', () => {
-  it('plan without period, bad period, plan without planId, root planId or extra key -> 400, nothing created', async () => {
+const base = (slug: string): Record<string, unknown> => ({
+  nombre: 'Empresa HU06',
+  slug,
+  contacto: { email: `${slug}@empresa.com`, telefono: '3001234567' },
+  adminUser: principal(slug),
+});
+
+describe('POST /api/admin/tenants — signup without plan (HU-SAAS-06)', () => {
+  it('CA 1: no adminUser, incomplete adminUser, plan, loose planId or extra key -> 400, nothing created', async () => {
     const planId = await createPayablePlan();
+    const { adminUser: _omit, ...noAdmin } = base('h6-a');
     const bodies: Record<string, unknown>[] = [
-      { ...base('h5-a'), plan: { planId } },
-      { ...base('h5-b'), plan: { planId, period: 'bienal' } },
-      { ...base('h5-c'), plan: { period: 'mensual' } },
-      { ...base('h5-d'), planId },
-      { ...base('h5-e'), extra: 1 },
+      noAdmin,
+      { ...base('h6-b'), adminUser: { nombre: 'P', email: 'x@y.test', password: 'password123' } },
+      { ...base('h6-c'), adminUser: { nombre: 'Principal', email: 'bad', password: 'password123' } },
+      { ...base('h6-d'), adminUser: { nombre: 'Principal', email: 'x@y.test', password: 'short' } },
+      { ...base('h6-e'), adminUser: { nombre: 'Principal', email: 'x@y.test' } },
+      { ...base('h6-f'), plan: { planId, period: 'mensual' } },
+      { ...base('h6-g'), plan: null },
+      { ...base('h6-h'), planId },
+      { ...base('h6-i'), extra: 1 },
     ];
     for (const body of bodies) {
       expect((await send('post', '/api/admin/tenants', body)).status).toBe(400);
     }
-    expect(await Tenant.countDocuments({ slug: /^h5-/ })).toBe(0);
+    expect(await Tenant.countDocuments({ slug: /^h6-/ })).toBe(0);
+    expect(await UserModel.countDocuments({})).toBe(0);
     expect(await Subscription.countDocuments({})).toBe(0);
   });
 
-  it('with plan + period -> 201, active subscription, tenant activo with the plan', async () => {
-    const planId = await createPayablePlan();
-    const res = await send('post', '/api/admin/tenants', {
-      ...base('h5-plan'),
-      plan: { planId, period: 'trimestral' },
-    });
+  it('CA 2 and 3: 201 without subscription, tenant prueba, one principal who can be read', async () => {
+    const res = await send('post', '/api/admin/tenants', base('h6-ok'));
     expect(res.status).toBe(201);
-    expect(res.body.estado).toBe('activo');
-    expect(res.body.planId).toBe(planId);
-    expect(res.body.subscription).toMatchObject({
-      estado: 'activa',
-      planId,
-      periodo: 'trimestral',
-      origen: 'manual',
-      activatedBy: SUPER_ID,
-    });
-    const from = new Date(res.body.subscription.vigenciaDesde as string);
-    const until = new Date(res.body.subscription.vigenciaHasta as string);
-    const months =
-      (until.getUTCFullYear() - from.getUTCFullYear()) * 12 +
-      until.getUTCMonth() -
-      from.getUTCMonth();
-    expect(months).toBe(3);
-  });
-
-  it('without plan -> 201, subscription null, tenant prueba and no subscription document', async () => {
-    const res = await send('post', '/api/admin/tenants', base('h5-sin'));
-    expect(res.status).toBe(201);
-    expect(res.body.subscription).toBeNull();
     expect(res.body.estado).toBe('prueba');
     expect(res.body.planId).toBeUndefined();
+    expect(res.body).not.toHaveProperty('subscription');
+    expect(await Subscription.countDocuments({})).toBe(0);
+
+    const sub = await get(`/api/admin/tenants/${res.body._id}/subscription`);
+    expect(sub.body.estado).toBe('sin_plan');
+
+    const users = await UserModel.find({ tenantId: res.body._id }).lean();
+    expect(users).toHaveLength(1);
+    expect(users[0]).toMatchObject({ esPrincipal: true, rol: 'admin', rolEmpresa: 'administrador' });
+    const read = await get(`/api/admin/tenants/${res.body._id}/principal`);
+    expect(read.status).toBe(200);
+    expect(read.body.email).toBe('principal@h6-ok.test');
+  });
+
+  it('CA 4: duplicated slug -> 409 and a user email used by another tenant -> 409 without leftovers', async () => {
+    expect((await send('post', '/api/admin/tenants', base('h6-dup'))).status).toBe(201);
+    expect((await send('post', '/api/admin/tenants', base('h6-dup'))).status).toBe(409);
+    const clash = { ...base('h6-mail'), adminUser: principal('h6-dup') };
+    const res = await send('post', '/api/admin/tenants', clash);
+    expect(res.status).toBe(409);
+    expect(await Tenant.countDocuments({ slug: 'h6-mail' })).toBe(0);
+    expect(await UserModel.countDocuments({})).toBe(1);
+  });
+
+  it('CA 5: a company created without a plan is activated by hand -> activa / activo', async () => {
+    const created = await send('post', '/api/admin/tenants', base('h6-act'));
+    const planId = await createPayablePlan();
+    const res = await send('patch', `/api/admin/tenants/${created.body._id}/plan`, {
+      planId,
+      period: 'mensual',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.estado).toBe('activo');
+    expect(res.body.subscription.estado).toBe('activa');
+  });
+
+  it('CA 13: each principal lives only in its own tenant and creating B leaves A untouched', async () => {
+    const a = await send('post', '/api/admin/tenants', base('h6-iso-a'));
+    const usersOfA = await findScoped(UserModel, a.body._id).lean();
+    const b = await send('post', '/api/admin/tenants', base('h6-iso-b'));
+    expect(await findScoped(UserModel, a.body._id).lean()).toEqual(usersOfA);
+    const usersOfB = await findScoped(UserModel, b.body._id).lean();
+    expect(usersOfA.map((u) => u.email)).toEqual(['principal@h6-iso-a.test']);
+    expect(usersOfB.map((u) => u.email)).toEqual(['principal@h6-iso-b.test']);
     expect(await Subscription.countDocuments({})).toBe(0);
   });
 
-  it('unknown plan -> 409 and nothing is created; no token 401; admin role 403', async () => {
-    const res = await send('post', '/api/admin/tenants', {
-      ...base('h5-409'),
-      plan: { planId: new Types.ObjectId().toHexString(), period: 'mensual' },
-    });
-    expect(res.status).toBe(409);
-    expect(res.body.message).toBe('Plan no disponible.');
-    expect(await Tenant.countDocuments({ slug: 'h5-409' })).toBe(0);
-    expect((await send('post', '/api/admin/tenants', base('h5-401'), null)).status).toBe(401);
+  it('401 without token and 403 for an admin of a company', async () => {
+    expect((await send('post', '/api/admin/tenants', base('h6-401'), null)).status).toBe(401);
     const { token } = await createTenantWithPrincipal('activo');
-    expect((await send('post', '/api/admin/tenants', base('h5-403'), token)).status).toBe(403);
-    expect(await Tenant.countDocuments({ slug: { $in: ['h5-401', 'h5-403'] } })).toBe(0);
+    expect((await send('post', '/api/admin/tenants', base('h6-403'), token)).status).toBe(403);
+    expect(await Tenant.countDocuments({ slug: { $in: ['h6-401', 'h6-403'] } })).toBe(0);
   });
 });
 

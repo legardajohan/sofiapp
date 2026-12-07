@@ -29,12 +29,17 @@ import app from '../../app.js';
 import { Cliente } from '../cliente/cliente.model.js';
 import { Message } from '../message/message.model.js';
 import { createScoped } from '../../repositories/base.repository.js';
+import { enableTenantForTest, enabledRandomTenantId } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const ACTOR = '507f1f77bcf86cd799439012';
 const CSRF = 'test-csrf-token';
 
 const tenantId = new Types.ObjectId();
+
+beforeEach(async () => {
+  await enableTenantForTest(tenantId.toString());
+});
 
 /** `subrol: null` = un `admin` sin subrol, que es lo que hoy tienen todos en producción. */
 function token(subrol: string | null): string {
@@ -152,7 +157,7 @@ describe('GET /api/conversations/:id/overview (HU-IA-04)', () => {
     const otro = jwt.sign(
       {
         sub: ACTOR,
-        tenantId: new Types.ObjectId().toString(),
+        tenantId: await enabledRandomTenantId(),
         email: 'u@e.com',
         nombre: 'U',
         rol: 'admin',
@@ -254,7 +259,7 @@ describe('Rutas de semaforización (HU-IA-05)', () => {
     const otroTenant = jwt.sign(
       {
         sub: ACTOR,
-        tenantId: new Types.ObjectId().toString(),
+        tenantId: await enabledRandomTenantId(),
         email: 'u@e.com',
         nombre: 'U',
         rol: 'admin',

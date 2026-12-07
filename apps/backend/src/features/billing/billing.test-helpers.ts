@@ -2,12 +2,15 @@ import jwt from 'jsonwebtoken';
 import { Types } from 'mongoose';
 import { Plan } from '../plan/plan.model.js';
 import { Tenant } from '../tenant/tenant.model.js';
+import { Subscription } from './subscription.model.js';
+import { findOneAndUpdateScoped } from '../../repositories/base.repository.js';
 import { crearUsuario } from '../users/user.test-helpers.js';
 import { getPaymentProvider } from '../../integrations/payments/payment-provider.factory.js';
 import type { StubPaymentProvider } from '../../integrations/payments/stub-payment.provider.js';
 import type { TransaccionProveedor } from '../../integrations/payments/payment-provider.interface.js';
 import { env } from '../../config/env.js';
 import { calculateNitCheckDigit } from '../../utils/nit-dv.js';
+import type { EstadoSuscripcion } from '@sofiapp/shared';
 import type { IAcceptancesDTO, SaveFiscalProfileDTO } from './billing.types.js';
 
 // HU-BILL-02 test utilities. Not a test.
@@ -131,4 +134,49 @@ export function transaction(
     metodo: 'CARD',
     detalle: null,
   };
+}
+
+/** Writes the subscription in the given state (scoped upsert), for the gating tests. */
+export async function setSubscriptionState(
+  tenantId: string,
+  state: { estado: EstadoSuscripcion; vigenciaHasta: Date | null },
+): Promise<void> {
+  await findOneAndUpdateScoped(
+    Subscription,
+    tenantId,
+    {},
+    { $set: { estado: state.estado, vigenciaHasta: state.vigenciaHasta } },
+    { upsert: true },
+  ).exec();
+}
+
+/**
+ * Leaves the tenant enabled (ADR 0025): creates a minimal `activo` Tenant if missing and upserts an
+ * `activa` subscription valid for one year. For tests that are not about gating.
+ */
+export async function enableTenantForTest(tenantId: string, now: Date = new Date()): Promise<void> {
+  const id = new Types.ObjectId(tenantId);
+  await Tenant.collection.updateOne(
+    { _id: id },
+    {
+      $setOnInsert: {
+        nombre: `Empresa-${tenantId}`,
+        slug: `e-${tenantId}`,
+        contacto: { email: 'c@c.com', telefono: '3000000000' },
+        estado: 'activo',
+      },
+    },
+    { upsert: true },
+  );
+  await setSubscriptionState(tenantId, {
+    estado: 'activa',
+    vigenciaHasta: new Date(now.getTime() + 365 * 86_400_000),
+  });
+}
+
+/** A fresh tenant id with a current plan: for "another tenant" tokens in isolation tests. */
+export async function enabledRandomTenantId(): Promise<string> {
+  const id = new Types.ObjectId().toHexString();
+  await enableTenantForTest(id);
+  return id;
 }

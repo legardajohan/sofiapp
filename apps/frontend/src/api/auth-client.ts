@@ -2,6 +2,7 @@ import { createAuthApi, createCookieCsrfTransport, type AuthApi, type FetchLike 
 import { useAuthStore } from '../stores/authStore.js';
 import { API_BASE_URL } from './apiClient.js';
 import { getCookie } from './cookies.js';
+import { notifySubscriptionRequired } from './subscription-required.js';
 
 // MOB-03: auth and session go through `@sofiapp/api-client`; every other feature still uses the
 // axios `apiClient` until it is extracted (MOB-06, MOB-07). Both share base URL, cookies and CSRF.
@@ -19,6 +20,9 @@ const transport = createCookieCsrfTransport({
     if (event.type === 'session-ended' && useAuthStore.getState().status === 'authenticated') {
       useAuthStore.getState().logout();
     }
+    // Same as the axios client: a 402 SUBSCRIPTION_REQUIRED only asks the layout to revalidate the
+    // session and billing (ADR 0025 §6); it never logs out.
+    if (event.type === 'access-unavailable') notifySubscriptionRequired();
   },
 });
 

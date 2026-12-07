@@ -4,6 +4,7 @@ import { CreditCard, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/authStore';
+import { useSession } from '@/features/auth/hooks/useSession';
 import { useSubscription } from '../hooks/useBilling.js';
 import { daysRemainingText, formatDate } from '../lib/format.js';
 import {
@@ -14,8 +15,7 @@ import {
   writeDismissed,
   type BillingNotice,
 } from '../lib/billing-notice.js';
-
-const PLANS_URL = '/settings/billing?plans=open';
+import { PLANS_URL } from '../lib/subscription-gate.js';
 
 function noticeText(notice: BillingNotice): string {
   const plan = notice.planName ? `Tu plan ${notice.planName}` : 'Tu plan';
@@ -35,8 +35,11 @@ export function BillingNoticeBanner(): React.ReactElement | null {
   const { pathname } = useLocation();
   const enabled = user?.rol === 'admin' && user.esPrincipal === true;
   const { data } = useSubscription({ enabled });
+  const { data: session } = useSession();
   const [dismissed, setDismissed] = useState<string | null>(readDismissed);
 
+  // ADR 0025: while the tenant is locked the purchase flow is the whole screen; no strip on top.
+  if (session?.subscriptionRequired) return null;
   if (!enabled || !user || isBillingRoute(pathname)) return null;
   const notice = getBillingNotice(data);
   if (!notice) return null;

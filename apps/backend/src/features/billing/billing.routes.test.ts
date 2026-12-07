@@ -14,6 +14,7 @@ import {
   createTenantWithPrincipal,
   currentAcceptances,
   stub,
+  setSubscriptionState,
   tokenFor,
   validProfile,
 } from './billing.test-helpers.js';
@@ -61,7 +62,7 @@ describe('/api/billing — access', () => {
   });
 
   it.each(['suspendido', 'prueba'] as const)(
-    'the principal user of a %s tenant CAN create an attempt (no requireActiveTenant)',
+    'the principal user of a %s tenant CAN create an attempt (exempt from requireCurrentSubscription)',
     async (status) => {
       const { token } = await createTenantWithPrincipal(status);
       await request(app).put('/api/billing/fiscal-profile').set(cookie(token)).send(validProfile());
@@ -379,5 +380,27 @@ describe('HU-BILL-03 — pendingReactivation and audit', () => {
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('APROBADO');
     expect(res.body.pendingReactivation).toBe(expected);
+  });
+});
+
+describe('/api/billing — exempt from requireCurrentSubscription (ADR 0025 §3)', () => {
+  it.each(['vencida', 'sin_plan'] as const)('with a %s plan the principal never gets 402', async (estado) => {
+    const { tenantId, token } = await createTenantWithPrincipal('activo');
+    if (estado === 'vencida') {
+      await setSubscriptionState(tenantId, { estado: 'vencida', vigenciaHasta: new Date(Date.now() - 86_400_000) });
+    }
+    const planId = await createPayablePlan();
+    const urls = [
+      ...GET_ROUTES,
+      `/api/billing/invoices/${new Types.ObjectId().toHexString()}/files/pdf`,
+    ];
+    for (const url of urls) expect((await get(url, token)).status, url).not.toBe(402);
+    const put = await request(app).put('/api/billing/fiscal-profile').set(cookie(token)).send(validProfile());
+    expect(put.status).toBe(200);
+    const attempt = await request(app)
+      .post('/api/billing/attempts')
+      .set(cookie(token))
+      .send({ planId, period: 'mensual', acceptances: currentAcceptances() });
+    expect(attempt.status).not.toBe(402);
   });
 });

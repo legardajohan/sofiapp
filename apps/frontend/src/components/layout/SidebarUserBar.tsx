@@ -12,8 +12,11 @@ import {
  * ARRIBA, alineado al borde izquierdo de la fila (el ancla es la fila entera, no el botón).
  * Con el sidebar colapsado a íconos la campana se apila sobre el avatar.
  */
-export function SidebarUserBar(): React.ReactElement {
+export function SidebarUserBar({ showNotifications = true }: { showNotifications?: boolean }): React.ReactElement {
   const [open, setOpen] = useState(false);
+
+  // Locked tenants: the notifications endpoints answer 402, so only the user menu remains.
+  if (!showNotifications) return <NavUser />;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

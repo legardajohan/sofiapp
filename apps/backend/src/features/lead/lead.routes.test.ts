@@ -33,6 +33,7 @@ import { Estado } from '../estado/estado.model.js';
 import { Semaforo } from '../semaforo/semaforo.model.js';
 import { seedEstados } from '../../seed/seed-estados.js';
 import { seedSemaforos } from '../../seed/seed-semaforos.js';
+import { enableTenantForTest, enabledRandomTenantId } from '../billing/billing.test-helpers.js';
 
 const SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CSRF = 'test-csrf-token';
@@ -98,6 +99,7 @@ describe('POST /api/leads — cadena de middlewares y contrato HTTP', () => {
     await Lead.syncIndexes();
 
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     clienteId = await crearCliente(tenantId);
     await createScoped(User, tenantId, {
       _id: new Types.ObjectId(ACTOR),
@@ -182,7 +184,7 @@ describe('GET /api/leads/:id', () => {
   it('id con formato inválido → 400', async () => {
     const res = await request(app)
       .get('/api/leads/no-es-un-objectid')
-      .set('Cookie', `token=${makeToken(new Types.ObjectId().toString(), 'admin')}`);
+      .set('Cookie', `token=${makeToken(await enabledRandomTenantId(), 'admin')}`);
     expect(res.status).toBe(400);
   });
 
@@ -205,7 +207,7 @@ describe('GET /api/leads/:id', () => {
 
     const res = await request(app)
       .get(`/api/leads/${String(creado._id)}`)
-      .set('Cookie', `token=${makeToken(new Types.ObjectId().toString(), 'admin')}`);
+      .set('Cookie', `token=${makeToken(await enabledRandomTenantId(), 'admin')}`);
 
     expect(res.status).toBe(404);
   });
@@ -240,6 +242,7 @@ describe('DELETE /api/leads/:id — borrado con motivo obligatorio', () => {
     await Lead.syncIndexes();
 
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     clienteId = await crearCliente(tenantId);
     token = makeToken(tenantId.toString(), 'admin');
   });
@@ -302,7 +305,7 @@ describe('DELETE /api/leads/:id — borrado con motivo obligatorio', () => {
     const clienteA = await crearCliente(tenantA);
     const id = await crearLead(tenantA, clienteA);
 
-    const res = await del(makeToken(new Types.ObjectId().toString(), 'admin'), id, 'spam');
+    const res = await del(makeToken(await enabledRandomTenantId(), 'admin'), id, 'spam');
 
     expect(res.status).toBe(404);
     expect(await Lead.countDocuments({ _id: new Types.ObjectId(id) })).toBe(1);
@@ -327,6 +330,7 @@ describe('GET /api/leads — contrato HTTP del listado (HU-CRM-03)', () => {
     await Lead.syncIndexes();
 
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     token = makeToken(tenantId.toString(), 'admin');
 
     // El pipeline es un catálogo por tenant (HU-CRM-03); sin él, `?estado=` no resuelve la clave.
@@ -516,6 +520,7 @@ describe('HU-PIPE-01 — contrato HTTP del embudo', () => {
     await Estado.syncIndexes();
 
     tenantId = new Types.ObjectId();
+    await enableTenantForTest(tenantId.toString());
     token = makeToken(tenantId.toString(), 'admin');
     await seedEstados(tenantId);
 
@@ -561,7 +566,7 @@ describe('HU-PIPE-01 — contrato HTTP del embudo', () => {
   });
 
   it('un lead de otro tenant es 404, nunca 403', async () => {
-    const otro = makeToken(new Types.ObjectId().toString(), 'admin');
+    const otro = makeToken(await enabledRandomTenantId(), 'admin');
 
     const res = await patchStage(otro, leadId, { estado: 'pagado' });
 

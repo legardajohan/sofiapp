@@ -39,6 +39,8 @@ import {
   REPORTS_ROLES,
 } from '@sofiapp/core';
 
+export const LOCKED_NAV_TOOLTIP = 'Activa tu plan para usar esta sección';
+
 export interface NavSubItem {
   label: string;
   to: string;
@@ -57,6 +59,8 @@ export interface NavItem {
   rolesEmpresa?: readonly RolEmpresa[];
   /** Principal user of the company only (AUTH-05). Hide-only; the API decides. */
   soloPrincipal?: boolean;
+  /** Stays usable while the tenant has no current subscription (ADR 0025 §6). Billing only. */
+  allowedWithoutSubscription?: boolean;
   disabled?: boolean;
   children?: NavSubItem[];
 }
@@ -226,7 +230,7 @@ export const navGroups: NavGroup[] = [
         rolesEmpresa: USER_MANAGEMENT_ROLES,
       },
       // HU-BILL-02: billing belongs to the account owner (principal user), not to any admin.
-      { label: 'Facturación', to: '/settings/billing', icon: CreditCard, roles: ['admin'], soloPrincipal: true },
+      { label: 'Facturación', to: '/settings/billing', icon: CreditCard, roles: ['admin'], soloPrincipal: true, allowedWithoutSubscription: true },
       { label: 'Catálogo', to: '/catalogo', icon: Package, roles: ['admin'], disabled: true },
     ],
   },

@@ -48,6 +48,13 @@ export interface ISessionUser {
   puedeGestionarAdministradores: boolean;
 }
 
+/** `GET /api/auth/me`: the session plus the gating flag (ADR 0025 §6). */
+export interface ISessionProfile extends ISessionUser {
+  /** True when the token's tenant is NOT enabled (no plan, expired or suspended); always false for
+   * the superadmin. Mobile shows the access-unavailable screen (ADR 0027 D7). */
+  subscriptionRequired: boolean;
+}
+
 export interface IMobileTokens {
   accessToken: string;
   refreshToken: string;

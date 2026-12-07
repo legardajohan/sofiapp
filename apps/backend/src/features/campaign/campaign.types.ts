@@ -11,10 +11,18 @@ import type { RangoAudiencia, RangoPreset } from './campaign.rango.js';
  * borrador ──lanzar──► en_curso ──┬──pausar──► pausada ──reanudar──► en_curso
  *     │                           ├──(sin pendientes)──► completada
  *     └──programar──► programada  └──cancelar──► cancelada
- *                         └──(llega la hora)──► en_curso
+ *                         ├──(llega la hora)──► en_curso
+ *                         └──(llega la hora, tenant bloqueado)──► fallida
+ * en_curso ──(tenant bloqueado, HU-BILL-10)──► pausada
  * ```
- * `fallida` es el caso degenerado: se agotaron los destinatarios y no se envió ni uno.
+ * `fallida` es el caso degenerado: se agotaron los destinatarios y no se envió ni uno; también la
+ * programada que llega a su hora con el tenant sin plan vigente (ADR 0025 §5, sin reintento).
  */
+/** `motivo` of a scheduled campaign skipped because the tenant was blocked (ADR 0025 §5). */
+export const CAMPAIGN_NOT_SENT_INACTIVE_PLAN = 'No enviada: plan inactivo.';
+/** `motivo` of an in-flight campaign paused because the tenant was blocked (ADR 0025 §5). */
+export const CAMPAIGN_PAUSED_INACTIVE_PLAN = 'Pausada: plan inactivo.';
+
 export const ESTADOS_CAMPANA = [
   'borrador',
   'programada',

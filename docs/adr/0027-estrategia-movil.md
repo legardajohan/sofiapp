@@ -1,6 +1,6 @@
-# ADR 0025 — Estrategia móvil: Expo, lógica compartida sin interfaz y reglas de `apps/mobile`
+# ADR 0027 — Estrategia móvil: Expo, lógica compartida sin interfaz y reglas de `apps/mobile`
 
-**Estado:** aceptada · **Fecha:** 2026-12-03 · **Contexto:** plan `docs/plans/05-app-movil.md` ·
+**Estado:** aceptada · **Fecha:** 2026-12-03 · **Contexto:** plan `docs/plans/07-app-movil.md` ·
 **Relacionado:** ADR 0002 (transporte del token), ADR 0006 (datos sensibles), ADR 0016 (revocación),
 ADR 0018 (accesos iguales), `docs/plans/02-movil.md` (reglas de tiendas, M1–M7)
 
@@ -35,15 +35,15 @@ una app nativa funcione hoy:
 | D3 | **Transporte inyectable** (`HttpTransport`) en `api-client`: web con cookie + CSRF; móvil con access token Bearer en memoria y refresh token en `expo-secure-store`. |
 | D4 | **Login móvil separado** (`POST /api/auth/mobile/login`) que devuelve tokens en el cuerpo. `/api/auth/login` de la web sigue entregando solo cookie, para no exponer el token a un XSS. |
 | D5 | **Refresh rotativo por dispositivo**, con detección de reutilización (reusar un refresh usado revoca la familia). Cada refresh revalida al usuario; la revocación del ADR 0016 alcanza los refresh tokens. |
-| D6 | **Cero facturación en el móvil**: aplica M1–M3 de `02-movil.md` (M3 precisado por D7: una suscripción `vencida` no es un caso de acceso no disponible). Ni pantallas, hooks, llamadas a `/api/billing/*` ni textos de precio o plan. Control en CI (MOB-04). |
-| D7 | **Mensaje único de acceso**: ante empresa suspendida, usuario desactivado o sesión revocada, *«Tu acceso no está disponible. Contacta al administrador de tu empresa.»* con solo «Cerrar sesión». Una suscripción `vencida` no cambia nada en el móvil. |
+| D6 | **Cero facturación en el móvil**: aplica M1–M3 de `02-movil.md` (M3 precisado por D7). Ni pantallas, hooks, llamadas a `/api/billing/*` ni textos de precio o plan. Control en CI (MOB-04). |
+| D7 | **Mensaje único de acceso**: ante empresa no habilitada (402 `SUBSCRIPTION_REQUIRED` o `subscriptionRequired` en `/auth/me`: sin plan, plan vencido o empresa suspendida, ADR 0025), usuario desactivado o sesión revocada, *«Tu acceso no está disponible. Contacta al administrador de tu empresa.»* con solo «Cerrar sesión». Nunca se muestra el `message` del 402 (habla de plan). *Enmendada el 2026-12-07, ver «Enmienda».* |
 | D8 | **Push mínimo**: payload solo con tipo de evento e IDs (ADR 0006, Ley 1581), detrás de `IPushProvider`. Nunca push de cobro. |
 | D9 | **Audiencia**: todos los roles de empresa (`rol: 'admin'` con `rolEmpresa` administrador, coordinador o asesor), por el ADR 0018. El superadmin no usa el móvil. La administración del tenant queda en la web. |
 | D10 | **Versión mínima** (`minAppVersion` por plataforma) expuesta por el backend; los cambios del API para el móvil son retrocompatibles. |
 | D11 | **Envíos idempotentes**: el envío de mensajes acepta `Idempotency-Key` con alcance por empresa y usuario. |
 | D12 | **Idioma**: regla 8 del `CLAUDE.md` (código en inglés; UI y documentación en español). |
 | D13 | **Diseño**: NativeWind con los tokens HSL de `apps/frontend/src/index.css` (light y dark) y `react-native-reusables` como equivalente de shadcn. Reglas en `apps/mobile/CLAUDE.md`. |
-| D14 | **El bloqueo de empresa suspendida no es parte de la ruta móvil** (HU-SAAS-06, a cargo del equipo de la pasarela). El contrato `TENANT_SUSPENDED` se publica ya en `@sofiapp/shared` y los clientes lo reconocen aunque el backend aún no lo emita. |
+| D14 | **El bloqueo de empresa no habilitada no es parte de la ruta móvil**: lo resolvió la plataforma (ADR 0025, HU-BILL-10) con el 402 `SUBSCRIPTION_REQUIRED`. El móvil solo lo traduce a D7. *Enmendada el 2026-12-07, ver «Enmienda».* |
 
 ## Alternativas
 
@@ -62,12 +62,28 @@ una app nativa funcione hoy:
 - Aparecen `packages/core` y `packages/api-client` (MOB-03); `docs/architecture.md` ya los refleja.
 - `@sofiapp/shared` exporta hoy `billing.ts` desde su raíz. El móvil no debe importarlo; el control
   anti-billing de CI (MOB-04) lo vigila y, si el bundle lo arrastra, se evalúa un subpath de export.
-- `TENANT_SUSPENDED` es contrato desde ya (`packages/shared/src/access-errors.ts`); lo emitirá
-  HU-SAAS-06. Hasta entonces el móvil solo reacciona a 401 y a sesión revocada.
-- El refresh de MOB-01 deja un único punto de validación de acceso para que HU-SAAS-06 agregue ahí la
-  verificación de empresa suspendida.
+- El código de acceso `SUBSCRIPTION_REQUIRED` vive en `packages/shared/src/access-errors.ts` (y
+  `billing.ts` lo reexporta), para que el móvil y los paquetes de cliente lo lean sin billing.
+- Las rutas de empresa que agregue la ruta móvil llevan `requireCurrentSubscription` (ADR 0025 §3);
+  las de login, refresh y logout móviles no llevan sesión de empresa y no se bloquean, como el login
+  web.
 - Nuevas colecciones scoped en la ruta (`refresh_tokens`, `device_tokens`, consentimientos de IA) con
   sus tests de aislamiento.
 - El superadmin no tiene app; las funciones de administración y facturación siguen solo en la web.
 - Las reglas de tiendas no se duplican: siguen en `02-movil.md`, que debe re-verificarse antes de cada
   envío a revisión.
+
+## Enmienda (2026-12-07)
+
+Mientras la ruta móvil estaba abierta, develop aceptó el [ADR 0025](0025-pago-primero-y-bloqueo-por-falta-de-pago.md)
+(pago primero): una empresa sin suscripción vigente **o** suspendida recibe `402
+{ code: 'SUBSCRIPTION_REQUIRED' }` en toda ruta de empresa no exenta, y `/auth/me` informa
+`subscriptionRequired`. Por eso:
+
+- **D7:** una suscripción vencida **sí** deja la app sin acceso. El móvil lo trata como acceso no
+  disponible, con el mismo mensaje neutro y sin mostrar el texto del servidor, que menciona el plan.
+  Sigue sin haber pantallas, enlaces ni textos de pago (M1–M3).
+- **D14:** el contrato `TENANT_SUSPENDED` (403) que esta decisión había reservado se retira sin
+  haberse emitido nunca: la suspensión responde el mismo 402.
+- Este ADR se numeró 0025 durante su redacción; pasó a 0027 porque develop ya usaba 0025 y 0026.
+

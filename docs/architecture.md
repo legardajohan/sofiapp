@@ -37,6 +37,9 @@ posible, inmutabilidad, inyección de dependencias para testear.
                          │   • payments       (eventos del webhook Wompi) │
                          │   • payments-reconcile (conciliación y vencida,│
                          │     HT-PAY-03; job repetible, concurrency 1)   │
+                         │   • subscription-renewal (cobro automático,   │
+                         │     HU-BILL-04; barrido cada hora + cobros,    │
+                         │     concurrency 1, sin reintento de BullMQ)    │
                          └───────────────┬───────────────────────────────┘
             Redis (ioredis) ◀────────────┤  SOLO colas (sin caché semántica en MVP)
             MongoDB Atlas  ◀─────────────┤  datos (tenant-scoped)
@@ -86,7 +89,7 @@ Request → authenticateJWT → requireTenant → authorize([roles]) → validat
 | Flujos | `@xyflow/react` (React Flow) 12.x — implementado en `HU-FLOW-01-V2` | — |
 | Testing | Vitest 3.x + Supertest | — |
 | Monorepo | pnpm workspaces + Turborepo | — |
-| Móvil (Fase 4) | React Native + Expo (último SDK estable al abrir MOB-04) | Decisión en ADR 0025; reglas en `apps/mobile/CLAUDE.md` |
+| Móvil (Fase 4) | React Native + Expo (último SDK estable al abrir MOB-04) | Decisión en ADR 0027; reglas en `apps/mobile/CLAUDE.md` |
 
 > Fija estas **majors**; al hacer scaffold toma el último patch estable de cada una.
 
@@ -124,7 +127,7 @@ sofiapp/
 │   ├── frontend/
 │   │   ├── CLAUDE.md
 │   │   └── src/{features,components,api,store,routes,hooks,lib}/
-│   └── mobile/                     # Fase 4 (React Native + Expo, ADR 0025); ver su CLAUDE.md
+│   └── mobile/                     # Fase 4 (React Native + Expo, ADR 0027); ver su CLAUDE.md
 ├── .env.example
 ├── docker-compose.yml              # Mongo + Redis local
 ├── pnpm-workspace.yaml
