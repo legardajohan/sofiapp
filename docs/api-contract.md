@@ -11,14 +11,21 @@
 
 ## 2. Autenticación
 
-- JWT firmado (HS256), `expiresIn: 8h`. **SPA (navegador):** se entrega en cookie `httpOnly`
-  `Secure` `SameSite` (no accesible por JS). **Móvil / clientes no-navegador (Fase 4):** se acepta
-  por header `Authorization: Bearer <token>`. Decisión registrada en
-  `docs/adr/0002-auth-token-transport.md`.
+- JWT firmado (HS256). **SPA (navegador):** `expiresIn: 8h`, entregado en cookie `httpOnly`
+  `Secure` `SameSite` (no accesible por JS). **Móvil (MOB-01, ADR 0025):** access token de
+  `JWT_MOBILE_ACCESS_EXPIRES_IN` (15 min) en `Authorization: Bearer <token>`, más un refresh token
+  rotativo por dispositivo. Si la petición trae `Authorization`, **solo cuenta el Bearer** (nunca se
+  cae a la cookie). Decisión registrada en `docs/adr/0002-auth-token-transport.md`.
 - **CSRF:** al usar cookie, las rutas mutadoras exigen protección CSRF *double-submit*: el backend
   emite una cookie legible `csrfToken` y valida el header `X-CSRF-Token` en POST/PUT/PATCH/DELETE.
-  Las peticiones por `Bearer` no requieren CSRF (no usan cookie ambiental).
-- Endpoints públicos: `POST /api/auth/login`, `POST /api/auth/refresh`,
+  Las peticiones por `Bearer` y las rutas `/api/auth/mobile/*` no requieren CSRF (no usan cookie
+  ambiental).
+- **Refresh móvil:** JWT firmado (`typ: 'refresh'`, `aud: 'sofiapp-refresh'`, vida
+  `MOBILE_REFRESH_TTL_DAYS`, 30 días). En BD solo su SHA-256 (`refresh_tokens`). Cada uso entrega un
+  par nuevo; reusar uno usado revoca toda su familia. Un refresh nunca sirve como Bearer. La revocación
+  de sesiones (ADR 0016) revoca también los refresh.
+- Endpoints públicos: `POST /api/auth/login`, `POST /api/auth/mobile/login`,
+  `POST /api/auth/mobile/refresh`, `POST /api/auth/mobile/logout`,
   `POST /api/webhooks/whatsapp`, `GET /api/webhooks/whatsapp` (verificación de Meta) y
   `GET /api/media/:id` (autorizado por el HMAC de la URL, no por la cookie — ver §8).
 - El `tenantId` y el `rol` viajan en el payload del JWT. El cliente nunca los envía aparte.
@@ -83,7 +90,9 @@ el `leadId` que ya existe, y así la UI ofrece "Ver lead existente"). Se difunde
 | Método | Ruta | Rol | Descripción |
 |---|---|---|---|
 | POST | `/api/auth/login` | público | Login, devuelve sesión + cookie JWT. |
-| POST | `/api/auth/refresh` | público | Renueva el token. |
+| POST | `/api/auth/mobile/login` | público | MOB-01: `{ email, password, deviceId (uuid), platform: 'ios' \| 'android' }` (`.strict()`) → `200 { accessToken, refreshToken, accessTokenExpiresIn, user }`, sin cookies. Credenciales inválidas, usuario inactivo o eliminado → `401` genérico; superadmin → `403`. Un login nuevo con el mismo `deviceId` revoca las sesiones anteriores de ese dispositivo. Limitado por IP + email (`RATE_LIMIT_MOBILE_LOGIN_MAX` cada 15 min) → `429`. |
+| POST | `/api/auth/mobile/refresh` | público | MOB-01: `{ refreshToken }` → `200 { accessToken, refreshToken, accessTokenExpiresIn }`. El token usado deja de servir; reusarlo → `401` y se revoca toda su familia. Expirado, mal firmado, revocado, desconocido, usuario inactivo o eliminado → `401`. El `tenantId` sale del refresh firmado. |
+| POST | `/api/auth/mobile/logout` | público | MOB-01: `{ refreshToken }` → `204` siempre (también expirado o ya revocado); revoca la familia del token. |
 | GET | `/api/admin/tenants` | superadmin | Listar empresas. |
 | POST | `/api/admin/tenants` | superadmin | Crear empresa (HU-SAAS-05). Body estricto `{ nombre, slug, nit?, contacto, plan?: { planId, period }, adminUser? }`: crear con plan = activarlo, así que `period` es obligatorio dentro de `plan`; un `planId` suelto, `plan` sin `period` o claves desconocidas → `400` y no se escribe nada. Con `plan`, la suscripción `activa` (`origen: "manual"`) se crea en la misma transacción del alta y la empresa queda `activo`; sin `plan` queda en `prueba`. Respuesta `201`: la empresa + `subscription` (o `null` sin plan). `409` «Plan no disponible.» si el plan no existe o está inactivo; `429` si el usuario inicial excede la cuota del plan. |
 | PATCH | `/api/admin/tenants/:id` | superadmin | Editar datos de la empresa (body `.strict()`: `planId` o claves desconocidas → `400`; el plan cambia solo por `/:id/plan`). |

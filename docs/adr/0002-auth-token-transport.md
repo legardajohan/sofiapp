@@ -40,3 +40,21 @@ cookie ambiental, no requiere CSRF.
   (ver `.env.example`).
 - Afecta a: `apps/frontend/CLAUDE.md` (apiClient), `docs/api-contract.md` §2, y el feature de auth
   `AUTH-01`.
+
+## Actualización MOB-01 (2026-12-03, ADR 0025)
+
+El Bearer prometido para la app móvil se implementa así:
+
+- **Login móvil separado:** `POST /api/auth/mobile/login` devuelve los tokens en el cuerpo y nunca
+  pone cookies. `POST /api/auth/login` de la SPA no cambia: el token de la web sigue sin ser
+  accesible por JS.
+- **Access token corto** (`JWT_MOBILE_ACCESS_EXPIRES_IN`, 15 min) en `Authorization: Bearer`, en
+  memoria del cliente.
+- **Refresh token rotativo por dispositivo:** JWT firmado (`typ: 'refresh'`,
+  `aud: 'sofiapp-refresh'`, 30 días) guardado por el cliente en `expo-secure-store`; el servidor
+  solo guarda su SHA-256 en `refresh_tokens`. Cada uso entrega un par nuevo; reusar un token usado
+  revoca toda su familia. El `tenantId` del refresh sale de un token firmado por el servidor (regla
+  2), sin excepción nueva.
+- **Bearer exclusivo:** si la petición trae `Authorization`, solo cuenta el Bearer (un header mal
+  formado no se cae a la cookie) y CSRF no aplica. Un refresh nunca sirve como Bearer.
+- **Revocación:** `revokeUserSessions` (ADR 0016) revoca también los refresh del usuario.

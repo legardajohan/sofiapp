@@ -285,6 +285,31 @@
 > Se escribe al **desactivar**, **cambiar el rol** o **restablecer la contraseña** de un usuario.
 > La ausencia de documento significa sesión válida: la colección vive casi vacía y desplegar no
 > cierra la sesión de nadie. `authenticateJWT` y el handshake de Socket.IO la consultan.
+> Desde MOB-01, escribir aquí (`revokeUserSessions`) también revoca los `refresh_tokens` del usuario.
+
+### `refresh_tokens` (MOB-01, ADR 0025)
+
+```js
+{
+  _id: ObjectId,
+  tenantId: ObjectId,             // required — tenant-scoped; sale del refresh JWT firmado
+  userId: ObjectId,               // ref User
+  deviceId: String,               // uuid generado por la app
+  platform: "ios" | "android",
+  family: String,                 // uuid; todas las rotaciones de un mismo login
+  tokenHash: String,              // sha256 hex del refresh JWT — nunca el token en claro
+  expiresAt: Date,                // createdAt + MOBILE_REFRESH_TTL_DAYS; lo borra el TTL
+  usedAt: Date | null,            // al rotar; un segundo uso es reutilización
+  revokedAt: Date | null,         // reutilización, logout, re-login del dispositivo o ADR 0016
+  createdAt: Date
+}
+// Índices: { tenantId: 1, tokenHash: 1 } unique · { tenantId: 1, userId: 1 } ·
+//          { tenantId: 1, family: 1 } · { tenantId: 1, userId: 1, deviceId: 1 } ·
+//          { expiresAt: 1 } TTL (expireAfterSeconds: 0)
+```
+> El refresh es un JWT (`typ: 'refresh'`, `aud: 'sofiapp-refresh'`, claims `sub`, `tenantId`, `fam`,
+> `jti`). Rotar es una escritura condicional (`usedAt: null`, `revokedAt: null`): reusar un token
+> usado revoca toda su `family`.
 
 ## meta_integrations  (conexión Tech Provider por tenant; resuelve el webhook)
 ```js

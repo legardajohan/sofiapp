@@ -55,6 +55,11 @@ parsear y validar. Su clave sale solo de `req.user` (el token), nunca del cuerpo
 ni cabeceras. El del webhook de Wompi no entra en la cadena: se monta en `app.ts` antes de
 `express.json()`. Ambos fallan abiertos si Redis cae.
 
+**Tercera excepción (MOB-01):** el limitador del login móvil (`crearLimitadorLoginMovil`) va
+**antes de `validate`** en `POST /api/auth/mobile/login`, una ruta pública sin `req.user`. Su clave es
+la IP más el SHA-256 del email del cuerpo (nunca el email en claro): con CGNAT de operadores, una clave
+solo por IP bloquearía a usuarios distintos entre sí. Falla abierto si Redis cae, como los demás.
+
 Rutas Superadmin (cross-tenant): omiten `requireTenant`, usan `authorize(['superadmin'])`.
 Rutas públicas (`/login`, webhook): omiten `authenticateJWT`/`requireTenant`.
 
