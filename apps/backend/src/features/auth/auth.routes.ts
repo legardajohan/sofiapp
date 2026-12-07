@@ -3,17 +3,37 @@ import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.j
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import { asyncHandler } from '../../middlewares/async-handler.middleware.js';
-import { changeOwnPasswordSchema, loginSchema } from './auth.validation.js';
+import { crearLimitadorLoginMovil } from '../../middlewares/rate-limit.middleware.js';
+import {
+  changeOwnPasswordSchema,
+  loginSchema,
+  mobileLoginSchema,
+  refreshTokenSchema,
+} from './auth.validation.js';
 import {
   changeOwnPasswordController,
   loginController,
   meController,
   logoutController,
+  mobileLoginController,
+  mobileLogoutController,
+  mobileRefreshController,
 } from './auth.controller.js';
 
 const router = Router();
 
 router.post('/login', validate(loginSchema), asyncHandler(loginController));
+
+// MOB-01 (ADR 0025): public routes. The tenant comes from the email (login, ADR 0003) or from the
+// server-signed refresh token (refresh, logout); never from the body.
+router.post(
+  '/mobile/login',
+  crearLimitadorLoginMovil(),
+  validate(mobileLoginSchema),
+  asyncHandler(mobileLoginController),
+);
+router.post('/mobile/refresh', validate(refreshTokenSchema), asyncHandler(mobileRefreshController));
+router.post('/mobile/logout', validate(refreshTokenSchema), asyncHandler(mobileLogoutController));
 
 router.get('/me', authenticateJWT, asyncHandler(meController));
 

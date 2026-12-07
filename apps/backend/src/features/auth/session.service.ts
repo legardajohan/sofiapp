@@ -2,6 +2,7 @@ import { Types, type ClientSession } from 'mongoose';
 import { findOneAndUpdateScoped, findOneScoped } from '../../repositories/base.repository.js';
 import { publicarSesionRevocada } from '../../realtime/internal-bus.js';
 import { SessionRevocation } from './session-revocation.model.js';
+import { revokeUserRefreshTokens } from './refresh-token.service.js';
 
 type TenantId = string | Types.ObjectId;
 
@@ -31,6 +32,9 @@ export async function revokeUserSessions(
     { revokedAt: ahora, expiraEn: new Date(ahora.getTime() + SESSION_REVOCATION_TTL_MS) },
     { upsert: true, new: true, ...(session ? { session } : {}) },
   );
+  // MOB-01: los refresh tokens móviles mueren con la sesión (cambio de contraseña, desactivar,
+  // eliminar o cambiar el rol), en la misma transacción.
+  await revokeUserRefreshTokens(tenantId, userId, session);
   return ahora;
 }
 

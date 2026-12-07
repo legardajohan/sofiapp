@@ -17,6 +17,9 @@ const EnvSchema = z.object({
   WEB_ORIGIN: z.string().url().optional(),
   JWT_SECRET: z.string().min(32),
   JWT_EXPIRES_IN: z.string().default('8h'),
+  // Mobile sessions (MOB-01, ADR 0025): short access token + rotating refresh token per device.
+  JWT_MOBILE_ACCESS_EXPIRES_IN: z.string().regex(/^\d+[smhd]$/).default('15m'),
+  MOBILE_REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   CSRF_SECRET: z.string().min(32),
   MONGODB_URI: z.string().min(1),
   REDIS_URL: z.string().default('redis://127.0.0.1:6379'),
@@ -280,6 +283,8 @@ const EnvSchema = z.object({
   RATE_LIMIT_WEBHOOK_PAGOS_MAX: z.coerce.number().int().positive().default(120),
   // Creación de intentos de pago: por tenant del token y 10 min.
   RATE_LIMIT_INTENTOS_MAX: z.coerce.number().int().positive().default(10),
+  // Mobile login (MOB-01): attempts per IP + email every 15 min (CGNAT-safe key).
+  RATE_LIMIT_MOBILE_LOGIN_MAX: z.coerce.number().int().positive().default(10),
 
   // ─── Payment reconciliation (HT-PAY-03) ──────────────────────────────────────────
   ...reconcileEnvShape,

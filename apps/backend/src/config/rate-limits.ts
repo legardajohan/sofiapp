@@ -3,6 +3,13 @@
 
 export const LIMITE_WEBHOOK_PAGOS = { ventanaMs: 60_000, prefijo: 'rl:pagos:webhook:' } as const;
 
+// Mobile login (MOB-01): per IP + email hash, so users behind the same carrier NAT do not block
+// each other.
+export const LIMITE_LOGIN_MOVIL = {
+  ventanaMs: 15 * 60_000,
+  prefijo: 'rl:auth:mobile-login:',
+} as const;
+
 export const LIMITE_INTENTOS_PAGO = {
   ventanaMs: 10 * 60_000,
   prefijo: 'rl:pagos:intentos:',

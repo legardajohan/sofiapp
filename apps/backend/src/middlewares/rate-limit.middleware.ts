@@ -1,7 +1,8 @@
+import { createHash } from 'crypto';
 import type { Request, RequestHandler } from 'express';
 import { ipKeyGenerator, rateLimit, type Store } from 'express-rate-limit';
 import { env } from '../config/env.js';
-import { LIMITE_INTENTOS_PAGO, LIMITE_WEBHOOK_PAGOS } from '../config/rate-limits.js';
+import { LIMITE_INTENTOS_PAGO, LIMITE_LOGIN_MOVIL, LIMITE_WEBHOOK_PAGOS } from '../config/rate-limits.js';
 import { logger } from '../utils/logger.js';
 import { crearStoreRedis } from './rate-limit.redis-store.js';
 
@@ -73,6 +74,22 @@ function crear(
 }
 
 const clavePorIp = (req: Request): string => ipKeyGenerator(req.ip ?? '');
+
+/**
+ * IP + SHA-256 of the normalized email. The email is hashed so it never lands in Redis keys. Runs
+ * before `validate`: a non-string email falls back to the IP alone.
+ */
+const clavePorIpYEmail = (req: Request): string => {
+  const email = (req.body as { email?: unknown } | undefined)?.email;
+  if (typeof email !== 'string') return clavePorIp(req);
+  const emailHash = createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
+  return `${clavePorIp(req)}:${emailHash}`;
+};
+
+/** Login móvil (MOB-01): por IP + email, ventana de 15 min. Ruta pública, sin `req.user`. */
+export function crearLimitadorLoginMovil(op: OpcionesLimitador = {}): RequestHandler {
+  return crear('login-movil', LIMITE_LOGIN_MOVIL, env.RATE_LIMIT_MOBILE_LOGIN_MAX, clavePorIpYEmail, op);
+}
 
 /** Webhook de Wompi: por IP. Va en `app.ts` ANTES de `express.json()` y no toca el cuerpo. */
 export function crearLimitadorWebhookPagos(op: OpcionesLimitador = {}): RequestHandler {

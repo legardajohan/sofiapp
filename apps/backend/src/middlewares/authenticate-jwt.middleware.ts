@@ -1,18 +1,32 @@
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
 import { Types } from 'mongoose';
 import { env } from '../config/env.js';
 import { isTokenRevoked } from '../features/auth/session.service.js';
+import { REFRESH_TOKEN_TYPE } from '../features/auth/refresh-token.service.js';
 import { resolverRolEmpresa } from '../features/users/user.rol-empresa.js';
 import type { SafeUser } from '../types/express.js';
 
+const BEARER = /^Bearer\s+(\S+)$/i;
+
 /**
- * Autentica por la cookie `token`. Desde AUTH-03 además rechaza los JWT revocados (usuario
- * desactivado, rol cambiado o contraseña restablecida). No consulta `User`: solo la lista de
- * revocación, donde la ausencia de documento significa sesión válida (ADR 0016).
+ * MOB-01: if the `Authorization` header exists only the Bearer counts (a malformed header never
+ * falls back to the cookie, because CSRF was skipped for it). Otherwise, the `token` cookie (web).
+ */
+export function readAccessToken(req: Request): string | undefined {
+  const header = req.get('Authorization');
+  if (header !== undefined) return BEARER.exec(header)?.[1];
+  return req.cookies?.token as string | undefined;
+}
+
+/**
+ * Autentica por Bearer (móvil, MOB-01) o por la cookie `token` (web). Desde AUTH-03 además rechaza
+ * los JWT revocados (usuario desactivado, rol cambiado o contraseña restablecida). No consulta
+ * `User`: solo la lista de revocación, donde la ausencia de documento significa sesión válida
+ * (ADR 0016). Un refresh token nunca sirve como access token.
  */
 export const authenticateJWT: RequestHandler = async (req, res, next) => {
-  const token = req.cookies?.token as string | undefined;
+  const token = readAccessToken(req);
   if (!token) {
     res.status(401).json({ message: 'No autenticado.' });
     return;
@@ -21,6 +35,10 @@ export const authenticateJWT: RequestHandler = async (req, res, next) => {
   try {
     payload = jwt.verify(token, env.JWT_SECRET) as Record<string, unknown>;
   } catch {
+    res.status(401).json({ message: 'Token inválido o expirado.' });
+    return;
+  }
+  if (payload['typ'] === REFRESH_TOKEN_TYPE) {
     res.status(401).json({ message: 'Token inválido o expirado.' });
     return;
   }
