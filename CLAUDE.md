@@ -16,7 +16,7 @@ Aunque hoy opere con un cliente, **todo es multi-tenant desde el día 1** para n
 - **Frontend:** React 19 · Vite · Zustand · TanStack Query · Tailwind (SPA), alojado en **Vercel**.
 - **IA:** Gemini 1.5 Flash detrás de la interfaz `ILlmProvider` (proveedor intercambiable).
 - **Infra:** Droplet DigitalOcean (backend + worker + Redis) · MongoDB Atlas · DO Spaces (media de chat).
-- **Móvil (Fase 4):** React Native + Expo, para todos los roles de empresa (ADR 0025).
+- **Móvil (Fase 4):** React Native + Expo, para todos los roles de empresa (ADR 0027).
 
 ## Reglas NO negociables (severidad máxima)
 

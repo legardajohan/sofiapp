@@ -1,7 +1,7 @@
-# ADR-0025 — Estrategia móvil y reglas de `apps/mobile` (spec)
+# ADR-0027 — Estrategia móvil y reglas de `apps/mobile` (spec)
 
 > **Spec-Driven Development.** Este es el QUÉ y el porqué. El CÓMO va en `plan.md`; la ejecución
-> en `tasks.md`. Orden 0 de la ruta móvil (`docs/plans/05-app-movil.md`, antes en
+> en `tasks.md`. Orden 0 de la ruta móvil (`docs/plans/07-app-movil.md`, antes en
 > `docs/mobile/estrategia-movil.md`). Las reglas de tiendas viven en `docs/plans/02-movil.md` y no se
 > repiten aquí. Manda el `CLAUDE.md` raíz.
 
@@ -9,7 +9,7 @@
 
 ## Objetivo
 
-Antes de abrir cualquier spec `MOB-*`, dejar registrada la decisión de arquitectura móvil (ADR 0025),
+Antes de abrir cualquier spec `MOB-*`, dejar registrada la decisión de arquitectura móvil (ADR 0027),
 escritas las reglas de `apps/mobile` y coherente la documentación raíz. Hoy la documentación se
 contradice:
 
@@ -25,10 +25,10 @@ que los clientes lo reconozcan aunque el backend todavía no lo emita (lo hará 
 ## Alcance
 
 Incluye:
-- `docs/adr/0025-estrategia-movil.md` con las decisiones D1–D14 del plan 05 y las alternativas
+- `docs/adr/0027-estrategia-movil.md` con las decisiones D1–D14 del plan 07 y las alternativas
   descartadas.
 - `apps/mobile/CLAUDE.md` con las reglas de la app móvil.
-- Mover el plan móvil a `docs/plans/05-app-movil.md` y enlazarlo en el índice de planes.
+- Mover el plan móvil a `docs/plans/07-app-movil.md` y enlazarlo en el índice de planes.
 - Ajustes en `CLAUDE.md`, `docs/architecture.md`, `docs/product.md`, `docs/plans/02-movil.md`,
   `docs/adr/README.md` y `docs/plans/README.md`.
 - La constante `TENANT_SUSPENDED` y su tipo en `packages/shared`.
@@ -43,17 +43,17 @@ Fuera de alcance (otros features):
 
 ## Criterios de aceptación
 
-1. Existe `docs/adr/0025-estrategia-movil.md` con la plantilla de `docs/adr/README.md` (Estado · Fecha
+1. Existe `docs/adr/0027-estrategia-movil.md` con la plantilla de `docs/adr/README.md` (Estado · Fecha
    · Contexto · Decisión · Alternativas · Consecuencias), en estado «Aceptada», y tiene su fila en
    `docs/adr/README.md`.
 2. `docs/architecture.md` ya no fija «RN 0.76 / Expo 52»: la fila del stack móvil dice «último SDK
-   estable de Expo al abrir MOB-04» y referencia ADR 0025. El árbol de carpetas muestra
+   estable de Expo al abrir MOB-04» y referencia ADR 0027. El árbol de carpetas muestra
    `packages/core` y `packages/api-client` con su rol.
 3. `CLAUDE.md`, `docs/product.md` §7 y `docs/plans/02-movil.md` dicen lo mismo sobre la audiencia:
    todos los roles de empresa, sin el superadmin. La pregunta §7.2 de `02-movil.md` queda tachada como
-   resuelta por ADR 0025 (D9).
+   resuelta por ADR 0027 (D9).
 4. El mapa de documentación de `CLAUDE.md` enlaza `apps/mobile/CLAUDE.md`. El plan vive en
-   `docs/plans/05-app-movil.md`, aparece en el índice de `docs/plans/README.md`, y `docs/mobile/` ya no
+   `docs/plans/07-app-movil.md`, aparece en el índice de `docs/plans/README.md`, y `docs/mobile/` ya no
    existe.
 5. `apps/mobile/CLAUDE.md` exige:
    - usar `react-native-reusables` cuando exista un componente aplicable;
@@ -69,5 +69,5 @@ Fuera de alcance (otros features):
 
 ## Dependencias
 
-- Ninguna. Insumos: `docs/mobile/estrategia-movil.md` (plan 05), `docs/plans/02-movil.md`, ADR 0002,
+- Ninguna. Insumos: `docs/mobile/estrategia-movil.md` (plan 07), `docs/plans/02-movil.md`, ADR 0002,
   0006, 0016 y 0018.

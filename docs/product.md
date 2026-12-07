@@ -119,7 +119,7 @@ Cada transición emite un evento asíncrono para recalcular métricas de convers
 - **Fase 2 — Inteligencia:** M04 (IA: slot filling, scoring, objeciones).
 - **Fase 3 — Crecimiento:** M07 (campañas, cerrado en HU-MARK-01) y M06 (flujos visuales).
 - **Fase 4 — Móvil:** React Native (Expo) para todos los roles de empresa (administrador,
-  coordinador y asesor) que atienden la bandeja (ADR 0025; ruta en `docs/plans/05-app-movil.md`).
+  coordinador y asesor) que atienden la bandeja (ADR 0027; ruta en `docs/plans/07-app-movil.md`).
 
 ## 8. Riesgos principales
 

@@ -1,4 +1,4 @@
-# ADR-0025 — Plan técnico
+# ADR-0027 — Plan técnico
 
 > El CÓMO de `spec.md`. Feature de documentación más una constante en `packages/shared`. No sigue el
 > patrón de 6 archivos del backend porque no crea ningún feature de API.
@@ -8,10 +8,10 @@
 ```
 docs/
 ├── adr/
-│   ├── 0025-estrategia-movil.md            # NUEVO — el ADR
-│   └── README.md                           # TOCAR — fila 0025
+│   ├── 0027-estrategia-movil.md            # NUEVO — el ADR
+│   └── README.md                           # TOCAR — fila 0027
 ├── plans/
-│   ├── 05-app-movil.md                     # NUEVO — contenido de docs/mobile/estrategia-movil.md
+│   ├── 07-app-movil.md                     # NUEVO — contenido de docs/mobile/estrategia-movil.md
 │   ├── 02-movil.md                         # TOCAR — audiencia en cabecera, §7.2 resuelta
 │   └── README.md                           # TOCAR — fila 05 en el índice
 ├── architecture.md                         # TOCAR — fila de stack móvil (~l. 89), árbol (~l. 122)
@@ -38,7 +38,7 @@ afecta builds ni CI.
  * Machine-readable access error codes shared by API, web and mobile.
  * TENANT_SUSPENDED is not emitted yet: HU-SAAS-06 will return it as
  * `403 { code: 'TENANT_SUSPENDED' }`. Clients must already map it to the
- * "access unavailable" screen (ADR 0025, D7 and D14).
+ * "access unavailable" screen (ADR 0027, D7 and D14).
  */
 export const TENANT_SUSPENDED = 'TENANT_SUSPENDED' as const;
 
@@ -48,16 +48,16 @@ export type AccessErrorCode = typeof TENANT_SUSPENDED;
 `index.ts`: `export { TENANT_SUSPENDED } from './access-errors.js';` y
 `export type { AccessErrorCode } from './access-errors.js';`.
 
-### ADR 0025 — estructura
+### ADR 0027 — estructura
 
 Cabecera como ADR 0024: `**Estado:** aceptada · **Fecha:** <fecha de implementación> · **Contexto:**
-plan docs/plans/05-app-movil.md · **Relacionado:** ADR 0002, 0006, 0016, 0018; docs/plans/02-movil.md`.
+plan docs/plans/07-app-movil.md · **Relacionado:** ADR 0002, 0006, 0016, 0018; docs/plans/02-movil.md`.
 
 - **Contexto:** Fase 4. Bloqueos verificados en `develop`: auth solo por cookie
   (`authenticate-jwt.middleware.ts:15`), socket solo por cookie (`socket.gateway.ts:45`), sin
   `/auth/refresh` (token de 8 h), sin push, `@sofiapp/shared` pequeño (44 archivos de API/tipos y 83
   hooks en la web). Restricciones de tiendas en `02-movil.md`.
-- **Decisión:** D1–D14 tal como están en el plan 05 (Expo; compartir lógica y no interfaz;
+- **Decisión:** D1–D14 tal como están en el plan 07 (Expo; compartir lógica y no interfaz;
   transporte inyectable; login móvil separado; refresh rotativo; cero billing; mensaje único D7; push
   mínimo; audiencia D9; `minAppVersion`; `Idempotency-Key`; regla 8; diseño con NativeWind y
   `react-native-reusables`; HU-SAAS-06 fuera de la ruta).
@@ -74,7 +74,7 @@ plan docs/plans/05-app-movil.md · **Relacionado:** ADR 0002, 0006, 0016, 0018; 
 
 ### `apps/mobile/CLAUDE.md` — secciones
 
-1. Qué es la app y a quién sirve (D9) · enlaces a ADR 0025, plan 05 y `02-movil.md`.
+1. Qué es la app y a quién sirve (D9) · enlaces a ADR 0027, plan 07 y `02-movil.md`.
 2. **Diseño (equivalente móvil de la regla 7):** `react-native-reusables` siempre que exista un
    componente aplicable; NativeWind con los tokens semánticos de `apps/frontend/src/index.css`; todo en
    light y dark; accesibilidad (tamaño de fuente dinámico, etiquetas de lector de pantalla); FlashList
@@ -96,18 +96,18 @@ plan docs/plans/05-app-movil.md · **Relacionado:** ADR 0002, 0006, 0016, 0018; 
 
 | Archivo | Antes | Después |
 |---|---|---|
-| `CLAUDE.md` l. 19 | «React Native + Expo, para los asesores.» | «React Native + Expo, para todos los roles de empresa (ADR 0025).» |
+| `CLAUDE.md` l. 19 | «React Native + Expo, para los asesores.» | «React Native + Expo, para todos los roles de empresa (ADR 0027).» |
 | `CLAUDE.md` mapa | — | fila `apps/mobile/CLAUDE.md` · «Reglas de la app móvil (diseño, cero billing, api-client)» |
-| `docs/product.md` l. 121 | «para los `admin` que atienden la bandeja» | «para todos los roles de empresa (administrador, coordinador y asesor; ADR 0025)» |
-| `docs/plans/02-movil.md` l. 3 | «para los `admin` que atienden la bandeja» | «para todos los roles de empresa (ADR 0025, D9)» |
-| `docs/plans/02-movil.md` §7.2 | pregunta abierta | tachada: «Resuelta por ADR 0025 (D9): todos los roles; administración del tenant queda en la web (plan 05 §1)» |
-| `docs/architecture.md` l. 89 | «React Native 0.76+ + Expo SDK 52+» | «React Native + Expo (último SDK estable al abrir MOB-04, ADR 0025)» |
+| `docs/product.md` l. 121 | «para los `admin` que atienden la bandeja» | «para todos los roles de empresa (administrador, coordinador y asesor; ADR 0027)» |
+| `docs/plans/02-movil.md` l. 3 | «para los `admin` que atienden la bandeja» | «para todos los roles de empresa (ADR 0027, D9)» |
+| `docs/plans/02-movil.md` §7.2 | pregunta abierta | tachada: «Resuelta por ADR 0027 (D9): todos los roles; administración del tenant queda en la web (plan 07 §1)» |
+| `docs/architecture.md` l. 89 | «React Native 0.76+ + Expo SDK 52+» | «React Native + Expo (último SDK estable al abrir MOB-04, ADR 0027)» |
 | `docs/architecture.md` árbol | solo `shared` | + `core/` (lógica pura sin DOM) y `api-client/` (API + hooks, transporte inyectable) |
-| `docs/adr/README.md` | — | fila 0025 «Estrategia móvil: Expo, lógica compartida y reglas de `apps/mobile`» · Aceptada |
-| `docs/plans/README.md` | — | fila `05-app-movil.md` · «App móvil: ruta de SPECs» |
+| `docs/adr/README.md` | — | fila 0027 «Estrategia móvil: Expo, lógica compartida y reglas de `apps/mobile`» · Aceptada |
+| `docs/plans/README.md` | — | fila `07-app-movil.md` · «App móvil: ruta de SPECs» |
 
-`docs/plans/05-app-movil.md`: mismo contenido que `docs/mobile/estrategia-movil.md`, con la cabecera
-renombrada a «05 — App móvil (React Native + Expo): hoja de ruta de SPECs» y las autorreferencias
+`docs/plans/07-app-movil.md`: mismo contenido que `docs/mobile/estrategia-movil.md`, con la cabecera
+renombrada a «07 — App móvil (React Native + Expo): hoja de ruta de SPECs» y las autorreferencias
 «este plan» intactas. Sigue en `**Estado:** borrador` salvo que el usuario lo apruebe.
 
 ## Notas

@@ -1,6 +1,6 @@
-# ADR 0025 — Estrategia móvil: Expo, lógica compartida sin interfaz y reglas de `apps/mobile`
+# ADR 0027 — Estrategia móvil: Expo, lógica compartida sin interfaz y reglas de `apps/mobile`
 
-**Estado:** aceptada · **Fecha:** 2026-12-03 · **Contexto:** plan `docs/plans/05-app-movil.md` ·
+**Estado:** aceptada · **Fecha:** 2026-12-03 · **Contexto:** plan `docs/plans/07-app-movil.md` ·
 **Relacionado:** ADR 0002 (transporte del token), ADR 0006 (datos sensibles), ADR 0016 (revocación),
 ADR 0018 (accesos iguales), `docs/plans/02-movil.md` (reglas de tiendas, M1–M7)
 

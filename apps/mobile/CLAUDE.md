@@ -2,15 +2,15 @@
 
 > Reglas de la app móvil. Léelo **completo** antes de tocar `apps/mobile` o de extraer código a
 > `packages/core` / `packages/api-client`. Manda el `CLAUDE.md` raíz (multi-tenancy, regla 8 de
-> idioma). Decisión de arquitectura: `docs/adr/0025-estrategia-movil.md`. Ruta de specs:
-> `docs/plans/05-app-movil.md`. Reglas de tiendas: `docs/plans/02-movil.md`.
+> idioma). Decisión de arquitectura: `docs/adr/0027-estrategia-movil.md`. Ruta de specs:
+> `docs/plans/07-app-movil.md`. Reglas de tiendas: `docs/plans/02-movil.md`.
 >
 > Estado: la app todavía no existe; se crea en **MOB-04**. Estas reglas aplican desde la primera línea.
 
 ## 1. Qué es y para quién
 
 App nativa (React Native + Expo) para atender la bandeja de WhatsApp desde el celular. La usan
-**todos los roles de empresa** (administrador, coordinador y asesor; ADR 0025 D9). El superadmin no
+**todos los roles de empresa** (administrador, coordinador y asesor; ADR 0027 D9). El superadmin no
 entra. La administración del tenant, la facturación, el editor de flujos, las campañas y los reportes
 completos quedan solo en la web.
 
@@ -39,7 +39,7 @@ repiten aquí. En la práctica: ningún import de módulos de billing de `@sofia
 llamada a `/api/billing/*`, ningún texto de precio, plan, renovación o «web» para pagar. El control de
 CI de MOB-04 falla si aparece. Los avisos de pago viven en la web (banner de HU-BILL-09).
 
-## 4. Acceso no disponible (ADR 0025 D7)
+## 4. Acceso no disponible (ADR 0027 D7)
 
 Ante `TENANT_SUSPENDED` (constante de `@sofiapp/shared`), usuario desactivado o sesión revocada, se
 muestra **siempre** la misma pantalla:

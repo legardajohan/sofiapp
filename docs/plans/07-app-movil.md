@@ -1,4 +1,4 @@
-# 05 — App móvil (React Native + Expo): hoja de ruta de SPECs
+# 07 — App móvil (React Native + Expo): hoja de ruta de SPECs
 
 > Fase 4 (`docs/product.md` §7). Este documento ordena por dependencia las specs para construir
 > `apps/mobile`. **No redefine reglas:** manda el `CLAUDE.md` raíz, y las restricciones de App Store
@@ -54,7 +54,7 @@ visuales. Una sola app pública y gratuita para todas las empresas: el token dec
 
 | # | Decisión |
 |---|---|
-| D1 | **Expo** (último SDK estable al abrir MOB-04, Nueva Arquitectura, `expo-router`, dev builds). `docs/architecture.md` ya no fija versiones (ADR 0025). Se descartan: reescribir la web en Expo, Capacitor (no es nativo, peor chat y push) y RN sin Expo. |
+| D1 | **Expo** (último SDK estable al abrir MOB-04, Nueva Arquitectura, `expo-router`, dev builds). `docs/architecture.md` ya no fija versiones (ADR 0027). Se descartan: reescribir la web en Expo, Capacitor (no es nativo, peor chat y push) y RN sin Expo. |
 | D2 | **Compartir lógica, no interfaz.** Paquetes `packages/shared` (tipos, esquemas Zod, enums), `packages/core` (lógica pura sin DOM) y `packages/api-client` (funciones del API y hooks de TanStack Query). La extracción es **por feature y bajo demanda**: cada hook se mueve cuando el móvil lo necesita, no todos de golpe. |
 | D3 | **Transporte inyectable** en `api-client` (`HttpTransport`): la web usa cookie + CSRF; el móvil, access token Bearer en memoria + refresh token en `expo-secure-store`. |
 | D4 | **Login móvil separado** (`POST /api/auth/mobile/login`): devuelve tokens en el cuerpo. `/api/auth/login` de la web no cambia y sigue entregando solo cookie, para no exponer el token a un XSS. |
@@ -75,10 +75,10 @@ visuales. Una sola app pública y gratuita para todas las empresas: el token dec
 
 | Orden | ID | Tipo | Título | Depende de |
 |---|---|---|---|---|
-| 0 | **ADR-0025** | docs | Estrategia móvil y `apps/mobile/CLAUDE.md` | — |
-| 1 | **MOB-01** | `/sdd-spec` | Autenticación móvil: Bearer, login móvil, refresh rotativo y revocación | ADR-0025 |
+| 0 | **ADR-0027** | docs | Estrategia móvil y `apps/mobile/CLAUDE.md` | — |
+| 1 | **MOB-01** | `/sdd-spec` | Autenticación móvil: Bearer, login móvil, refresh rotativo y revocación | ADR-0027 |
 | 2 | **MOB-02** | `/sdd-spec` | Socket con Bearer y registro de dispositivos para push | MOB-01 |
-| 3 | **MOB-03** | `/sdd-spec` | Paquetes `core` y `api-client` con transporte inyectable | ADR-0025 |
+| 3 | **MOB-03** | `/sdd-spec` | Paquetes `core` y `api-client` con transporte inyectable | ADR-0027 |
 | 4 | **MOB-04** | `/sdd-spec-quick` | App Expo en el monorepo con tema compartido y control anti-billing en CI | MOB-03 |
 | 5 | **MOB-05** | `/sdd-spec` | Login, sesión segura, acceso, consentimiento de IA y borrado de cuenta | MOB-01, MOB-04 |
 | 6 | **MOB-06** | `/sdd-spec-quick` | Bandeja e hilo en lectura con tiempo real | MOB-02, MOB-05 |
@@ -105,17 +105,17 @@ servicios, consideraciones, pruebas y dependencias.
 
 ---
 
-## ADR-0025 — Estrategia móvil y reglas de `apps/mobile`
+## ADR-0027 — Estrategia móvil y reglas de `apps/mobile`
 **Historia:** Como equipo de desarrollo quiero la decisión de arquitectura móvil registrada y las
 reglas de `apps/mobile` escritas para que todas las specs de la ruta sigan el mismo criterio.
 
-**Objetivo técnico.** Redactar `docs/adr/0025-estrategia-movil.md` con D1–D14 y las opciones
+**Objetivo técnico.** Redactar `docs/adr/0027-estrategia-movil.md` con D1–D14 y las opciones
 descartadas. Crear `apps/mobile/CLAUDE.md` con las reglas de diseño (equivalente a la regla 7 para
 móvil), la prohibición de billing (M1–M3) y la guía de extracción a `api-client`. Ajustar la
 documentación raíz.
 
 ### Criterios de aceptación
-- Existe el ADR 0025 en estado «Aceptado», enlazado desde `docs/adr/README.md`.
+- Existe el ADR 0027 en estado «Aceptado», enlazado desde `docs/adr/README.md`.
 - `docs/architecture.md` ya no fija «RN 0.76 / Expo 52» y describe `packages/core` y
   `packages/api-client`.
 - El `CLAUDE.md` raíz y `02-movil.md` dicen lo mismo sobre la audiencia: todos los roles de empresa
@@ -123,12 +123,12 @@ documentación raíz.
   `apps/mobile/CLAUDE.md`.
 - La constante `TENANT_SUSPENDED` queda definida en `packages/shared` como contrato (D14), aunque el
   backend todavía no la emita.
-- Este plan vive en `docs/plans/05-app-movil.md` y está en el índice de `docs/plans/README.md`.
+- Este plan vive en `docs/plans/07-app-movil.md` y está en el índice de `docs/plans/README.md`.
 - `apps/mobile/CLAUDE.md` exige `react-native-reusables`, tokens light/dark, el mensaje único de
   D7 y cero billing.
 
 ### Tareas
-- Redactar el ADR 0025 (contexto, opciones, decisión, consecuencias).
+- Redactar el ADR 0027 (contexto, opciones, decisión, consecuencias).
 - Crear `apps/mobile/CLAUDE.md`.
 - Actualizar `docs/architecture.md`, el `CLAUDE.md` raíz, `docs/adr/README.md` y
   `docs/plans/README.md`.
@@ -177,7 +177,7 @@ handshake del socket. Una caché corta evita consultar Mongo en cada request.
 
 ### Tareas
 - ~~Constante `TENANT_SUSPENDED` y tipo del error en `packages/shared`.~~ Ya disponible
-  (`packages/shared/src/access-errors.ts`, entregada en ADR-0025); solo hay que emitirla.
+  (`packages/shared/src/access-errors.ts`, entregada en ADR-0027); solo hay que emitirla.
 - Servicio `tenantAccess.check(tenantId)` con caché en memoria (≤ 30 s) e invalidación al cambiar el
   estado desde el panel de superadmin.
 - Reescribir y montar `requireActiveTenant` después de `authenticateJWT` / `requireTenant`.
@@ -251,7 +251,7 @@ el ADR 0002.
 - Aislamiento: un refresh de A no sirve en B.
 
 ### Dependencias
-ADR-0025.
+ADR-0027.
 
 ---
 
@@ -331,7 +331,7 @@ auth, sesión y roles; el resto se extrae en MOB-06 y MOB-07.
 - Build y lint de la web sin regresiones.
 
 ### Dependencias
-ADR-0025 (MOB-01 para probar el Bearer de punta a punta).
+ADR-0027 (MOB-01 para probar el Bearer de punta a punta).
 
 ---
 
@@ -558,7 +558,7 @@ MOB-08.
 
 ## 7. Preguntas abiertas
 
-- ~~**ADR-0025:** ¿quién usa la app?~~ Todos los roles de empresa (D9, decidido el 2026-12-03).
+- ~~**ADR-0027:** ¿quién usa la app?~~ Todos los roles de empresa (D9, decidido el 2026-12-03).
 - **HU-SAAS-06 (equipo de la pasarela, no bloquea la ruta):** ¿la suspensión manual bloquea el
   acceso? El plan 04 dejó `requireActiveTenant` sin aplicar pensando en el paywall; la propuesta
   bloquea solo `suspendido`.
@@ -569,4 +569,4 @@ MOB-08.
   (`02-movil.md` §7.1).
 - **MOB-09:** nombre comercial y categoría en las tiendas (`02-movil.md` §7.3); fecha del trámite
   D-U-N-S (§7.4).
-- ~~**Ubicación del plan.**~~ Movido a `docs/plans/05-app-movil.md` en ADR-0025.
+- ~~**Ubicación del plan.**~~ Movido a `docs/plans/07-app-movil.md` en ADR-0027.
