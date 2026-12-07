@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import axios from 'axios';
+import { apiErrorMessage } from '@sofiapp/api-client';
 import { Eye, EyeOff } from 'lucide-react';
 import { login as loginRequest, type LoginDTO } from './api.js';
 import { useAuthStore } from '../../stores/authStore.js';
@@ -24,10 +24,7 @@ function Spinner(): React.ReactElement {
 }
 
 function extractErrorMessage(error: unknown): string {
-  if (axios.isAxiosError(error) && typeof error.response?.data?.message === 'string') {
-    return error.response.data.message;
-  }
-  return 'No fue posible iniciar sesión. Intenta de nuevo.';
+  return apiErrorMessage(error, 'No fue posible iniciar sesión. Intenta de nuevo.');
 }
 
 export function LoginPage(): React.ReactElement {

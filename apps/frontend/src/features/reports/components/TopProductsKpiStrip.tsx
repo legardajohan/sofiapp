@@ -1,6 +1,6 @@
 import { CircleDashed, MessageCircleQuestionMark, Tags, Trophy } from 'lucide-react';
 import { KpiCell, KpiStripCard, KpiStripSkeleton } from '@/components/charts/KpiCell';
-import { formatEntero, formatPorcentaje } from '@/lib/format';
+import { formatInteger, formatPercent } from '@sofiapp/core';
 import type { TopProducts } from '../types/index.js';
 
 interface Props {
@@ -28,7 +28,7 @@ export function TopProductsKpiStrip({ report, isLoading }: Props): React.ReactEl
       <KpiCell
         icon={MessageCircleQuestionMark}
         label="Consultas"
-        value={formatEntero(report.totalConsultas)}
+        value={formatInteger(report.totalConsultas)}
         detail="Conversaciones en las que escribió el cliente"
       />
       {lider ? (
@@ -38,7 +38,7 @@ export function TopProductsKpiStrip({ report, isLoading }: Props): React.ReactEl
           label="Producto más consultado"
           value={<span title={lider.nombre}>{lider.nombre}</span>}
           valueClassName="truncate text-2xl"
-          detail={`${formatEntero(lider.conversaciones)} conversaciones, ${formatPorcentaje(lider.share)} de las clasificadas`}
+          detail={`${formatInteger(lider.conversaciones)} conversaciones, ${formatPercent(lider.share)} de las clasificadas`}
         />
       ) : (
         <KpiCell
@@ -53,13 +53,13 @@ export function TopProductsKpiStrip({ report, isLoading }: Props): React.ReactEl
       <KpiCell
         icon={Tags}
         label="Clasificadas"
-        value={formatEntero(report.clasificadas)}
-        detail={`${formatPorcentaje(cobertura)} de las consultas`}
+        value={formatInteger(report.clasificadas)}
+        detail={`${formatPercent(cobertura)} de las consultas`}
       />
       <KpiCell
         icon={CircleDashed}
         label="Sin clasificar"
-        value={formatEntero(report.sinClasificar)}
+        value={formatInteger(report.sinClasificar)}
         detail="La IA todavía no les asignó un producto"
       />
     </KpiStripCard>

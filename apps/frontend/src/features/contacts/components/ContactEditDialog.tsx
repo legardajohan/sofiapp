@@ -21,7 +21,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
-import { MOTIVO_DATOS_SENSIBLES, puedeConfigurar } from '@/lib/roles';
+import { SENSITIVE_DATA_REASON, canConfigure } from '@sofiapp/core';
 import { useAuthStore } from '@/stores/authStore';
 import type { ContactCardDTO, DatosExtraidosDTO } from '@/features/inbox/types';
 import { useUpdateContact } from '../hooks/useUpdateContact.js';
@@ -151,7 +151,7 @@ export function ContactEditDialog({
   const [sugeridos, setSugeridos] = useState<Set<CampoSugerido>>(() => new Set());
   /** Catálogo cuyo CRUD está abierto, o `null`. Solo uno a la vez: son tres listas cortas. */
   const [gestionando, setGestionando] = useState<TipoOpcion | null>(null);
-  const gestionaCatalogo = puedeConfigurar(useAuthStore((s) => s.user));
+  const gestionaCatalogo = canConfigure(useAuthStore((s) => s.user));
   const sembrado = useRef<string | null>(null);
   const guardar = useUpdateContact(contacto.id);
   const opciones = useContactOptions();
@@ -336,7 +336,7 @@ export function ContactEditDialog({
 
           {!puedeSensibles && (
             <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              {MOTIVO_DATOS_SENSIBLES} Puedes editar el resto de los datos con normalidad.
+              {SENSITIVE_DATA_REASON} Puedes editar el resto de los datos con normalidad.
             </p>
           )}
 

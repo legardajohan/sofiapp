@@ -5,7 +5,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ChartCard, ChartEmpty } from '@/components/charts/ChartCard';
-import { formatEntero, formatPorcentaje } from '@/lib/format';
+import { formatInteger, formatPercent } from '@sofiapp/core';
 import type { TopProducts } from '../types/index.js';
 
 interface Props {
@@ -35,7 +35,7 @@ const config = {
 
 const recortar = (v: string): string => (v.length > 22 ? `${v.slice(0, 21)}…` : v);
 
-const rotulo = (f: { conversaciones: number; share: number }): string => `${formatEntero(f.conversaciones)} · ${formatPorcentaje(f.share)}`;
+const rotulo = (f: { conversaciones: number; share: number }): string => `${formatInteger(f.conversaciones)} · ${formatPercent(f.share)}`;
 
 /** El ranking, y al final —atenuadas— las dos filas que no son un producto concreto. */
 function filasDe(r: TopProducts): Fila[] {
@@ -49,7 +49,7 @@ function filasDe(r: TopProducts): Fila[] {
   if (r.restantes.conversaciones > 0) {
     filas.push({
       key: '__resto',
-      nombre: `Resto de productos (${formatEntero(r.restantes.productos)})`,
+      nombre: `Resto de productos (${formatInteger(r.restantes.productos)})`,
       conversaciones: r.restantes.conversaciones,
       share: r.restantes.share,
       tipo: 'resto',

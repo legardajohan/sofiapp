@@ -12,7 +12,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { RolEmpresa } from '@/stores/authStore';
 import { ChartCard, ChartEmpty } from '@/components/charts/ChartCard';
-import { formatEntero, formatPorcentaje } from '@/lib/format';
+import { formatInteger, formatPercent } from '@sofiapp/core';
 import type { AdvisorRow } from '../types/index.js';
 
 interface Props {
@@ -117,7 +117,7 @@ export function AdvisorBarsChart({ asesores, isLoading }: Props): React.ReactEle
                   axisLine={false}
                   width={40}
                   allowDecimals={false}
-                  tickFormatter={(v: number) => (vista === 'tasa' ? formatPorcentaje(v) : formatEntero(v))}
+                  tickFormatter={(v: number) => (vista === 'tasa' ? formatPercent(v) : formatInteger(v))}
                 />
               </>
             )}
@@ -130,7 +130,7 @@ export function AdvisorBarsChart({ asesores, isLoading }: Props): React.ReactEle
                       ? (value) => (
                           <span className="flex w-full justify-between gap-4">
                             <span className="text-muted-foreground">Tasa de cierre</span>
-                            <span className="font-medium tabular-nums text-foreground">{formatPorcentaje(Number(value))}</span>
+                            <span className="font-medium tabular-nums text-foreground">{formatPercent(Number(value))}</span>
                           </span>
                         )
                       : undefined
@@ -170,7 +170,7 @@ export function AdvisorBarsChart({ asesores, isLoading }: Props): React.ReactEle
                   position={horizontal ? 'right' : 'top'}
                   offset={8}
                   className="fill-foreground text-xs tabular-nums"
-                  formatter={(v: unknown) => formatPorcentaje(Number(v))}
+                  formatter={(v: unknown) => formatPercent(Number(v))}
                 />
               </Bar>
             )}

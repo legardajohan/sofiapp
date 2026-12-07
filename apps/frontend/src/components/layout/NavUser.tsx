@@ -7,7 +7,7 @@ import { useTheme, type Theme } from '@/components/theme/ThemeProvider';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { roleLabel } from '@/lib/roles';
+import { roleLabel } from '@sofiapp/core';
 import {
   DropdownMenu,
   DropdownMenuContent,

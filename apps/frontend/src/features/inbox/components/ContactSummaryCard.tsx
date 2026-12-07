@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { MOTIVO_DATOS_SENSIBLES } from '@/lib/roles';
+import { SENSITIVE_DATA_REASON } from '@sofiapp/core';
 import { shortTime } from '../lib/format.js';
 import type { ResumenDTO } from '../types.js';
 
@@ -36,7 +36,7 @@ export function ContactSummaryCard({
           <Lock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <h3 className="text-xs font-semibold text-foreground">Resumen IA</h3>
         </div>
-        <p className="text-xs text-muted-foreground">{MOTIVO_DATOS_SENSIBLES}</p>
+        <p className="text-xs text-muted-foreground">{SENSITIVE_DATA_REASON}</p>
       </section>
     );
   }

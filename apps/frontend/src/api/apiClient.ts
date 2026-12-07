@@ -1,10 +1,6 @@
 import axios from 'axios';
 import { useAuthStore } from '../stores/authStore.js';
-
-function getCookie(name: string): string | null {
-  const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
-  return match ? decodeURIComponent(match[1]!) : null;
-}
+import { getCookie } from './cookies.js';
 
 /**
  * Base del API. La misma que usa `apiClient`, expuesta aparte para las URLs que **no** pasan por

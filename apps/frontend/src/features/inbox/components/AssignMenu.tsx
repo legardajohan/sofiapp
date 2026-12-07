@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { agruparPorRol } from '@/lib/grupos-usuarios';
+import { groupByRole } from '@sofiapp/core';
 import { useAuthStore } from '@/stores/authStore';
 import { useTenantUsers } from '@/features/users/hooks/useTenantUsers';
 import { useAssign } from '../hooks/useAssign.js';
@@ -28,7 +28,7 @@ export function AssignMenu({ conversationId, asignadoA, asignadoANombre }: Props
   const me = useAuthStore((s) => s.user);
   // AUTH-06: se vuelve a pedir al abrir la conversación, para ver a quien se dio de alta después.
   const { data: admins } = useTenantUsers({ alAbrir: true });
-  const secciones = agruparPorRol(admins ?? []);
+  const secciones = groupByRole(admins ?? []);
   const assign = useAssign(conversationId);
 
   const pending = assign.isPending;
@@ -63,11 +63,11 @@ export function AssignMenu({ conversationId, asignadoA, asignadoANombre }: Props
         ) : null}
         <DropdownMenuSeparator />
         {secciones.map((seccion) => (
-          <DropdownMenuGroup key={seccion.clave}>
+          <DropdownMenuGroup key={seccion.key}>
             <DropdownMenuLabel className="pb-0.5 pt-2 text-xs font-medium text-muted-foreground">
-              {seccion.etiqueta}
+              {seccion.label}
             </DropdownMenuLabel>
-            {seccion.usuarios.map((admin) => {
+            {seccion.users.map((admin) => {
               const selected = admin.id === asignadoA;
               return (
                 <DropdownMenuItem

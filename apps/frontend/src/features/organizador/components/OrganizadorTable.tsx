@@ -10,7 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { fechaCompleta, fechaHora } from '@/features/contacts/lib/fecha';
-import { etiquetaProgramacion } from '@/lib/agenda';
+import { scheduleLabel } from '@sofiapp/core';
 import { useGestionPendienteStore } from '../useGestionPendienteStore.js';
 import { desdeOrganizador, nombreCliente, rutaConversacion } from '../lib/organizador.js';
 import { EstadoPendienteBadge } from './EstadoPendienteBadge.js';
@@ -77,7 +77,7 @@ export function OrganizadorTable({ pendientes, onHistorial, onFiltrarCliente }: 
                   )}
                 </TableCell>
                 <TableCell className="align-top text-sm tabular-nums">
-                  {etiquetaProgramacion(p.programadoDia, p.programadoHora)}
+                  {scheduleLabel(p.programadoDia, p.programadoHora)}
                   {p.cerradoAt && (
                     <time
                       dateTime={p.cerradoAt}

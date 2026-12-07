@@ -13,7 +13,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PlanCard } from '@/components/billing';
-import { formatCurrency } from '../../../lib/currency.js';
+import { formatCurrency } from '@sofiapp/core';
 import { adminPlanToCardData } from '../lib/to-plan-card.js';
 import { precioEnCop } from '../pricing.js';
 import type { IPlan } from '../types/index.js';

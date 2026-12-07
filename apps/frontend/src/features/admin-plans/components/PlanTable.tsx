@@ -10,7 +10,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { formatCurrency, formatNumber } from '../../../lib/currency.js';
+import { formatCurrency, formatNumber } from '@sofiapp/core';
 import { Badge } from '@/components/ui/badge';
 import { formatPrecioCop, margenUsd, periodosConPrecio, precioEnCop } from '../pricing.js';
 import { PERIODO_LABELS, type IPlan } from '../types/index.js';

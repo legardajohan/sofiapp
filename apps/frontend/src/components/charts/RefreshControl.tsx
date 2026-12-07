@@ -1,6 +1,6 @@
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { formatHoraCorta } from '@/lib/format';
+import { formatShortTime } from '@sofiapp/core';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -18,7 +18,7 @@ export function RefreshControl({ onRefresh, isRefreshing, updatedAt }: Props): R
   return (
     <div className="flex items-center gap-3">
       <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">
-        {updatedAt ? `Actualizado a las ${formatHoraCorta(updatedAt)}` : null}
+        {updatedAt ? `Actualizado a las ${formatShortTime(updatedAt)}` : null}
       </span>
       {/* Alto por defecto (h-9): queda a ras de los selects de periodo con los que comparte fila. */}
       <Button variant="outline" onClick={onRefresh} disabled={isRefreshing} aria-busy={isRefreshing}>

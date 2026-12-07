@@ -4,7 +4,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChartCard, ChartEmpty } from '@/components/charts/ChartCard';
 import { useGlobalMetrics } from '../hooks/useGlobalMetrics.js';
-import { formatEntero } from '../lib/format.js';
+import { formatInteger } from '../lib/format.js';
 import type { GlobalMetricsParams } from '../types/index.js';
 
 interface Props {
@@ -70,7 +70,7 @@ export function TopTenantsChart({ rango }: Props): React.ReactElement {
                 position="right"
                 offset={8}
                 className="fill-foreground text-xs tabular-nums"
-                formatter={(v: unknown) => formatEntero(Number(v))}
+                formatter={(v: unknown) => formatInteger(Number(v))}
               />
             </Bar>
           </BarChart>

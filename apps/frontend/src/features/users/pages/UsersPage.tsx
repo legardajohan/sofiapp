@@ -29,12 +29,12 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import {
-  esCoordinador,
-  puedeConcederPermisoAdmin,
-  ROL_EMPRESA_LABEL,
-  ROLES_EMPRESA,
-  rolesQuePuedeCrear,
-} from '@/lib/roles';
+  isCoordinator,
+  canGrantAdminPermission,
+  COMPANY_ROLE_LABEL,
+  COMPANY_ROLES,
+  creatableRoles,
+} from '@sofiapp/core';
 import { cn } from '@/lib/utils';
 import { useAuthStore, type RolEmpresa } from '@/stores/authStore';
 import { ChangeOwnPasswordDialog } from '../components/ChangeOwnPasswordDialog.js';
@@ -98,7 +98,7 @@ function PrincipalBadge(): React.ReactElement {
 }
 
 function rolDe(u: UserDTO): string {
-  return u.rolEmpresa ? ROL_EMPRESA_LABEL[u.rolEmpresa] : '—';
+  return u.rolEmpresa ? COMPANY_ROLE_LABEL[u.rolEmpresa] : '—';
 }
 
 /**
@@ -110,8 +110,8 @@ function rolDe(u: UserDTO): string {
  */
 export function UsersPage(): React.ReactElement {
   const yo = useAuthStore((s) => s.user);
-  const soyCoordinador = esCoordinador(yo);
-  const rolesPermitidos = rolesQuePuedeCrear(yo);
+  const soyCoordinador = isCoordinator(yo);
+  const rolesPermitidos = creatableRoles(yo);
 
   const [busqueda, setBusqueda] = useState('');
   const [estado, setEstado] = useState<FiltroEstado>('todos');
@@ -348,9 +348,9 @@ export function UsersPage(): React.ReactElement {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={TODOS}>Todos los roles</SelectItem>
-                  {ROLES_EMPRESA.map((r) => (
+                  {COMPANY_ROLES.map((r) => (
                     <SelectItem key={r} value={r}>
-                      {ROL_EMPRESA_LABEL[r]}
+                      {COMPANY_ROLE_LABEL[r]}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -543,7 +543,7 @@ export function UsersPage(): React.ReactElement {
         pending={crear.isPending || actualizar.isPending}
         esUnoMismo={editando !== null && editando.id === yo?.sub}
         rolesPermitidos={rolesPermitidos}
-        puedeConcederPermiso={puedeConcederPermisoAdmin(yo)}
+        puedeConcederPermiso={canGrantAdminPermission(yo)}
         coordinadorPorDefecto={soyCoordinador ? (yo?.sub ?? null) : null}
         coordinadores={coordinadoresActivos}
         onOpenChange={setFormAbierto}
