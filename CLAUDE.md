@@ -75,6 +75,7 @@ multi-tenant concentrado en un único repositorio base.
 | `docs/api-contract.md` | Convenciones REST, errores, paginación, auth. |
 | `docs/integrations/meta-whatsapp.md` | Webhook, Embedded Signup, plantillas HSM, rate limits. |
 | `docs/integrations/llm-provider.md` | Interfaz `ILlmProvider`, Gemini, slot filling, scoring. |
+| `docs/integrations/push.md` | Push móvil: `IPushProvider`, Expo, cola `push`, datos que salen (Ley 1581). |
 | `apps/backend/CLAUDE.md` | Reglas y patrón de feature del backend (6 archivos + montaje en `app.ts`). |
 | `apps/frontend/CLAUDE.md` | Reglas del frontend (apiClient único, Zustand, guards de rol). |
 | `apps/mobile/CLAUDE.md` | Reglas de la app móvil (diseño, cero billing, acceso, `api-client`). |

@@ -1,9 +1,8 @@
 import type { Server as HttpServer } from 'http';
-import jwt from 'jsonwebtoken';
-import { Server } from 'socket.io';
+import { Server, type Socket } from 'socket.io';
 import { env } from '../config/env.js';
 import { isTokenRevoked } from '../features/auth/session.service.js';
-import { resolverRolEmpresa } from '../features/users/user.rol-empresa.js';
+import { verifyAccessToken } from '../features/auth/access-token.js';
 import type { RolEmpresa } from '../features/users/user.types.js';
 import { logger } from '../utils/logger.js';
 import { suscribirSesionRevocada } from './internal-bus.js';
@@ -32,8 +31,22 @@ function parseCookies(header: string | undefined): Record<string, string> {
 }
 
 /**
+ * Token of the handshake (MOB-02). Same rule as REST: if the client sends `auth.token` (mobile),
+ * only that token counts and an invalid one never falls back to the cookie. Otherwise, the
+ * `token` cookie (web).
+ */
+export function readHandshakeToken(socket: Pick<Socket, 'handshake'>): string | undefined {
+  const auth = socket.handshake.auth as Record<string, unknown> | undefined;
+  if (auth && 'token' in auth) {
+    const token = auth['token'];
+    return typeof token === 'string' && token.length > 0 ? token : undefined;
+  }
+  return parseCookies(socket.handshake.headers.cookie)['token'];
+}
+
+/**
  * Crea el gateway Socket.IO sobre el servidor HTTP del proceso web. Autentica cada conexión
- * con el mismo JWT (cookie `token`) que las rutas REST y une el socket **solo** a los rooms
+ * con el mismo JWT que las rutas REST (`auth.token` del móvil o cookie `token` de la web) y une el socket **solo** a los rooms
  * de su propio `tenantId` y `asesorId`. Un socket nunca recibe eventos de otro tenant.
  */
 export function createSocketGateway(server: HttpServer): Server {
@@ -42,44 +55,41 @@ export function createSocketGateway(server: HttpServer): Server {
   });
 
   io.use((socket, next) => {
-    const cookies = parseCookies(socket.handshake.headers.cookie);
-    const token = cookies['token'];
+    const token = readHandshakeToken(socket);
     if (!token) {
       next(new Error('No autenticado.'));
       return;
     }
-    try {
-      const payload = jwt.verify(token, env.JWT_SECRET) as Record<string, unknown>;
-      const tenantRaw = payload['tenantId'];
-      if (!tenantRaw) {
-        next(new Error('Token sin tenant.'));
-        return;
-      }
-      const auth: SocketAuth = {
-        sub: String(payload['sub']),
-        tenantId: String(tenantRaw),
-        rol: String(payload['rol']),
-        rolEmpresa: resolverRolEmpresa(payload),
-      };
-      const iat = typeof payload['iat'] === 'number' ? payload['iat'] : undefined;
-      // AUTH-03: un JWT revocado tampoco abre socket. La consulta es asíncrona y va fuera del
-      // `try` de la verificación para no confundir un fallo de BD con un token inválido.
-      isTokenRevoked(auth.tenantId, auth.sub, iat)
-        .then((revocado) => {
-          if (revocado) {
-            next(new Error('Sesión revocada.'));
-            return;
-          }
-          socket.data.auth = auth;
-          next();
-        })
-        .catch((err: unknown) => {
-          logger.error('No se pudo comprobar la revocación del socket', { error: String(err) });
-          next(new Error('No autenticado.'));
-        });
-    } catch {
+    const claims = verifyAccessToken(token);
+    if (!claims) {
       next(new Error('Token inválido o expirado.'));
+      return;
     }
+    if (!claims.tenantId) {
+      next(new Error('Token sin tenant.'));
+      return;
+    }
+    const auth: SocketAuth = {
+      sub: claims.sub,
+      tenantId: claims.tenantId,
+      rol: claims.rol,
+      rolEmpresa: claims.rolEmpresa,
+    };
+    // AUTH-03: un JWT revocado tampoco abre socket. Un fallo de BD no se confunde con un token
+    // inválido: se loguea y se rechaza la conexión.
+    isTokenRevoked(auth.tenantId, auth.sub, claims.iat)
+      .then((revocado) => {
+        if (revocado) {
+          next(new Error('Sesión revocada.'));
+          return;
+        }
+        socket.data.auth = auth;
+        next();
+      })
+      .catch((err: unknown) => {
+        logger.error('No se pudo comprobar la revocación del socket', { error: String(err) });
+        next(new Error('No autenticado.'));
+      });
   });
 
   io.on('connection', (socket) => {

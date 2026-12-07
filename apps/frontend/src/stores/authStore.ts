@@ -1,9 +1,11 @@
 import { create } from 'zustand';
+import type { CompanyRole, UserRole } from '@sofiapp/shared/auth';
 import { disconnectSocket } from '../lib/socket.js';
 
-export type UserRol = 'superadmin' | 'admin';
+// Roles come from `@sofiapp/shared/auth` (MOB-03); the legacy names stay as aliases for the web.
+export type UserRol = UserRole;
 /** Rol dentro de la empresa (AUTH-04, ADR 0017). Jerarquía: administrador > coordinador > asesor. */
-export type RolEmpresa = 'administrador' | 'coordinador' | 'asesor';
+export type RolEmpresa = CompanyRole;
 
 export type AuthStatus = 'idle' | 'loading' | 'authenticated' | 'unauthenticated';
 

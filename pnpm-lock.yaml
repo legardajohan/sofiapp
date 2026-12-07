@@ -4,6 +4,24 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    '@tanstack/react-query':
+      specifier: ^5.62.0
+      version: 5.101.2
+    '@types/react':
+      specifier: ^19.0.0
+      version: 19.2.17
+    '@types/react-dom':
+      specifier: ^19.0.0
+      version: 19.2.3
+    react:
+      specifier: ^19.0.0
+      version: 19.2.7
+    react-dom:
+      specifier: ^19.0.0
+      version: 19.2.7
+
 importers:
 
   .:
@@ -204,11 +222,17 @@ importers:
       '@radix-ui/react-tooltip':
         specifier: ^1.2.12
         version: 1.2.12(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      '@sofiapp/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@sofiapp/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@sofiapp/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@tanstack/react-query':
-        specifier: ^5.62.0
+        specifier: 'catalog:'
         version: 5.101.2(react@19.2.7)
       '@xyflow/react':
         specifier: ^12.11.6
@@ -232,13 +256,13 @@ importers:
         specifier: ^1.23.0
         version: 1.23.0(react@19.2.7)
       react:
-        specifier: ^19.0.0
+        specifier: 'catalog:'
         version: 19.2.7
       react-day-picker:
         specifier: ^9.11.1
         version: 9.14.0(react@19.2.7)
       react-dom:
-        specifier: ^19.0.0
+        specifier: 'catalog:'
         version: 19.2.7(react@19.2.7)
       react-router-dom:
         specifier: ^7.1.0
@@ -275,10 +299,10 @@ importers:
         specifier: ^14.5.2
         version: 14.6.1(@testing-library/dom@10.4.1)
       '@types/react':
-        specifier: ^19.0.0
+        specifier: 'catalog:'
         version: 19.2.17
       '@types/react-dom':
-        specifier: ^19.0.0
+        specifier: 'catalog:'
         version: 19.2.3(@types/react@19.2.17)
       '@vitejs/plugin-react':
         specifier: ^4.3.0
@@ -320,7 +344,37 @@ importers:
         specifier: ^3.0.0
         version: 3.2.6(@types/node@22.20.0)(jiti@1.21.7)(jsdom@25.0.1)(tsx@4.22.4)
 
+  packages/api-client:
+    dependencies:
+      '@sofiapp/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      typescript:
+        specifier: ^5.6.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.0
+        version: 3.2.6(@types/node@22.20.0)(jiti@1.21.7)(jsdom@25.0.1)(tsx@4.22.4)
+
+  packages/core:
+    dependencies:
+      '@sofiapp/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      typescript:
+        specifier: ^5.6.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.0
+        version: 3.2.6(@types/node@22.20.0)(jiti@1.21.7)(jsdom@25.0.1)(tsx@4.22.4)
+
   packages/shared:
+    dependencies:
+      zod:
+        specifier: ^3.24.0
+        version: 3.25.76
     devDependencies:
       typescript:
         specifier: ^5.6.0

@@ -62,6 +62,7 @@ import sandboxRoutes from './features/sandbox/sandbox.routes.js';
 import campaignRoutes from './features/campaign/campaign.routes.js';
 import mediaRoutes from './features/media/media.routes.js';
 import notificationRoutes from './features/notification/notification.routes.js';
+import deviceRoutes from './features/devices/device.routes.js';
 import sendWindowRoutes from './features/send-window/send-window.routes.js';
 import { suscribirInvalidacionVentana } from './features/send-window/send-window.service.js';
 
@@ -152,6 +153,7 @@ app.use('/api/flows', flowRoutes);
 app.use('/api/sandbox', sandboxRoutes);
 app.use('/api/campaigns', campaignRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/devices', deviceRoutes);
 app.use('/api/reports', reportsRoutes);
 app.use('/api/send-window', sendWindowRoutes);
 app.use('/api/activity', activityRoutes);

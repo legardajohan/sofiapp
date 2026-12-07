@@ -11,14 +11,21 @@
 
 ## 2. Autenticación
 
-- JWT firmado (HS256), `expiresIn: 8h`. **SPA (navegador):** se entrega en cookie `httpOnly`
-  `Secure` `SameSite` (no accesible por JS). **Móvil / clientes no-navegador (Fase 4):** se acepta
-  por header `Authorization: Bearer <token>`. Decisión registrada en
-  `docs/adr/0002-auth-token-transport.md`.
+- JWT firmado (HS256). **SPA (navegador):** `expiresIn: 8h`, entregado en cookie `httpOnly`
+  `Secure` `SameSite` (no accesible por JS). **Móvil (MOB-01, ADR 0027):** access token de
+  `JWT_MOBILE_ACCESS_EXPIRES_IN` (15 min) en `Authorization: Bearer <token>`, más un refresh token
+  rotativo por dispositivo. Si la petición trae `Authorization`, **solo cuenta el Bearer** (nunca se
+  cae a la cookie). Decisión registrada en `docs/adr/0002-auth-token-transport.md`.
 - **CSRF:** al usar cookie, las rutas mutadoras exigen protección CSRF *double-submit*: el backend
   emite una cookie legible `csrfToken` y valida el header `X-CSRF-Token` en POST/PUT/PATCH/DELETE.
-  Las peticiones por `Bearer` no requieren CSRF (no usan cookie ambiental).
-- Endpoints públicos: `POST /api/auth/login`, `POST /api/auth/refresh`,
+  Las peticiones por `Bearer` y las rutas `/api/auth/mobile/*` no requieren CSRF (no usan cookie
+  ambiental).
+- **Refresh móvil:** JWT firmado (`typ: 'refresh'`, `aud: 'sofiapp-refresh'`, vida
+  `MOBILE_REFRESH_TTL_DAYS`, 30 días). En BD solo su SHA-256 (`refresh_tokens`). Cada uso entrega un
+  par nuevo; reusar uno usado revoca toda su familia. Un refresh nunca sirve como Bearer. La revocación
+  de sesiones (ADR 0016) revoca también los refresh.
+- Endpoints públicos: `POST /api/auth/login`, `POST /api/auth/mobile/login`,
+  `POST /api/auth/mobile/refresh`, `POST /api/auth/mobile/logout`,
   `POST /api/webhooks/whatsapp`, `GET /api/webhooks/whatsapp` (verificación de Meta) y
   `GET /api/media/:id` (autorizado por el HMAC de la URL, no por la cookie — ver §8).
 - El `tenantId` y el `rol` viajan en el payload del JWT. El cliente nunca los envía aparte.
@@ -104,7 +111,9 @@ principal, `GET /api/billing/subscription`; no es un cierre de sesión.
 | Método | Ruta | Rol | Descripción |
 |---|---|---|---|
 | POST | `/api/auth/login` | público | Login, devuelve sesión + cookie JWT. |
-| POST | `/api/auth/refresh` | público | Renueva el token. |
+| POST | `/api/auth/mobile/login` | público | MOB-01: `{ email, password, deviceId (uuid), platform: 'ios' \| 'android' }` (`.strict()`) → `200 { accessToken, refreshToken, accessTokenExpiresIn, user }`, sin cookies. Credenciales inválidas, usuario inactivo o eliminado → `401` genérico; superadmin → `403`. Un login nuevo con el mismo `deviceId` revoca las sesiones anteriores de ese dispositivo. Limitado por IP + email (`RATE_LIMIT_MOBILE_LOGIN_MAX` cada 15 min) → `429`. |
+| POST | `/api/auth/mobile/refresh` | público | MOB-01: `{ refreshToken }` → `200 { accessToken, refreshToken, accessTokenExpiresIn }`. El token usado deja de servir; reusarlo → `401` y se revoca toda su familia. Expirado, mal firmado, revocado, desconocido, usuario inactivo o eliminado → `401`. El `tenantId` sale del refresh firmado. |
+| POST | `/api/auth/mobile/logout` | público | MOB-01: `{ refreshToken }` → `204` siempre (también expirado o ya revocado); revoca la familia del token. |
 | GET | `/api/auth/me` | autenticado (exento de `requireCurrentSubscription`) | Sesión del usuario del token, leída de BD en cada llamada: `{ sub, nombre, email, rol, rolEmpresa?, tenantId, esPrincipal, puedeGestionarAdministradores, subscriptionRequired }`. `rolEmpresa` solo para `rol: 'admin'`; `tenantId` es `null` para el superadmin. **`subscriptionRequired`** (ADR 0025): `true` si el tenant **no** está habilitado (suspendido, o sin suscripción vigente), calculado con `isTenantEnabled`; siempre `false` para el superadmin. Es lo que lee el guard de la SPA para bloquear la navegación, tanto al principal como al resto de usuarios; no expone plan, precio ni vigencia (el detalle es de `GET /api/billing/subscription`, solo del principal). |
 | GET | `/api/admin/tenants` | superadmin | Listar empresas. |
 | POST | `/api/admin/tenants` | superadmin | Crear empresa sin plan (HU-SAAS-06, ADR 0025). Body estricto `{ nombre, slug, nit?, contacto, adminUser }`: `adminUser` (`{ nombre, email, password }`, contraseña 8–128) es obligatorio y `plan`, un `planId` suelto o claves desconocidas → `400` sin escribir nada. La empresa nace en `prueba`, sin suscripción, y su usuario principal (`esPrincipal`, `admin`/`administrador`) se crea en la misma transacción. Respuesta `201`: la empresa (sin `subscription`). `409` si el slug ya existe o el email del usuario ya lo usa otra empresa (no queda nada creado). La activación manual sigue en `PATCH /:id/plan`. |
@@ -142,6 +151,8 @@ principal, `GET /api/billing/subscription`; no es un cierre de sesión.
 | GET | `/api/notifications/unread-count` | admin | `{ count }` de notificaciones sin leer del usuario autenticado (HU-NOTIF-01). |
 | PATCH | `/api/notifications/:id/read` | admin | Marca una notificación como leída. Idempotente; de otro usuario del mismo tenant → `404` (HU-NOTIF-01). |
 | PATCH | `/api/notifications/read-all` | admin | Marca como leídas todas las pendientes del usuario autenticado → `204` (HU-NOTIF-01). |
+| POST | `/api/devices` | admin | MOB-02: `{ deviceId (uuid), platform: 'ios' \| 'android', token (ExponentPushToken[...]), appVersion (x.y.z) }` (`.strict()`) → `200 { deviceId, platform, appVersion, lastSeenAt }` (nunca el token). Registra o actualiza el dispositivo del usuario del token para recibir push; si el token estaba con otro usuario de la empresa, pasa al nuevo. |
+| DELETE | `/api/devices/:deviceId` | admin | MOB-02: da de baja el dispositivo del usuario del token → `204`, también si no existe. Nunca toca el de otro usuario. El logout móvil y la revocación de sesiones (ADR 0016) también los borran. |
 | GET | `/api/conversations/:id/overview` | admin | Cabecera + etiquetas + resumen + `semaforoIA` + permisos, en una lectura. Sin el hilo (HU-IA-04, HU-IA-05). |
 | POST | `/api/conversations/:id/summary` | Administrador | Genera/regenera el resumen por IA. Solo el Administrador (ADR 0017); el resto `403` (HU-IA-04). |
 | POST | `/api/conversations/:id/semaforo` | admin | Aplica la sugerencia de semáforo que dejó la IA. **Sin cuerpo**: el destino es el que ya guardó (HU-IA-05). `409` si no hay propuesta pendiente, si la etiqueta se borró o si ya está aplicada. |
@@ -265,7 +276,9 @@ principal, `GET /api/billing/subscription`; no es un cierre de sesión.
 
 ## 7. Tiempo real (Socket.IO)
 
-- Namespace autenticado por JWT.
+- Namespace autenticado por JWT. **Handshake (MOB-02):** el móvil envía el access token en
+  `auth: { token }`; la web, la cookie `token`. Si llega `auth.token`, solo cuenta ese (un token
+  inválido no cae a la cookie). Un refresh token, un token revocado o uno sin tenant se rechazan.
 - *Rooms* por `tenantId` y por `asesorId` para que cada usuario solo reciba sus conversaciones.
 - Eventos: `message:new`, `conversation:updated` (room `tenant:<id>`, refresca la bandeja de todos
   los admins), `conversation:assigned` (room `asesor:<destinatario>` **únicamente**, dispara el
@@ -287,6 +300,10 @@ principal, `GET /api/billing/subscription`; no es un cierre de sesión.
 - **Revocación de sesión (AUTH-03, ADR 0016):** el handshake rechaza un JWT revocado (`Sesión
   revocada.`) y, al revocar, cada proceso web desconecta los sockets vivos del room
   `asesor:<userId>` del mismo tenant.
+- **Push móvil (MOB-02):** no es un evento de socket. Tras `message:new` (solo entrante, conversación
+  asignada y con la IA apagada) y `conversation:assigned` (asignación o traspaso de Sofi) se encola un
+  push en la cola `push` para el destinatario. Payload: `{ type, conversationId }` más un texto fijo;
+  ver `docs/integrations/push.md`.
 
 ## 8. Acceso a los archivos de la conversación (HU-OMNI-06)
 

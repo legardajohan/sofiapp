@@ -8,7 +8,7 @@ const DURATION_UNITS: Record<string, number> = {
   d: 24 * 60 * 60 * 1000,
 };
 
-function parseDurationToMs(duration: string): number {
+export function parseDurationToMs(duration: string): number {
   const match = /^(\d+)([smhd])$/.exec(duration.trim());
   if (!match) return 8 * 60 * 60 * 1000;
   const [, value, unit] = match as unknown as [string, string, string];

@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { miembrosDe, opcionesDeGrupo, type FiltroRolUsuario } from '@/lib/grupos-usuarios';
+import { membersOf, groupOptions, type UserRoleFilter } from '@sofiapp/core';
 import type { UserDTO } from '@/features/users/types';
 
 const TODOS = '__todos__';
@@ -19,8 +19,8 @@ const TODOS = '__todos__';
 
 interface Props {
   idPrefix: string;
-  value: FiltroRolUsuario;
-  onChange: (v: FiltroRolUsuario) => void;
+  value: UserRoleFilter;
+  onChange: (v: UserRoleFilter) => void;
   usuarios: readonly UserDTO[] | undefined;
   etiquetaRol?: string;
   etiquetaTodos?: string;
@@ -43,8 +43,8 @@ export function RolUsuarioFilter({
   compacto = false,
 }: Props): React.ReactElement {
   const lista = useMemo(() => usuarios ?? [], [usuarios]);
-  const { roles, equipos } = useMemo(() => opcionesDeGrupo(lista), [lista]);
-  const miembros = useMemo(() => (value.grupo ? miembrosDe(lista, value.grupo) : []), [lista, value.grupo]);
+  const { roles, teams: equipos } = useMemo(() => groupOptions(lista), [lista]);
+  const miembros = useMemo(() => (value.group ? membersOf(lista, value.group) : []), [lista, value.group]);
   const alto = compacto ? 'h-8 text-xs' : 'h-9';
 
   return (
@@ -56,8 +56,8 @@ export function RolUsuarioFilter({
           </Label>
         )}
         <Select
-          value={value.grupo ?? TODOS}
-          onValueChange={(v) => onChange({ grupo: v === TODOS ? undefined : v, persona: undefined })}
+          value={value.group ?? TODOS}
+          onValueChange={(v) => onChange({ group: v === TODOS ? undefined : v, person: undefined })}
         >
           <SelectTrigger
             id={`${idPrefix}-rol`}
@@ -72,8 +72,8 @@ export function RolUsuarioFilter({
             <SelectGroup>
               <SelectLabel className="text-xs font-medium text-muted-foreground">Por rol</SelectLabel>
               {roles.map((o) => (
-                <SelectItem key={o.valor} value={o.valor}>
-                  {o.etiqueta}
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
                 </SelectItem>
               ))}
             </SelectGroup>
@@ -83,8 +83,8 @@ export function RolUsuarioFilter({
                 <SelectGroup>
                   <SelectLabel className="text-xs font-medium text-muted-foreground">Por coordinador</SelectLabel>
                   {equipos.map((o) => (
-                    <SelectItem key={o.valor} value={o.valor}>
-                      {o.etiqueta}
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -101,20 +101,20 @@ export function RolUsuarioFilter({
           </Label>
         )}
         <Select
-          value={value.persona ?? TODOS}
-          onValueChange={(v) => onChange({ ...value, persona: v === TODOS ? undefined : v })}
-          disabled={!value.grupo}
+          value={value.person ?? TODOS}
+          onValueChange={(v) => onChange({ ...value, person: v === TODOS ? undefined : v })}
+          disabled={!value.group}
         >
           <SelectTrigger
             id={`${idPrefix}-persona`}
             aria-label={compacto ? 'Persona' : undefined}
             className={cn(alto, compacto ? 'w-44' : 'w-52')}
-            title={!value.grupo ? 'Elige primero un rol o un grupo' : undefined}
+            title={!value.group ? 'Elige primero un rol o un grupo' : undefined}
           >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={TODOS}>{value.grupo ? 'Todas las personas del grupo' : 'Elige primero un rol'}</SelectItem>
+            <SelectItem value={TODOS}>{value.group ? 'Todas las personas del grupo' : 'Elige primero un rol'}</SelectItem>
             {miembros.length > 0 && <SelectSeparator />}
             {miembros.map((u) => (
               <SelectItem key={u.id} value={u.id}>

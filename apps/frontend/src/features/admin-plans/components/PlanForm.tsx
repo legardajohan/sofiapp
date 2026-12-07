@@ -4,7 +4,7 @@ import { Calculator, DollarSign, Info, Loader2, RefreshCw, TriangleAlert } from 
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { formatCurrency } from '../../../lib/currency.js';
+import { formatCurrency } from '@sofiapp/core';
 import { useExchangeRate } from '../hooks/useExchangeRate.js';
 import {
   PERIODOS_COBRO,

@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import { parsearGrupoQuery } from '@sofiapp/shared';
-import type { FiltroRolUsuario } from '@/lib/grupos-usuarios';
+import type { UserRoleFilter } from '@sofiapp/core';
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 
@@ -13,7 +13,7 @@ const OBJECT_ID = /^[0-9a-f]{24}$/i;
 export function useFiltroRolUsuarioParam(
   claveGrupo: string,
   clavePersona: string,
-): { value: FiltroRolUsuario; setValue: (v: FiltroRolUsuario) => void } {
+): { value: UserRoleFilter; setValue: (v: UserRoleFilter) => void } {
   const [params, setParams] = useSearchParams();
   const crudo = params.get(claveGrupo) ?? '';
   const grupo = crudo && parsearGrupoQuery(crudo) ? crudo : undefined;
@@ -21,14 +21,14 @@ export function useFiltroRolUsuarioParam(
   const persona = grupo && OBJECT_ID.test(personaCruda) ? personaCruda : undefined;
 
   return {
-    value: { grupo, persona },
+    value: { group: grupo, person: persona },
     setValue: (v) =>
       setParams(
         (prev) => {
           const next = new URLSearchParams(prev);
-          if (v.grupo) next.set(claveGrupo, v.grupo);
+          if (v.group) next.set(claveGrupo, v.group);
           else next.delete(claveGrupo);
-          if (v.grupo && v.persona) next.set(clavePersona, v.persona);
+          if (v.group && v.person) next.set(clavePersona, v.person);
           else next.delete(clavePersona);
           return next;
         },

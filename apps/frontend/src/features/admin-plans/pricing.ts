@@ -1,4 +1,4 @@
-import { formatCurrency } from '../../lib/currency.js';
+import { formatCurrency } from '@sofiapp/core';
 import { PERIODOS_COBRO, type PeriodoCobro, type PreciosPlan } from './types/index.js';
 
 /** Deriva el precio en COP a partir del precio en USD y la TRM. `undefined` si falta algún dato. */

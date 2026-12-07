@@ -1,37 +1,35 @@
 import type { Types } from 'mongoose';
 import { resolverRolEmpresa } from '../users/user.rol-empresa.js';
 import type { RolEmpresa, UserRol } from '../users/user.types.js';
+import {
+  MOBILE_PLATFORMS,
+  type ChangeOwnPasswordRequest,
+  type IMobileLoginResponse,
+  type IMobileTokens,
+  type ISessionUser,
+  type LoginRequest,
+  type MobileLoginRequest,
+  type MobilePlatform,
+  type RefreshTokenRequest,
+} from '@sofiapp/shared/auth';
 
-export interface LoginDTO {
-  email: string;
-  password: string;
-}
+// MOB-03: request and session shapes live in `@sofiapp/shared/auth`; legacy names stay as aliases.
+export type LoginDTO = LoginRequest;
 
-export interface ChangeOwnPasswordDTO {
-  actual: string;
-  nueva: string;
-}
+// ─── Mobile sessions (MOB-01, ADR 0027) ──────────────────────────────────────────
 
-export interface ISessionUser {
-  sub: string;
-  nombre: string;
-  email: string;
-  rol: UserRol;
-  rolEmpresa?: RolEmpresa;
-  tenantId: string | null;
-  /**
-   * AUTH-05. Salen de BD en `login` y `/me`, **no** del JWT: el frontend los usa solo para mostrar u
-   * ocultar acciones; el backend decide con lo que lee en cada petición.
-   */
-  esPrincipal: boolean;
-  puedeGestionarAdministradores: boolean;
-}
+export { MOBILE_PLATFORMS };
+export type { MobilePlatform, IMobileTokens };
+export type MobileLoginDTO = MobileLoginRequest;
+export type RefreshTokenDTO = RefreshTokenRequest;
+export type IMobileLoginResult = IMobileLoginResponse;
+
+export type ChangeOwnPasswordDTO = ChangeOwnPasswordRequest;
+
+export type { ISessionUser };
 
 /** `GET /api/auth/me` response: the session plus the gating flag (ADR 0025 §6). */
-export interface ISessionProfile extends ISessionUser {
-  /** True when the token's tenant is NOT enabled; always false for the superadmin. */
-  subscriptionRequired: boolean;
-}
+export type { ISessionProfile } from '@sofiapp/shared/auth';
 
 export interface ISessionUserSource {
   _id: Types.ObjectId;

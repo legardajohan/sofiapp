@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Cell, Label, Pie, PieChart } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { ChartCard, ChartEmpty } from '@/components/charts/ChartCard';
-import { formatEntero } from '../lib/format.js';
+import { formatInteger } from '../lib/format.js';
 import type { PlanDistribution } from '../types/index.js';
 
 interface Props {
@@ -81,7 +81,7 @@ export function PlanDistributionChart({ planes, isLoading }: Props): React.React
                     return (
                       <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
                         <tspan x={viewBox.cx} y={viewBox.cy} className="fill-foreground text-2xl font-semibold">
-                          {formatEntero(total)}
+                          {formatInteger(total)}
                         </tspan>
                         <tspan x={viewBox.cx} y={(viewBox.cy ?? 0) + 22} className="fill-muted-foreground text-xs">
                           empresas
@@ -100,7 +100,7 @@ export function PlanDistributionChart({ planes, isLoading }: Props): React.React
               <li key={p.key} className="flex items-center gap-2">
                 <span aria-hidden="true" className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: p.fill }} />
                 <span className="min-w-0 flex-1 truncate text-foreground">{p.nombre}</span>
-                <span className="tabular-nums text-muted-foreground">{formatEntero(p.empresas)}</span>
+                <span className="tabular-nums text-muted-foreground">{formatInteger(p.empresas)}</span>
               </li>
             ))}
           </ul>

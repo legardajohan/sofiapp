@@ -2,7 +2,7 @@ import { Bar, BarChart, LabelList, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { ChartCard, ChartEmpty } from '@/components/charts/ChartCard';
 import { MOTIVO_LABEL } from '@/features/handoff/types';
-import { formatEntero } from '@/lib/format';
+import { formatInteger } from '@sofiapp/core';
 import type { HandoffMotivoRow } from '../types/index.js';
 
 interface Props {
@@ -67,7 +67,7 @@ export function HandoffMotivoChart({ motivos, isLoading }: Props): React.ReactEl
                 position="right"
                 offset={8}
                 className="fill-foreground text-xs tabular-nums"
-                formatter={(v: unknown) => formatEntero(Number(v))}
+                formatter={(v: unknown) => formatInteger(Number(v))}
               />
             </Bar>
           </BarChart>

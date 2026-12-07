@@ -1,7 +1,14 @@
 import type { RequestHandler } from 'express';
 import { setAuthCookies, clearAuthCookies } from '../../utils/cookies.util.js';
-import { login, getProfile, changeOwnPassword } from './auth.service.js';
-import type { ChangeOwnPasswordDTO, LoginDTO } from './auth.types.js';
+import {
+  login,
+  getProfile,
+  changeOwnPassword,
+  mobileLogin,
+  mobileLogout,
+  refreshMobileSession,
+} from './auth.service.js';
+import type { ChangeOwnPasswordDTO, LoginDTO, MobileLoginDTO, RefreshTokenDTO } from './auth.types.js';
 
 export const loginController: RequestHandler = async (req, res) => {
   const dto = req.body as LoginDTO;
@@ -18,6 +25,24 @@ export const meController: RequestHandler = async (req, res) => {
 
 export const logoutController: RequestHandler = (_req, res) => {
   clearAuthCookies(res);
+  res.status(204).end();
+};
+
+// ─── Mobile (MOB-01): tokens in the body, never cookies ─────────────────────────
+
+export const mobileLoginController: RequestHandler = async (req, res) => {
+  const result = await mobileLogin(req.body as MobileLoginDTO);
+  res.status(200).json(result);
+};
+
+export const mobileRefreshController: RequestHandler = async (req, res) => {
+  const { refreshToken } = req.body as RefreshTokenDTO;
+  res.status(200).json(await refreshMobileSession(refreshToken));
+};
+
+export const mobileLogoutController: RequestHandler = async (req, res) => {
+  const { refreshToken } = req.body as RefreshTokenDTO;
+  await mobileLogout(refreshToken);
   res.status(204).end();
 };
 

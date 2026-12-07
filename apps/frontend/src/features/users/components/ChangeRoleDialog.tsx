@@ -9,7 +9,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { ROL_EMPRESA_LABEL } from '@/lib/roles';
+import { COMPANY_ROLE_LABEL } from '@sofiapp/core';
 import type { RolEmpresa } from '@/stores/authStore';
 import type { MoverEquipo, UserDTO } from '../types.js';
 import { TeamResolution } from './TeamResolution.js';
@@ -50,7 +50,7 @@ export function ChangeRoleDialog({
       <AlertDialogContent className="sm:max-w-lg">
         <AlertDialogHeader>
           <AlertDialogTitle>
-            ¿Cambiar a {cambio?.user.nombre} a {cambio ? ROL_EMPRESA_LABEL[cambio.rolEmpresa] : ''}?
+            ¿Cambiar a {cambio?.user.nombre} a {cambio ? COMPANY_ROLE_LABEL[cambio.rolEmpresa] : ''}?
           </AlertDialogTitle>
           <AlertDialogDescription>
             Al dejar de coordinar, su equipo necesita otro lugar. Su sesión se cerrará para que entre con

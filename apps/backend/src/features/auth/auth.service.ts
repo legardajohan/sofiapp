@@ -7,9 +7,26 @@ import { findByIdScoped, findOneAndUpdateScoped } from '../../repositories/base.
 import { AppError } from '../../utils/AppError.js';
 import { recordAuditEvent } from '../audit/audit.service.js';
 import { User } from '../users/user.model.js';
+import { parseDurationToMs } from '../../utils/cookies.util.js';
 import { notifySessionsRevoked, revokeUserSessions } from './session.service.js';
+import {
+  issueRefreshToken,
+  revokeDeviceFamilies,
+  findFamilyDevice,
+  revokeFamily,
+  rotateRefreshToken,
+  tryVerifyRefreshJwt,
+} from './refresh-token.service.js';
 import { mapUserToSession } from './auth.types.js';
-import type { ISessionProfile, ISessionUser, ISessionUserSource } from './auth.types.js';
+import { removeDevice } from '../devices/device.service.js';
+import type {
+  IMobileLoginResult,
+  IMobileTokens,
+  ISessionProfile,
+  ISessionUser,
+  ISessionUserSource,
+  MobileLoginDTO,
+} from './auth.types.js';
 import { isTenantEnabled } from '../billing/tenant-enablement.service.js';
 
 const CREDENTIALS_ERROR = 'Credenciales inválidas.';
@@ -33,8 +50,11 @@ type UserWithPassword = ISessionUserSource & {
 };
 type UserActivo = ISessionUserSource & { activo: boolean; eliminado?: boolean };
 
-/** Firma el JWT de sesión. `iat` explícito solo tras una revocación (ver `changeOwnPassword`). */
-function firmarSesion(session: ISessionUser, iat?: number): string {
+/**
+ * Firma el JWT de sesión. `iat` explícito solo tras una revocación (ver `changeOwnPassword`).
+ * `expiresIn` solo lo pasa el móvil (MOB-01); la web sigue con `JWT_EXPIRES_IN`.
+ */
+function firmarSesion(session: ISessionUser, iat?: number, expiresIn?: string): string {
   // AUTH-04: el claim es `rolEmpresa` (ya traducido si el documento aún no estaba migrado).
   return jwt.sign(
     {
@@ -45,7 +65,7 @@ function firmarSesion(session: ISessionUser, iat?: number): string {
       ...(iat !== undefined ? { iat } : {}),
     },
     env.JWT_SECRET,
-    { expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'] },
+    { expiresIn: (expiresIn ?? env.JWT_EXPIRES_IN) as jwt.SignOptions['expiresIn'] },
   );
 }
 
@@ -53,7 +73,8 @@ function nuevoCsrf(): string {
   return randomBytes(32).toString('hex');
 }
 
-export async function login(email: string, password: string): Promise<ILoginResult> {
+/** Credenciales válidas de un usuario activo y no eliminado; si no, el mismo `401` genérico. */
+async function verifyCredentials(email: string, password: string): Promise<UserWithPassword> {
   // Excepción documentada: el login resuelve el tenant por email (ADR 0003), sin repositorio scoped.
   const user = await User.findOne({ email }).select('+passwordHash').lean<UserWithPassword>();
 
@@ -65,9 +86,56 @@ export async function login(email: string, password: string): Promise<ILoginResu
   if (!passwordMatches) {
     throw new AppError(CREDENTIALS_ERROR, 401);
   }
+  return user;
+}
 
+export async function login(email: string, password: string): Promise<ILoginResult> {
+  const user = await verifyCredentials(email, password);
   const session = mapUserToSession(user);
   return { token: firmarSesion(session), csrfToken: nuevoCsrf(), session };
+}
+
+// ─── Mobile sessions (MOB-01, ADR 0027 D4–D5) ───────────────────────────────────
+
+function mobileAccessTokens(session: ISessionUser, refreshToken: string): IMobileTokens {
+  return {
+    accessToken: firmarSesion(session, undefined, env.JWT_MOBILE_ACCESS_EXPIRES_IN),
+    refreshToken,
+    accessTokenExpiresIn: Math.floor(parseDurationToMs(env.JWT_MOBILE_ACCESS_EXPIRES_IN) / 1000),
+  };
+}
+
+/** Tokens in the body, never cookies. The superadmin has no mobile app (ADR 0027 D9). */
+export async function mobileLogin(dto: MobileLoginDTO): Promise<IMobileLoginResult> {
+  const user = await verifyCredentials(dto.email, dto.password);
+  if (user.rol !== 'admin' || !user.tenantId) {
+    throw new AppError('La app móvil es solo para usuarios de empresa.', 403);
+  }
+  const tenantId = user.tenantId.toString();
+  const userId = user._id.toString();
+
+  await revokeDeviceFamilies(tenantId, userId, dto.deviceId);
+  const refreshToken = await issueRefreshToken(tenantId, userId, {
+    deviceId: dto.deviceId,
+    platform: dto.platform,
+  });
+  const session = mapUserToSession(user);
+  return { ...mobileAccessTokens(session, refreshToken), user: session };
+}
+
+export async function refreshMobileSession(refreshToken: string): Promise<IMobileTokens> {
+  const rotation = await rotateRefreshToken(refreshToken);
+  return mobileAccessTokens(mapUserToSession(rotation.user), rotation.refreshToken);
+}
+
+/** Idempotent: an expired, revoked or unknown token still ends in 204. */
+export async function mobileLogout(refreshToken: string): Promise<void> {
+  const claims = tryVerifyRefreshJwt(refreshToken, { ignoreExpiration: true });
+  if (!claims) return;
+  await revokeFamily(claims.tenantId, claims.fam);
+  // MOB-02: the device that logs out stops receiving pushes.
+  const device = await findFamilyDevice(claims.tenantId, claims.fam);
+  if (device) await removeDevice(claims.tenantId, device.userId, device.deviceId);
 }
 
 export async function getProfile(sub: string, tenantId: string | null): Promise<ISessionProfile> {

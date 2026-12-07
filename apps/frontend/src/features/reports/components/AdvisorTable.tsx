@@ -7,9 +7,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { parsearGrupoQuery, perteneceAlGrupo } from '@sofiapp/shared';
-import type { FiltroRolUsuario } from '@/lib/grupos-usuarios';
+import type { UserRoleFilter } from '@sofiapp/core';
 import type { RolEmpresa } from '@/stores/authStore';
-import { formatEntero, formatPorcentaje } from '@/lib/format';
+import { formatInteger, formatPercent } from '@sofiapp/core';
 import { formatDuracion, formatHorasMinutos } from '../lib/duracion-format.js';
 import type { AdvisorReport, AdvisorRow } from '../types/index.js';
 
@@ -17,16 +17,16 @@ interface Props {
   /** El reporte de TODA la empresa: la tabla filtra con su propio par «rol + persona» (AUTH-06). */
   report: AdvisorReport | undefined;
   isLoading: boolean;
-  filtro?: FiltroRolUsuario;
+  filtro?: UserRoleFilter;
   /** Los controles del filtro, en la cabecera de la tarjeta. */
   filtroSlot?: React.ReactNode;
 }
 
 /** ¿Entra la fila en el filtro? Misma regla de pertenencia que el backend (`perteneceAlGrupo`). */
-function enFiltro(f: AdvisorRow, filtro: FiltroRolUsuario | undefined): boolean {
-  if (!filtro?.grupo) return true;
-  if (filtro.persona) return f.asesorId === filtro.persona;
-  const g = parsearGrupoQuery(filtro.grupo);
+function enFiltro(f: AdvisorRow, filtro: UserRoleFilter | undefined): boolean {
+  if (!filtro?.group) return true;
+  if (filtro.person) return f.asesorId === filtro.person;
+  const g = parsearGrupoQuery(filtro.group);
   if (!g) return true;
   if (g.tipo === 'usuario') return f.asesorId === g.usuarioId;
   return perteneceAlGrupo({ id: f.asesorId, rolEmpresa: f.rolEmpresa, coordinadorId: f.coordinadorId, esPrincipal: f.esPrincipal }, g);
@@ -68,7 +68,7 @@ function ordenar(filas: AdvisorRow[], campo: Campo, orden: Orden): AdvisorRow[] 
 export function AdvisorTable({ report, isLoading, filtro, filtroSlot }: Props): React.ReactElement {
   const [campo, setCampo] = useState<Campo>('conversacionesAtendidas');
   const [orden, setOrden] = useState<Orden>('desc');
-  const filtrado = !!filtro?.grupo;
+  const filtrado = !!filtro?.group;
   const filas = useMemo(
     () => ordenar((report?.porAsesor ?? []).filter((f) => enFiltro(f, filtro)), campo, orden),
     [report, campo, orden, filtro],
@@ -202,11 +202,11 @@ export function AdvisorTable({ report, isLoading, filtro, filtroSlot }: Props): 
                           )}
                         </span>
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">{formatEntero(f.conversacionesAtendidas)}</TableCell>
-                      <TableCell className="text-right tabular-nums text-muted-foreground">{formatEntero(f.asignadasActivas)}</TableCell>
-                      <TableCell className="text-right font-medium tabular-nums text-foreground">{formatEntero(f.ventas)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatInteger(f.conversacionesAtendidas)}</TableCell>
+                      <TableCell className="text-right tabular-nums text-muted-foreground">{formatInteger(f.asignadasActivas)}</TableCell>
+                      <TableCell className="text-right font-medium tabular-nums text-foreground">{formatInteger(f.ventas)}</TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {f.conversacionesAtendidas === 0 ? '—' : formatPorcentaje(f.tasaCierre)}
+                        {f.conversacionesAtendidas === 0 ? '—' : formatPercent(f.tasaCierre)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums" title={formatDuracion(f.segundosActivos)}>
                         {f.segundosActivos === 0 ? '—' : formatHorasMinutos(f.segundosActivos)}
@@ -218,9 +218,9 @@ export function AdvisorTable({ report, isLoading, filtro, filtroSlot }: Props): 
               {!isLoading && haySinAsignar && sinAsignar && (
                 <TableRow className="text-muted-foreground">
                   <TableCell className="italic">Sin asesor asignado</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatEntero(sinAsignar.conversacionesAtendidas)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatInteger(sinAsignar.conversacionesAtendidas)}</TableCell>
                   <TableCell className="text-right">—</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatEntero(sinAsignar.ventas)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatInteger(sinAsignar.ventas)}</TableCell>
                   <TableCell className="text-right">—</TableCell>
                   <TableCell className="text-right">—</TableCell>
                 </TableRow>
@@ -230,10 +230,10 @@ export function AdvisorTable({ report, isLoading, filtro, filtroSlot }: Props): 
               <TableFooter>
                 <TableRow>
                   <TableCell className="font-medium">Total</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatEntero(totales.conversacionesAtendidas)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatEntero(totales.asignadasActivas)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatEntero(totales.ventas)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatPorcentaje(totales.tasaCierre)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatInteger(totales.conversacionesAtendidas)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatInteger(totales.asignadasActivas)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatInteger(totales.ventas)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatPercent(totales.tasaCierre)}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatHorasMinutos(totales.segundosActivos)}</TableCell>
                 </TableRow>
               </TableFooter>
