@@ -1,13 +1,15 @@
+import { COMPANY_ROLES, type CompanyRole, type UserRole } from '@sofiapp/shared/auth';
 import type { Document, Types } from 'mongoose';
 
-export type UserRol = 'superadmin' | 'admin';
+/** MOB-03: alias of the shared `UserRole` (legacy name kept in the API code). */
+export type UserRol = UserRole;
 
 /**
  * Roles dentro de una empresa (AUTH-04, ADR 0017). Jerarquía: administrador > coordinador > asesor.
  * Fuente única: Zod, Mongoose y el frontend leen de aquí (el frontend tiene su gemelo).
  */
-export const ROLES_EMPRESA = ['administrador', 'coordinador', 'asesor'] as const;
-export type RolEmpresa = (typeof ROLES_EMPRESA)[number];
+export const ROLES_EMPRESA = COMPANY_ROLES;
+export type RolEmpresa = CompanyRole;
 
 /**
  * Subroles de AUTH-02, ya retirados. Solo los leen la migración y la traducción de los JWT que se
