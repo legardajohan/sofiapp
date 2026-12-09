@@ -108,6 +108,13 @@ cerrado.
     bloqueo **no se montan** el socket de sesión, el latido, la campana, `RecordatoriosStack`,
     `GestionPendienteDialogs` ni `BillingNoticeBanner` (sus endpoints responden 402). El no principal
     ve `SubscriptionRequiredScreen`. Es solo presentación: el bloqueo real es el 402 del backend.
+  - **Cobro automático (HU-BILL-12):** la sección «Cobro automático» de `/settings/billing`
+    (`features/billing/components/auto-renew/`) guarda la tarjeta con el Widget de Wompi en modo
+    tokenización (`lib/wompi-tokenize.ts`, ADR 0026 §2). La tarjeta se escribe **solo** en el Widget: el
+    token de un uso vive únicamente en variables locales (nunca en Zustand, caché de Query, storage, URL
+    ni logs) y no se reenvía nunca. **Prohibido** un formulario propio de tarjeta o llamar a
+    `/v1/tokens/cards` desde el SPA; el único `<form>` del flujo es el contenedor oculto del `<script>`
+    del Widget, y su envío se intercepta. Requiere `VITE_WOMPI_PUBLIC_KEY`.
   - El `QueryClient` vive en `src/lib/query-client.ts` (no reintenta un 402 `SUBSCRIPTION_REQUIRED`).
 - **Login y loader (CSS aislado, no UI kit):** `src/features/auth/**` (incluye
   `SofiAppLogin.{tsx,css}` y `SofiAppWelcomeLoader.{tsx,css}`, con CSS aislado por
@@ -181,7 +188,7 @@ apiClient.interceptors.response.use((r) => r, onResponseError);
 - Guardas de ruta y de componente que **ocultan** acciones según `rol` del usuario.
 - La UI nunca es la única defensa: el backend siempre re-valida con `authorize([roles])`.
 - Rol → vistas:
-  - `superadmin`: panel `/admin` (empresas, planes, métricas globales).
+  - `superadmin`: panel `/admin` (empresas, planes, ingresos, métricas globales).
   - `admin`: bandeja omnicanal, leads, clientes — todo dentro del tenant. El **rol de empresa**
     (`rolEmpresa`: Administrador/Coordinador/Asesor, `AUTH-04`, ADR 0017) decide el resto con los
     helpers de `lib/roles.ts` (gemelos de `authorize-rol-empresa` del backend) y los guards

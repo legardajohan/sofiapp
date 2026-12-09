@@ -28,6 +28,7 @@ import {
   UserCheck,
   Users,
   UserX,
+  Wallet,
   Workflow,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -78,6 +79,7 @@ export const navGroups: NavGroup[] = [
       { label: 'Planes', to: '/admin/plans', icon: CreditCard, roles: ['superadmin'] },
       { label: 'Integración de pagos', to: '/admin/billing', icon: Landmark, roles: ['superadmin'] },
       { label: 'Facturas DIAN', to: '/admin/invoices', icon: ReceiptText, roles: ['superadmin'] },
+      { label: 'Ingresos', to: '/admin/revenue', icon: Wallet, roles: ['superadmin'] },
       {
         label: 'Métricas globales',
         to: '/admin/metrics',

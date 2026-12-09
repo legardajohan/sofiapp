@@ -34,6 +34,7 @@ import platformSettingsRoutes from './features/platform-settings/platform-settin
 import exchangeRateRoutes from './features/exchange-rate/exchange-rate.routes.js';
 import costCatalogRoutes from './features/cost-catalog/cost-catalog.routes.js';
 import adminMetricsRoutes from './features/admin-metrics/admin-metrics.routes.js';
+import adminRevenueRoutes from './features/admin-revenue/admin-revenue.routes.js';
 import billingAdminRoutes from './features/billing/billing-admin.routes.js';
 import billingRoutes from './features/billing/billing.routes.js';
 import invoiceRoutes from './features/invoicing/invoice.routes.js';
@@ -110,6 +111,7 @@ app.use('/api/admin/platform-settings', platformSettingsRoutes);
 app.use('/api/admin/exchange-rate', exchangeRateRoutes);
 app.use('/api/admin/cost-items', costCatalogRoutes);
 app.use('/api/admin/metrics', adminMetricsRoutes);
+app.use('/api/admin/revenue', adminRevenueRoutes);
 app.use('/api/admin/billing', billingAdminRoutes);
 app.use('/api/admin/invoices', invoiceAdminRoutes);
 

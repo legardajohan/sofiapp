@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { AdminTenantsPage } from './AdminTenantsPage.js';
 import {
   assignTenantPlan,
@@ -54,12 +55,14 @@ function listResponse(tenants: ITenant[]): TenantsListResponse {
   return { data: tenants, total: tenants.length, page: 1, limit: 20 };
 }
 
-function renderPage(): void {
+function renderPage(url = '/admin/tenants'): void {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={queryClient}>
-      <AdminTenantsPage />
-    </QueryClientProvider>,
+    <MemoryRouter initialEntries={[url]}>
+      <QueryClientProvider client={queryClient}>
+        <AdminTenantsPage />
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -301,5 +304,31 @@ describe('HU-SAAS-05 — activar o renovar y alta con plan', () => {
     expect(sent).not.toHaveProperty('plan');
     expect(sent?.adminUser.email).toBe('ana@n.com');
     expect(await screen.findByText('El slug ya está en uso.')).toBeInTheDocument();
+  });
+});
+
+describe('AdminTenantsPage — deep link from the revenue panel', () => {
+  it('seeds the search and opens the requested tenant once', async () => {
+    mockGetAdminTenants.mockResolvedValue(listResponse([makeTenant('Acme Corp', 'acme')]));
+    renderPage('/admin/tenants?search=acme&open=id-acme');
+    expect(await screen.findByRole('heading', { name: 'Editar empresa' })).toBeInTheDocument();
+    expect(mockGetAdminTenants).toHaveBeenCalledWith({ search: 'acme', page: 1 });
+    expect(screen.getByPlaceholderText('Busca por nombre o slug y presiona enter')).toHaveValue('acme');
+    expect(useAdminTenantsStore.getState().tenantEditing?._id).toBe('id-acme');
+  });
+
+  it('only applies the search when the tenant is not in the result', async () => {
+    mockGetAdminTenants.mockResolvedValue(listResponse([makeTenant('Acme Corp', 'acme')]));
+    renderPage('/admin/tenants?search=acme&open=id-other');
+    await screen.findByText('Acme Corp');
+    await waitFor(() => expect(mockGetAdminTenants).toHaveBeenCalledWith({ search: 'acme', page: 1 }));
+    expect(screen.queryByRole('heading', { name: 'Editar empresa' })).not.toBeInTheDocument();
+  });
+
+  it('behaves as before without params', async () => {
+    renderPage();
+    await screen.findByText('Acme Corp');
+    expect(screen.queryByRole('heading', { name: 'Editar empresa' })).not.toBeInTheDocument();
+    expect(mockGetAdminTenants).toHaveBeenLastCalledWith({ search: undefined, page: 1 });
   });
 });

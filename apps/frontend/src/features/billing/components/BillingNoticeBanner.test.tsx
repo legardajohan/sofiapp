@@ -7,6 +7,7 @@ import { BillingNoticeBanner } from './BillingNoticeBanner.js';
 import { BillingPage } from '../pages/BillingPage.js';
 import {
   fetchFiscalProfile,
+  fetchPaymentMethod,
   fetchPayments,
   fetchPlans,
   fetchSubscription,
@@ -15,7 +16,7 @@ import {
 import { useCheckoutStore } from '../useCheckoutStore.js';
 import { useAuthStore } from '@/stores/authStore';
 import { fetchMe } from '@/features/auth/api';
-import { CATALOG, COMPLETE_PROFILE, NO_PLAN, PAYMENTS, TERMS, activeSubscription } from '../billing.test-fixtures.js';
+import { CATALOG, COMPLETE_PROFILE, NO_CARD_VIEW, NO_PLAN, PAYMENTS, TERMS, activeSubscription } from '../billing.test-fixtures.js';
 
 vi.mock('@/features/auth/api', () => ({ fetchMe: vi.fn(), logout: vi.fn() }));
 
@@ -28,6 +29,10 @@ vi.mock('../api.js', () => ({
   fetchTerms: vi.fn(),
   createAttempt: vi.fn(),
   fetchPayments: vi.fn(),
+  fetchPaymentMethod: vi.fn(),
+  savePaymentMethod: vi.fn(),
+  removePaymentMethod: vi.fn(),
+  setAutoRenew: vi.fn(),
 }));
 
 function LocationProbe(): React.ReactElement {
@@ -82,6 +87,7 @@ beforeEach(() => {
   vi.mocked(fetchPlans).mockResolvedValue(CATALOG);
   vi.mocked(fetchFiscalProfile).mockResolvedValue(COMPLETE_PROFILE);
   vi.mocked(fetchTerms).mockResolvedValue(TERMS);
+  vi.mocked(fetchPaymentMethod).mockResolvedValue(NO_CARD_VIEW);
   vi.mocked(fetchPayments).mockResolvedValue(PAYMENTS);
   vi.mocked(fetchSubscription).mockResolvedValue(NO_PLAN);
   vi.mocked(fetchMe).mockResolvedValue({ subscriptionRequired: false } as never);

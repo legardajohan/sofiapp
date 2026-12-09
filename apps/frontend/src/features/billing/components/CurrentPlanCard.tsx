@@ -2,6 +2,7 @@ import { CalendarClock } from 'lucide-react';
 import { PlanCard, restrictToPeriod, type PlanPeriodSelection } from '@/components/billing';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { PERIOD_LABEL, daysRemainingText, validityRangeText } from '../lib/format.js';
 import { catalogPlanToCardData } from '../lib/to-plan-card.js';
@@ -14,11 +15,35 @@ interface Props {
   canUpgrade: boolean;
   onRenew: () => void;
   onUpgrade: () => void;
+  /** An automatic charge is running: the backend would answer 409, so the actions are disabled. */
+  chargeInProgress?: boolean;
 }
+
+const CHARGE_IN_PROGRESS_TEXT = 'Estamos procesando el cobro automático de tu plan';
 
 const LOW_DAYS = 7;
 
-function Footer({ subscription, renewal, canUpgrade, onRenew, onUpgrade }: Props): React.ReactElement {
+/** Disabled buttons get no pointer events: a focusable wrapper carries the tooltip that explains why. */
+function ActionsWrapper({ blocked, children }: { blocked: boolean; children: React.ReactNode }): React.ReactElement {
+  if (!blocked) return <div className="flex flex-wrap gap-2">{children}</div>;
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <div
+            tabIndex={0}
+            className="flex w-fit flex-wrap gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {children}
+          </div>
+        </TooltipTrigger>
+        <TooltipContent>{CHARGE_IN_PROGRESS_TEXT}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+function Footer({ subscription, renewal, canUpgrade, onRenew, onUpgrade, chargeInProgress = false }: Props): React.ReactElement {
   const range = validityRangeText(subscription.vigenciaDesde, subscription.vigenciaHasta);
   const days = subscription.daysRemaining;
   return (
@@ -40,18 +65,18 @@ function Footer({ subscription, renewal, canUpgrade, onRenew, onUpgrade }: Props
         )}
       </p>
       {(renewal || canUpgrade) && (
-        <div className="flex flex-wrap gap-2">
+        <ActionsWrapper blocked={chargeInProgress}>
           {renewal && (
-            <Button onClick={onRenew} className="active:scale-[0.98]">
+            <Button onClick={onRenew} disabled={chargeInProgress} className="active:scale-[0.98]">
               Renovar
             </Button>
           )}
           {canUpgrade && (
-            <Button variant="outline" onClick={onUpgrade} className="active:scale-[0.98]">
+            <Button variant="outline" onClick={onUpgrade} disabled={chargeInProgress} className="active:scale-[0.98]">
               Mejorar plan
             </Button>
           )}
-        </div>
+        </ActionsWrapper>
       )}
     </div>
   );

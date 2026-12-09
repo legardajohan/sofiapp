@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
@@ -40,9 +41,18 @@ export function AdminTenantsPage(): React.ReactElement {
     setPage,
   } = useAdminTenantsStore();
 
+  // Deep link from the revenue panel (HU-SAAS-07): `?search=<slug>&open=<tenantId>`. Read once on
+  // mount; the params are cleared after they are applied.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [deepLink] = useState(() => ({
+    search: searchParams.get('search')?.trim() || null,
+    open: searchParams.get('open') || null,
+  }));
+  const deepLinkDone = useRef(deepLink.search === null && deepLink.open === null);
+
   // Estado local del texto tecleado; sólo se lanza la búsqueda al enviar (Enter/botón),
   // así el input no se desmonta con cada recarga y no pierde el foco.
-  const [searchInput, setSearchInput] = useState(searchTerm);
+  const [searchInput, setSearchInput] = useState(deepLink.search ?? searchTerm);
 
   const handleSearchSubmit = (e: React.FormEvent): void => {
     e.preventDefault();
@@ -63,11 +73,25 @@ export function AdminTenantsPage(): React.ReactElement {
     setSearch('');
   };
 
-  const { data, isLoading, isError } = useQuery({
+  useEffect(() => {
+    if (deepLink.search !== null) setSearch(deepLink.search);
+  }, [deepLink.search, setSearch]);
+
+  const { data, isLoading, isError, isPlaceholderData } = useQuery({
     queryKey: ['admin-tenants', searchTerm, currentPage],
     queryFn: () => getAdminTenants({ search: searchTerm || undefined, page: currentPage }),
     placeholderData: keepPreviousData,
   });
+
+  // Once the list for the seeded search has arrived: open the requested tenant (if present), once.
+  useEffect(() => {
+    if (deepLinkDone.current || !data || isPlaceholderData) return;
+    if (deepLink.search !== null && searchTerm !== deepLink.search) return;
+    deepLinkDone.current = true;
+    const target = deepLink.open ? data.data.find((t) => t._id === deepLink.open) : undefined;
+    if (target) openEdit(target);
+    setSearchParams({}, { replace: true });
+  }, [data, isPlaceholderData, searchTerm, deepLink, openEdit, setSearchParams]);
 
   const { data: plans } = useQuery({ queryKey: ['admin-plans'], queryFn: getAdminPlans });
   const activePlans = (plans ?? []).filter((p) => p.activo);

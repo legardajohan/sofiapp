@@ -3,6 +3,7 @@ import { RefreshCw, TriangleAlert } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { AutoRenewSection } from '../components/auto-renew/AutoRenewSection.js';
 import { BillingEmptyState } from '../components/BillingEmptyState.js';
 import { CurrentPlanCard } from '../components/CurrentPlanCard.js';
 import { FiscalProfileSummary } from '../components/FiscalProfileSummary.js';
@@ -10,7 +11,8 @@ import { PaymentHistoryTable } from '../components/PaymentHistoryTable.js';
 import { PendingReactivationNotice } from '../components/PendingReactivationNotice.js';
 import { PurchaseDialog } from '../components/purchase/PurchaseDialog.js';
 import { usePurchaseUrl } from '../components/purchase/usePurchaseUrl.js';
-import { useFiscalProfile, usePayablePlans, usePayments, useSubscription } from '../hooks/useBilling.js';
+import { useFiscalProfile, usePayablePlans, usePaymentMethod, usePayments, useSubscription } from '../hooks/useBilling.js';
+import { isSectionVisible } from '../lib/auto-renew.js';
 import { canUpgrade, renewableSelection } from '../lib/plan-eligibility.js';
 import { useCheckoutStore } from '../useCheckoutStore.js';
 import type { ICatalogPlan, ISubscription } from '../types/index.js';
@@ -30,6 +32,7 @@ function CurrentPlan({ subscription, plans }: CurrentPlanProps): React.ReactElem
       canUpgrade={canUpgrade(plans, subscription)}
       onRenew={() => openPurchase(renewal)}
       onUpgrade={() => openPurchase()}
+      chargeInProgress={subscription.renewal.inProgress}
     />
   );
 }
@@ -43,6 +46,7 @@ export function BillingPage(): React.ReactElement {
   const subscription = useSubscription();
   const plans = usePayablePlans();
   const profile = useFiscalProfile();
+  const paymentMethod = usePaymentMethod();
   const [paymentsPage, setPaymentsPage] = useState(1);
   const payments = usePayments(paymentsPage);
   const openPurchase = useCheckoutStore((s) => s.openPurchase);
@@ -93,6 +97,14 @@ export function BillingPage(): React.ReactElement {
         <CurrentPlan subscription={sub} plans={plans.data ?? []} />
       ) : (
         <BillingEmptyState subscription={sub} onViewPlans={() => openPurchase()} />
+      )}
+
+      {sub && isSectionVisible(sub, paymentMethod.data?.card != null) && (
+        <AutoRenewSection
+          subscription={sub}
+          plans={plans.data ?? []}
+          fiscalComplete={profile.data?.complete ?? false}
+        />
       )}
 
       {active && profile.data && (

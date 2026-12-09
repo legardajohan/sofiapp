@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BillingPage } from './BillingPage.js';
 import {
   fetchFiscalProfile,
+  fetchPaymentMethod,
   fetchPayments,
   fetchPlans,
   fetchSubscription,
@@ -14,8 +15,11 @@ import {
 } from '../api.js';
 import { useCheckoutStore } from '../useCheckoutStore.js';
 import {
+  CARD_VIEW,
   CATALOG,
   COMPLETE_PROFILE,
+  EMPTY_RENEWAL,
+  NO_CARD_VIEW,
   NO_PLAN,
   PAYMENTS,
   PLAN_1,
@@ -33,6 +37,10 @@ vi.mock('../api.js', () => ({
   fetchTerms: vi.fn(),
   createAttempt: vi.fn(),
   fetchPayments: vi.fn(),
+  fetchPaymentMethod: vi.fn(),
+  savePaymentMethod: vi.fn(),
+  removePaymentMethod: vi.fn(),
+  setAutoRenew: vi.fn(),
 }));
 
 function LocationProbe(): React.ReactElement {
@@ -69,6 +77,7 @@ beforeEach(() => {
   vi.mocked(fetchTerms).mockResolvedValue(TERMS);
   vi.mocked(fetchPayments).mockResolvedValue(PAYMENTS);
   vi.mocked(fetchSubscription).mockResolvedValue(activeSubscription());
+  vi.mocked(fetchPaymentMethod).mockResolvedValue(NO_CARD_VIEW);
 });
 
 describe('BillingPage — with a current plan (CA 10)', () => {
@@ -186,5 +195,43 @@ describe('BillingPage — modal and URL (CA 17)', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('radio', { name: 'Plan p2' })).toBeChecked();
     expect(within(dialog).getByRole('button', { name: 'Continuar' })).toBeEnabled();
+  });
+});
+
+describe('BillingPage — auto-renew section (HU-BILL-12 CA 1, 14)', () => {
+  it('shows the section with an active subscription', async () => {
+    mount();
+    expect(await screen.findByRole('region', { name: 'Cobro automático' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Cobro automático' })).toBeInTheDocument();
+  });
+
+  it('hides the section without an active subscription and without a card', async () => {
+    vi.mocked(fetchSubscription).mockResolvedValue(NO_PLAN);
+    mount();
+    await screen.findByText('Aún no tienes un plan');
+    await waitFor(() => expect(fetchPaymentMethod).toHaveBeenCalled());
+    expect(screen.queryByRole('region', { name: 'Cobro automático' })).not.toBeInTheDocument();
+  });
+
+  it('shows only the card, without the switch, when expired but a card is saved', async () => {
+    vi.mocked(fetchSubscription).mockResolvedValue(
+      activeSubscription({ estado: 'vencida', daysRemaining: null, vigenciaHasta: '2026-10-01T12:00:00.000Z' }),
+    );
+    vi.mocked(fetchPaymentMethod).mockResolvedValue(CARD_VIEW);
+    mount();
+    const region = await screen.findByRole('region', { name: 'Cobro automático' });
+    expect(await within(region).findByText(/Visa •••• 4242/)).toBeInTheDocument();
+    expect(within(region).getByRole('button', { name: 'Cambiar' })).toBeInTheDocument();
+    expect(within(region).getByRole('button', { name: 'Eliminar' })).toBeInTheDocument();
+    expect(within(region).queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it('disables «Renovar» and «Mejorar plan» while a charge is in progress', async () => {
+    vi.mocked(fetchSubscription).mockResolvedValue(
+      activeSubscription({ autoRenew: true, renewal: { ...EMPTY_RENEWAL, inProgress: true } }),
+    );
+    mount();
+    expect(await screen.findByRole('button', { name: 'Renovar' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Mejorar plan' })).toBeDisabled();
   });
 });

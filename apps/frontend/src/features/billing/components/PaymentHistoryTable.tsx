@@ -86,7 +86,14 @@ export function PaymentHistoryTable({ data, loading, page, onPage }: Props): Rea
               return (
                 <TableRow key={p.reference}>
                   <TableCell className="whitespace-nowrap">{formatDate(p.createdAt)}</TableCell>
-                  <TableCell>{p.plan.name}</TableCell>
+                  <TableCell>
+                    <span>{p.plan.name}</span>
+                    {p.origin === 'renewal' && (
+                      <Badge variant="outline" className="ml-2 whitespace-nowrap">
+                        Cobro automático
+                      </Badge>
+                    )}
+                  </TableCell>
                   <TableCell>{PERIOD_LABEL[p.period]}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatCop(p.totalCop)}</TableCell>
                   <TableCell>
