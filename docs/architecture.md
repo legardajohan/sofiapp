@@ -89,7 +89,7 @@ Request → authenticateJWT → requireTenant → authorize([roles]) → validat
 | Flujos | `@xyflow/react` (React Flow) 12.x — implementado en `HU-FLOW-01-V2` | — |
 | Testing | Vitest 3.x + Supertest | — |
 | Monorepo | pnpm workspaces + Turborepo | — |
-| Móvil (Fase 4) | React Native + Expo (último SDK estable al abrir MOB-04) | Decisión en ADR 0027; reglas en `apps/mobile/CLAUDE.md` |
+| Móvil (Fase 4) | Expo SDK 58 (React Native 0.88, React 19.3) · expo-router · NativeWind 4 · react-native-reusables · Jest + RNTL | Desde MOB-04. Decisión en ADR 0027; reglas en `apps/mobile/CLAUDE.md` |
 
 > Fija estas **majors**; al hacer scaffold toma el último patch estable de cada una.
 
@@ -103,9 +103,10 @@ sofiapp/
 │   ├── shared/                     # tipos/DTOs/Zod compartidos back↔front↔móvil
 │   ├── core/                       # (MOB-03) lógica pura sin DOM ni RN: roles, formato,
 │   │                               #   moneda, agenda, grupos de usuarios
-│   └── api-client/                 # (MOB-03) funciones del API (hoy auth y sesión) con
-│                                   #   transporte inyectable (cookie+CSRF web / Bearer móvil);
-│                                   #   hooks de TanStack Query cuando el móvil los necesite
+│   ├── api-client/                 # (MOB-03) funciones del API (hoy auth y sesión) con
+│   │                               #   transporte inyectable (cookie+CSRF web / Bearer móvil);
+│   │                               #   hooks de TanStack Query cuando el móvil los necesite
+│   └── eslint-config/              # (MOB-04) reglas base de ESLint de web y móvil
 ├── apps/
 │   ├── backend/
 │   │   ├── CLAUDE.md
@@ -127,7 +128,10 @@ sofiapp/
 │   ├── frontend/
 │   │   ├── CLAUDE.md
 │   │   └── src/{features,components,api,store,routes,hooks,lib}/
-│   └── mobile/                     # Fase 4 (React Native + Expo, ADR 0027); ver su CLAUDE.md
+│   └── mobile/                     # (MOB-04) Expo + expo-router + NativeWind; ver su CLAUDE.md
+│       ├── app/                    # rutas de expo-router
+│       ├── src/{components/ui,theme,screens,lib}/
+│       └── global.css              # tokens GENERADOS desde apps/frontend/src/index.css
 ├── .env.example
 ├── docker-compose.yml              # Mongo + Redis local
 ├── pnpm-workspace.yaml
@@ -145,7 +149,11 @@ types · validation`) **+ su montaje en `app.ts`**. Ver `apps/backend/CLAUDE.md`
 - **Redis:** misma máquina del Droplet (broker de BullMQ).
 - **Base de datos:** MongoDB Atlas.
 - **Media de chat:** DigitalOcean Spaces (S3-compatible).
-- **CI/CD:** GitHub Actions (build, lint, `tsc --noEmit`, test, deploy en push a `main`).
+- **CI:** GitHub Actions (`.github/workflows/ci.yml`, desde MOB-04) en cada PR y en push a
+  `develop`/`main`: Node 24, pnpm, servicio Redis y `pnpm turbo run build typecheck lint test`. Sin
+  secretos ni EAS. El deploy sigue siendo manual.
+- **Builds móviles:** EAS Build con los perfiles de `apps/mobile/eas.json` (`development`, `staging`,
+  `production`); credenciales y envío a tiendas en MOB-09.
 
 CORS: el backend permite el origen de Vercel. La cookie del JWT es `httpOnly` con `SameSite` y
 dominio configurados para el cross-site SPA↔API.

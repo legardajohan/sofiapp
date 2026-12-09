@@ -5,7 +5,8 @@
 > idioma). Decisión de arquitectura: `docs/adr/0027-estrategia-movil.md`. Ruta de specs:
 > `docs/plans/07-app-movil.md`. Reglas de tiendas: `docs/plans/02-movil.md`.
 >
-> Estado: la app todavía no existe; se crea en **MOB-04**. Estas reglas aplican desde la primera línea.
+> Estado: base creada en **MOB-04** (Expo SDK 58, expo-router, NativeWind, pantalla de muestra). El
+> login llega en MOB-05.
 
 ## 1. Qué es y para quién
 
@@ -21,7 +22,11 @@ completos quedan solo en la web.
    a mano. Aplica también a retoques de pantallas existentes.
 2. **Tokens:** estilos con NativeWind sobre los **tokens semánticos** de
    `apps/frontend/src/index.css` (mismos nombres: `background`, `foreground`, `primary`, `muted`,
-   `warning`, …). Prohibido hardcodear colores.
+   `warning`, …). Prohibido hardcodear colores. `global.css` y `src/theme/tokens.generated.ts` se
+   **generan** con `pnpm --filter @sofiapp/mobile tokens` (`scripts/sync-mobile-tokens.mjs`); no se
+   editan a mano. Si cambia un token de la web, se regenera en el mismo cambio: el `lint` del móvil
+   falla si quedan desactualizados. Lo que no acepta `className` (barra de estado, navegación,
+   íconos) toma los colores de `useThemeColors()`.
 3. **Light y dark:** todo componente nuevo o tocado debe quedar prolijo en ambos temas, según el tema
    del sistema.
 4. **Accesibilidad:** tamaño de fuente dinámico, `accessibilityLabel` en controles sin texto, áreas
@@ -111,7 +116,39 @@ ventana de gracia) y reintenta cada petición una vez.
 Regla 8 del `CLAUDE.md` raíz: código, nombres, comentarios y tests en inglés; textos de UI en
 español, de «tú».
 
-## 9. Calidad
+## 9. Calidad y comandos
 
-Los comandos (`typecheck`, `lint`, `test`, Maestro) se definen en MOB-04 y se agregan aquí. Hasta
-entonces, `apps/mobile` no tiene `package.json` y no forma parte del workspace.
+| Comando | Qué hace |
+|---|---|
+| `pnpm dev:mobile` (raíz) | Compila `shared`, `core` y `api-client` y arranca Metro para el dev build |
+| `pnpm --filter @sofiapp/mobile android` / `ios` | Compila e instala el dev build local (`expo run:*`) |
+| `pnpm --filter @sofiapp/mobile typecheck` | `tsc --noEmit` (strict) |
+| `pnpm --filter @sofiapp/mobile lint` | ESLint (`@sofiapp/eslint-config/base` + `eslint-config-expo`), tokens al día (`--check`) y control anti-billing (`scripts/check-mobile-billing.mjs`) |
+| `pnpm --filter @sofiapp/mobile test` | Jest (`jest-expo` + React Native Testing Library) y los tests de los dos scripts |
+| `pnpm --filter @sofiapp/mobile tokens` | Regenera `global.css` y `tokens.generated.ts` desde la web |
+
+Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E) llega con las pantallas
+reales. En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
+
+**Dev build, no Expo Go.** Hace falta Android Studio con un emulador (o un teléfono con depuración
+USB) y JDK 17 para `android`; iOS se compila en la nube con
+`eas build --profile development --platform ios` (requiere cuenta de Expo). Las carpetas `android/` e
+`ios/` se generan y no se versionan.
+
+**Variantes** (`app.config.ts`, elegidas con `APP_VARIANT`; sin valor → `development`; un valor
+desconocido detiene la build):
+
+| Variante | Nombre | Bundle ID / package | Esquema |
+|---|---|---|---|
+| `development` | SofiApp (Dev) | `co.sofiapp.app.dev` | `sofiapp-dev` |
+| `staging` | SofiApp (Staging) | `co.sofiapp.app.staging` | `sofiapp-staging` |
+| `production` | SofiApp | `co.sofiapp.app` | `sofiapp` |
+
+**`EXPO_PUBLIC_API_URL`**: URL base del API con el prefijo `/api`. En local va en
+`apps/mobile/.env` (ver `.env.example`; el emulador de Android llega a tu máquina en `10.0.2.2`); en
+EAS la fija cada perfil de `eas.json`. Expo la incrusta en el bundle: nunca secretos en variables
+`EXPO_PUBLIC_*`.
+
+**pnpm + Metro:** funciona con la configuración por defecto de Expo y el `node-linker` aislado de
+pnpm (sin `hoisted`). Los paquetes del workspace se consumen compilados (`dist`); sus `exports`
+declaran `import` y `default` para que también los resuelva Jest.
