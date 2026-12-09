@@ -32,6 +32,7 @@ marca al anterior como *Reemplazado*.
 | [0024](0024-catalogo-por-niveles-cambio-de-plan-y-aceptaciones.md) | Catálogo por niveles (`tier`/`featured`), cambio de plan y aceptaciones reducidas (enmienda aceptaciones de ADR 0021, precisa ADR 0023) | Aceptada |
 | [0025](0025-pago-primero-y-bloqueo-por-falta-de-pago.md) | Pago primero: alta sin plan, tenant habilitado por suscripción vigente y bloqueo (402) en API, worker y UI (enmienda decisión 6 de ADR 0021) | Aceptada |
 | [0026](0026-cobro-automatico-con-fuente-de-pago.md) | Cobro automático con fuente de pago de Wompi: tokenización por Widget, aceptaciones, renovación y fallo (precisa ADR 0024 y D10 del plan 01; amplía las exentas de ADR 0025) | Aceptada |
+| [0027](0027-estrategia-movil.md) | Estrategia móvil: Expo, lógica compartida sin interfaz y reglas de `apps/mobile` | Aceptada |
 
 ## Convención
 

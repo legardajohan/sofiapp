@@ -20,7 +20,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
-import { ROL_EMPRESA_LABEL } from '@/lib/roles';
+import { COMPANY_ROLE_LABEL } from '@sofiapp/core';
 import type { RolEmpresa } from '@/stores/authStore';
 import type { CreateUserPayload, UpdateUserPayload, UserDTO } from '../types.js';
 import { OpcionCard } from './OpcionCard.js';
@@ -51,7 +51,7 @@ interface Props {
   pending: boolean;
   /** El usuario en edición es el propio gestor: no puede cambiarse el rol. */
   esUnoMismo: boolean;
-  /** Roles que quien opera puede crear o asignar (`rolesQuePuedeCrear`, gemelo del backend). */
+  /** Roles que quien opera puede crear o asignar (`creatableRoles`, gemelo del backend). */
   rolesPermitidos: readonly RolEmpresa[];
   /** Solo el usuario principal concede el permiso de gestionar administradores. */
   puedeConcederPermiso: boolean;
@@ -275,7 +275,7 @@ export function UserFormSheet({
                       activa={rol === r}
                       deshabilitada={esUnoMismo}
                       icono={ROL_ICONO[r]}
-                      titulo={ROL_EMPRESA_LABEL[r]}
+                      titulo={COMPANY_ROLE_LABEL[r]}
                       detalle={ROL_AYUDA[r]}
                     >
                       {r === 'asesor' && rol === 'asesor' && <div className="mt-3">{selectorCoordinador}</div>}

@@ -1,7 +1,7 @@
 import { DollarSign, Headset, MessageSquareReply, Timer, UserCheck } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { KpiCell, KpiStripCard, KpiStripSkeleton } from '@/components/charts/KpiCell';
-import { formatEntero, formatPorcentaje } from '@/lib/format';
+import { formatInteger, formatPercent } from '@sofiapp/core';
 import { formatDuracion } from '../lib/duracion-format.js';
 import type { AdvisorReport } from '../types/index.js';
 
@@ -28,23 +28,23 @@ export function AdvisorKpiStrip({ report, isLoading }: Props): React.ReactElemen
       <KpiCell
         icon={Headset}
         label="Asesores"
-        value={formatEntero(totales.asesores)}
+        value={formatInteger(totales.asesores)}
         detail="Con cuenta activa o con cifras en el periodo"
       />
       <KpiCell
         icon={MessageSquareReply}
         label="Conversaciones atendidas"
-        value={formatEntero(totales.conversacionesAtendidas)}
+        value={formatInteger(totales.conversacionesAtendidas)}
         detail={
           sinAsignar.conversacionesAtendidas > 0
-            ? `${formatEntero(sinAsignar.conversacionesAtendidas)} sin asesor asignado`
+            ? `${formatInteger(sinAsignar.conversacionesAtendidas)} sin asesor asignado`
             : 'Con al menos una respuesta de un asesor'
         }
       />
       <KpiCell
         icon={UserCheck}
         label="Asignadas activas"
-        value={formatEntero(totales.asignadasActivas)}
+        value={formatInteger(totales.asignadasActivas)}
         detail="A cargo de un asesor y con mensajes"
       />
       <KpiCell
@@ -62,13 +62,13 @@ export function AdvisorKpiStrip({ report, isLoading }: Props): React.ReactElemen
         className="col-span-2 xl:col-span-1"
         icon={DollarSign}
         label="Ventas cerradas"
-        value={formatEntero(totales.ventas)}
-        detail={`${formatPorcentaje(totales.tasaCierre)} de las conversaciones atendidas`}
+        value={formatInteger(totales.ventas)}
+        detail={`${formatPercent(totales.tasaCierre)} de las conversaciones atendidas`}
       >
         <Progress
           value={Math.min(100, totales.tasaCierre * 100)}
           className="mt-1 h-1.5 bg-primary/15"
-          aria-label={`Tasa de cierre: ${formatPorcentaje(totales.tasaCierre)}`}
+          aria-label={`Tasa de cierre: ${formatPercent(totales.tasaCierre)}`}
         />
       </KpiCell>
     </KpiStripCard>

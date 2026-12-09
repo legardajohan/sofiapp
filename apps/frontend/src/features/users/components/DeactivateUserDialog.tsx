@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ROL_EMPRESA_LABEL } from '@/lib/roles';
+import { COMPANY_ROLE_LABEL } from '@sofiapp/core';
 import type {
   DependenciasUsuario,
   MoverConversaciones,
@@ -186,7 +186,7 @@ export function DeactivateUserDialog({
                               {d.rolEmpresa && (
                                 <span className="text-muted-foreground">
                                   {' '}
-                                  · {ROL_EMPRESA_LABEL[d.rolEmpresa]}
+                                  · {COMPANY_ROLE_LABEL[d.rolEmpresa]}
                                 </span>
                               )}
                             </SelectItem>

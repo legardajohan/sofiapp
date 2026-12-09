@@ -1,0 +1,117 @@
+# CLAUDE.md — apps/mobile (SofiApp móvil)
+
+> Reglas de la app móvil. Léelo **completo** antes de tocar `apps/mobile` o de extraer código a
+> `packages/core` / `packages/api-client`. Manda el `CLAUDE.md` raíz (multi-tenancy, regla 8 de
+> idioma). Decisión de arquitectura: `docs/adr/0027-estrategia-movil.md`. Ruta de specs:
+> `docs/plans/07-app-movil.md`. Reglas de tiendas: `docs/plans/02-movil.md`.
+>
+> Estado: la app todavía no existe; se crea en **MOB-04**. Estas reglas aplican desde la primera línea.
+
+## 1. Qué es y para quién
+
+App nativa (React Native + Expo) para atender la bandeja de WhatsApp desde el celular. La usan
+**todos los roles de empresa** (administrador, coordinador y asesor; ADR 0027 D9). El superadmin no
+entra. La administración del tenant, la facturación, el editor de flujos, las campañas y los reportes
+completos quedan solo en la web.
+
+## 2. Diseño (equivalente móvil de la regla 7)
+
+1. **Componentes:** usar [`react-native-reusables`](https://reactnativereusables.com/) (equivalente de
+   shadcn/ui para RN) **siempre que exista un componente aplicable**, en vez de reinventar el control
+   a mano. Aplica también a retoques de pantallas existentes.
+2. **Tokens:** estilos con NativeWind sobre los **tokens semánticos** de
+   `apps/frontend/src/index.css` (mismos nombres: `background`, `foreground`, `primary`, `muted`,
+   `warning`, …). Prohibido hardcodear colores.
+3. **Light y dark:** todo componente nuevo o tocado debe quedar prolijo en ambos temas, según el tema
+   del sistema.
+4. **Accesibilidad:** tamaño de fuente dinámico, `accessibilityLabel` en controles sin texto, áreas
+   táctiles de al menos 44×44.
+5. **Rendimiento:** FlashList para listas largas (bandeja, hilo), `expo-image` para imágenes,
+   Reanimated + Gesture Handler para gestos y animaciones.
+6. **Criterio de diseño:** al crear o modificar pantallas, aplicar los criterios de las skills de
+   diseño del proyecto (`emil-design-eng`, `impeccable:impeccable`, `frontend-design:frontend-design`)
+   adaptados a nativo.
+
+## 3. Cero billing
+
+La app **no vende ni invita a pagar**. Las reglas son M1–M3 y §5 de `docs/plans/02-movil.md`; no se
+repiten aquí. En la práctica: ningún import de módulos de billing de `@sofiapp/shared`, ninguna
+llamada a `/api/billing/*`, ningún texto de precio, plan, renovación o «web» para pagar. El control de
+CI de MOB-04 falla si aparece. Los avisos de pago viven en la web (banner de HU-BILL-09).
+
+## 4. Acceso no disponible (ADR 0027 D7)
+
+Ante empresa no habilitada (402 `SUBSCRIPTION_REQUIRED`, constante `SUBSCRIPTION_REQUIRED_CODE` de
+`@sofiapp/shared/auth`, o `subscriptionRequired: true` en `/auth/me`; ADR 0025), usuario desactivado
+o sesión revocada, se muestra **siempre** la misma pantalla:
+
+> «Tu acceso no está disponible. Contacta al administrador de tu empresa.»
+
+Con un único botón, «Cerrar sesión». Sin enlaces, sin precios, sin mencionar la web. **Nunca** se
+muestra el `message` del 402: habla del plan. Sin plan, plan vencido y empresa suspendida se ven
+igual en el móvil.
+
+## 5. Datos y API
+
+1. **Un solo cliente HTTP:** todo pasa por `@sofiapp/api-client` con `BearerTransport`. Prohibido
+   `fetch` o `axios` sueltos en pantallas o componentes.
+2. **Tokens:** access token solo en memoria; refresh token en `expo-secure-store`. Nunca en
+   AsyncStorage ni en logs.
+3. **Estado:** TanStack Query para datos del servidor (con `focusManager` ↔ `AppState` y
+   `onlineManager` ↔ NetInfo); Zustand solo para estado de cliente (sesión, UI).
+4. **Multi-tenant:** el móvil nunca envía `tenantId`; sale del token en el backend (regla 2).
+5. **Fuente de verdad:** al volver a primer plano o abrir desde un push, se vuelve a pedir la
+   información al servidor.
+
+## 6. Guía de extracción a `api-client` y `core`
+
+1. Se extrae **cuando el móvil lo necesita**, por feature (no en bloque).
+2. La web se migra en el **mismo** cambio a la versión extraída, sin cambiar su comportamiento
+   (build, lint y tests de la web en verde).
+3. `core` y `api-client` no dependen del DOM ni de React Native.
+4. Nada de billing en `core` ni en `api-client`.
+5. Tipos y esquemas de peticiones/respuestas van a `@sofiapp/shared`; los DTOs se derivan de Zod.
+
+Hoy (MOB-03) ya están extraídos auth, sesión, roles, formato, moneda, agenda y grupos de usuarios.
+Para extraer un feature nuevo, en este orden y en un solo cambio:
+
+1. **`@sofiapp/shared/<feature>`.** Los esquemas Zod del cuerpo de cada petición y los tipos de
+   respuesta van a una **subruta** (`src/<feature>/index.ts` + `exports["./<feature>"]` en su
+   `package.json`). Nunca a la raíz: la raíz exporta billing. El backend compone esos esquemas en
+   su `*.validation.ts` (`z.object({ body: ..., params: ..., query: ... })`) y sus DTOs pasan a ser
+   alias de los tipos compartidos. Los campos legados en español se dejan tal cual (regla 8).
+2. **`@sofiapp/core`.** La lógica pura que ambas apps necesitan (cálculos, etiquetas, filtros), con
+   nombres en inglés. Sin `document`, `window`, `localStorage`, React Native ni Expo; nada de
+   billing. Genérica sobre el tipo de dato si hoy depende de un DTO de la web. Con sus tests.
+3. **`@sofiapp/api-client`.** Un `create<Feature>Api(transport: HttpTransport)` con una función por
+   endpoint (rutas sin `/api`), sin `tenantId` en ninguna petición (regla 2). Los errores son
+   `ApiError`; `apiErrorMessage(error, fallback)` da el texto del API.
+4. **Web.** El `api.ts` del feature delega en la nueva API con las mismas firmas; los imports de
+   `src/lib/*` pasan a `@sofiapp/core` y el archivo viejo se borra. Si el feature mira errores con
+   `axios.isAxiosError`, se cambia a `isApiError`/`apiErrorMessage`.
+5. **Verificación.** `pnpm --filter @sofiapp/core test lint`, `pnpm --filter @sofiapp/api-client
+   test lint` (el `lint` es `scripts/check-shared-packages.mjs`: falla con APIs de plataforma,
+   billing o la raíz de `shared`), build + lint + test de la web y typecheck + test del backend.
+
+El móvil arma su transporte con `createBearerTransport({ baseUrl, fetch, tokenStore,
+onAccessEvent })`: el `TokenStore` guarda el access token en memoria y el refresh en el
+almacenamiento seguro; `onAccessEvent` traduce `session-ended` al login y `access-unavailable` al
+mensaje único de §4. El transporte renueva una sola vez ante varios 401 simultáneos (MOB-01 no tiene
+ventana de gracia) y reintenta cada petición una vez.
+
+## 7. Push y privacidad
+
+- Payload solo con tipo de evento e IDs; sin texto del mensaje ni datos del contacto (ADR 0006,
+  Ley 1581).
+- Ningún push habla de pagos, planes o renovación, ni abre rutas de billing.
+- El permiso de notificaciones se pide con contexto, no en el primer arranque.
+
+## 8. Idioma
+
+Regla 8 del `CLAUDE.md` raíz: código, nombres, comentarios y tests en inglés; textos de UI en
+español, de «tú».
+
+## 9. Calidad
+
+Los comandos (`typecheck`, `lint`, `test`, Maestro) se definen en MOB-04 y se agregan aquí. Hasta
+entonces, `apps/mobile` no tiene `package.json` y no forma parte del workspace.

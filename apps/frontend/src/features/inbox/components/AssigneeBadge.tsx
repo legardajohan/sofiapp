@@ -1,5 +1,5 @@
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { nombreConRol } from '@/lib/roles';
+import { nameWithRole } from '@sofiapp/core';
 import type { RolEmpresa } from '@/stores/authStore';
 import { personInitials } from '../lib/format.js';
 
@@ -13,7 +13,7 @@ export function AssigneeBadge({ nombre, rolEmpresa }: Props): React.ReactElement
   if (!nombre) return null;
 
   // La fila es estrecha: el rol va en el tooltip, no en el texto ("Juan Pérez · Coordinador").
-  const title = nombreConRol(nombre, rolEmpresa);
+  const title = nameWithRole(nombre, rolEmpresa);
 
   return (
     <span className="flex min-w-0 items-center gap-1" title={title}>

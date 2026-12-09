@@ -3,7 +3,7 @@ import { useTheme } from '@/components/theme/ThemeProvider';
 import { Button } from '@/components/ui/button';
 import { fechaCompleta, fechaHora } from '@/features/contacts/lib/fecha';
 import { tagColors } from '@/features/tags/lib/tag-color';
-import { estaVencido, etiquetaProgramacion } from '@/lib/agenda';
+import { isOverdue, scheduleLabel } from '@sofiapp/core';
 import { cn } from '@/lib/utils';
 import type { CanalOrigen, PendienteDTO } from '../types.js';
 
@@ -85,8 +85,8 @@ export function PendienteCard({
   const { lead } = pendiente;
   const nombre = lead.nombre ?? 'Sin nombre';
   const cerrado = pendiente.estado === 'cerrado';
-  const vencido = !cerrado && estaVencido(pendiente.programadoDia, pendiente.programadoHora);
-  const agenda = etiquetaProgramacion(pendiente.programadoDia, pendiente.programadoHora);
+  const vencido = !cerrado && isOverdue(pendiente.programadoDia, pendiente.programadoHora);
+  const agenda = scheduleLabel(pendiente.programadoDia, pendiente.programadoHora);
 
   return (
     <article className={SUPERFICIE}>

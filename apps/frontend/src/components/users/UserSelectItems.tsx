@@ -1,5 +1,5 @@
 import { SelectGroup, SelectItem, SelectLabel, SelectSeparator } from '@/components/ui/select';
-import { agruparPorRol } from '@/lib/grupos-usuarios';
+import { groupByRole } from '@sofiapp/core';
 import type { UserDTO } from '@/features/users/types';
 
 interface Props {
@@ -17,18 +17,18 @@ interface Props {
  * personas de la app se lean igual.
  */
 export function UserSelectItems({ usuarios, incluirInactivos = false, excluir }: Props): React.ReactElement | null {
-  const secciones = agruparPorRol(
+  const secciones = groupByRole(
     (usuarios ?? []).filter((u) => !excluir?.has(u.id)),
-    { incluirInactivos },
+    { includeInactive: incluirInactivos },
   );
   if (secciones.length === 0) return null;
   return (
     <>
       {secciones.map((s, i) => (
-        <SelectGroup key={s.clave}>
+        <SelectGroup key={s.key}>
           {i > 0 && <SelectSeparator />}
-          <SelectLabel className="text-xs font-medium text-muted-foreground">{s.etiqueta}</SelectLabel>
-          {s.usuarios.map((u) => (
+          <SelectLabel className="text-xs font-medium text-muted-foreground">{s.label}</SelectLabel>
+          {s.users.map((u) => (
             <SelectItem key={u.id} value={u.id}>
               {u.nombre}
               {u.esPrincipal && <span className="text-muted-foreground"> · principal</span>}

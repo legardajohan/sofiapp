@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import type {
   Aggregate,
+  ClientSession,
   FilterQuery,
   HydratedDocument,
   Model,
@@ -54,8 +55,10 @@ export function updateManyScoped<T>(
   tenantId: TenantId,
   filter: FilterQuery<T>,
   update: UpdateQuery<T>,
+  options: { session?: ClientSession } = {},
 ): ReturnType<Model<T>['updateMany']> {
-  return m.updateMany({ ...filter, tenantId } as FilterQuery<T>, update);
+  // `options` carries the `session` of a transaction (MOB-01); the `tenantId` is forced anyway.
+  return m.updateMany({ ...filter, tenantId } as FilterQuery<T>, update, options);
 }
 
 export function findOneAndDeleteScoped<T>(
@@ -78,8 +81,10 @@ export function deleteManyScoped<T>(
   m: Model<T>,
   tenantId: TenantId,
   filter: FilterQuery<T> = {},
+  options: { session?: ClientSession } = {},
 ): ReturnType<Model<T>['deleteMany']> {
-  return m.deleteMany({ ...filter, tenantId } as FilterQuery<T>);
+  // `options` carries the `session` of a transaction (MOB-02); the `tenantId` is forced anyway.
+  return m.deleteMany({ ...filter, tenantId } as FilterQuery<T>, options);
 }
 
 export function countScoped<T>(

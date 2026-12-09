@@ -7,7 +7,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '@/components/ui/chart';
-import { formatEntero } from '@/lib/format';
+import { formatInteger } from '@sofiapp/core';
 
 export interface VolumePoint {
   /** Valor del eje X, único por punto. */
@@ -57,7 +57,7 @@ export function VolumeLineChart({ puntos, pico, formatTick, formatTitulo, interv
           axisLine={false}
           width={44}
           allowDecimals={false}
-          tickFormatter={(v: number) => formatEntero(v)}
+          tickFormatter={(v: number) => formatInteger(v)}
         />
         <ChartTooltip
           content={
@@ -92,7 +92,7 @@ export function VolumeLineChart({ puntos, pico, formatTick, formatTitulo, interv
             stroke="hsl(var(--card))"
             strokeWidth={2}
             label={{
-              value: formatEntero(puntoPico.entrantes),
+              value: formatInteger(puntoPico.entrantes),
               position: 'top',
               offset: 10,
               className: 'fill-foreground text-xs font-medium tabular-nums',

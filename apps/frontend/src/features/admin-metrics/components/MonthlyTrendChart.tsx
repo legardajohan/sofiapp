@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/chart';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChartCard, ChartEmpty } from '@/components/charts/ChartCard';
-import { formatEntero, formatMesCorto, formatMesLargo } from '../lib/format.js';
+import { formatInteger, formatMesCorto, formatMesLargo } from '../lib/format.js';
 import type { MonthlyPoint } from '../types/index.js';
 
 interface Props {
@@ -64,7 +64,7 @@ export function MonthlyTrendChart({ serie, isLoading }: Props): React.ReactEleme
               axisLine={false}
               width={44}
               allowDecimals={false}
-              tickFormatter={(v: number) => formatEntero(v)}
+              tickFormatter={(v: number) => formatInteger(v)}
             />
             <ChartTooltip
               content={

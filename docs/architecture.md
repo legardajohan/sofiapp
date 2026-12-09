@@ -89,7 +89,7 @@ Request → authenticateJWT → requireTenant → authorize([roles]) → validat
 | Flujos | `@xyflow/react` (React Flow) 12.x — implementado en `HU-FLOW-01-V2` | — |
 | Testing | Vitest 3.x + Supertest | — |
 | Monorepo | pnpm workspaces + Turborepo | — |
-| Móvil (Fase 4) | React Native 0.76+ + Expo SDK 52+ | — |
+| Móvil (Fase 4) | React Native + Expo (último SDK estable al abrir MOB-04) | Decisión en ADR 0027; reglas en `apps/mobile/CLAUDE.md` |
 
 > Fija estas **majors**; al hacer scaffold toma el último patch estable de cada una.
 
@@ -100,7 +100,12 @@ sofiapp/
 ├── CLAUDE.md
 ├── docs/ …                         # toda la documentación SDD
 ├── packages/
-│   └── shared/                     # tipos/DTOs/Zod compartidos back↔front
+│   ├── shared/                     # tipos/DTOs/Zod compartidos back↔front↔móvil
+│   ├── core/                       # (MOB-03) lógica pura sin DOM ni RN: roles, formato,
+│   │                               #   moneda, agenda, grupos de usuarios
+│   └── api-client/                 # (MOB-03) funciones del API (hoy auth y sesión) con
+│                                   #   transporte inyectable (cookie+CSRF web / Bearer móvil);
+│                                   #   hooks de TanStack Query cuando el móvil los necesite
 ├── apps/
 │   ├── backend/
 │   │   ├── CLAUDE.md
@@ -122,7 +127,7 @@ sofiapp/
 │   ├── frontend/
 │   │   ├── CLAUDE.md
 │   │   └── src/{features,components,api,store,routes,hooks,lib}/
-│   └── mobile/                     # Fase 4 (React Native + Expo)
+│   └── mobile/                     # Fase 4 (React Native + Expo, ADR 0027); ver su CLAUDE.md
 ├── .env.example
 ├── docker-compose.yml              # Mongo + Redis local
 ├── pnpm-workspace.yaml

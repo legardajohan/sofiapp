@@ -49,7 +49,13 @@ import {
   campaignQueue,
   flowRuntimeQueue,
   templateQueue,
+  PUSH_QUEUE_NAME,
+  PUSH_RECEIPTS_JOB,
+  PUSH_SEND_JOB,
 } from './config/queues.js';
+import { processPushReceiptsJob, processPushSendJob } from './workers/push.processor.js';
+import { createExpoPushProvider } from './integrations/push/expo-push.provider.js';
+import type { PushReceiptsJobData, PushSendJobData } from './services/push/push.enqueue.js';
 import {
   processTemplateStatusJob,
   processTemplateSyncSweep,
@@ -234,6 +240,25 @@ const paymentsReconcileWorker = new Worker(
   { connection: redisConnection, concurrency: 1 },
 );
 
+// Mobile push notifications (MOB-02). Own queue: a slow Expo call never delays the inbox, and a
+// failed push is retried without touching the event that caused it.
+const pushProvider = createExpoPushProvider();
+const pushWorker = new Worker<PushSendJobData | PushReceiptsJobData>(
+  PUSH_QUEUE_NAME,
+  async (job) => {
+    if (job.name === PUSH_SEND_JOB) {
+      await processPushSendJob(job.data as PushSendJobData, pushProvider);
+      return;
+    }
+    if (job.name === PUSH_RECEIPTS_JOB) {
+      await processPushReceiptsJob(job.data as PushReceiptsJobData, pushProvider);
+      return;
+    }
+    logger.warn('push: unknown job', { name: job.name });
+  },
+  { connection: redisConnection, concurrency: 5 },
+);
+
 // Automatic renewal (HU-BILL-04, ADR 0026). `concurrency: 1`: charges run one at a time.
 const subscriptionRenewalWorker = new Worker(
   SUBSCRIPTION_RENEWAL_QUEUE_NAME,
@@ -268,6 +293,7 @@ const workers = [
   templateWorker,
   paymentsWorker,
   paymentsReconcileWorker,
+  pushWorker,
   subscriptionRenewalWorker,
 ];
 

@@ -40,3 +40,5 @@ decisiones consultadas, desviaciones y pendientes. Los genera el orquestador per
 | `03-facturacion-activacion-conciliacion-dian.md` | Facturación: activación de suscripción, conciliación y factura DIAN |
 | `04-catalogo-planes-y-checkout-simple.md` | Catálogo de planes por niveles (Starter/Pro/Enterprise) y checkout simple |
 | `05-alta-sin-plan-y-bloqueo-por-pago.md` | Alta de empresa sin plan, pago primero y bloqueo por falta de pago |
+| `06-cobro-automatico-ingresos-y-produccion.md` | Cobro automático, panel de ingresos y salida a producción de Wompi |
+| `07-app-movil.md` | App móvil (React Native + Expo): ruta de SPECs |

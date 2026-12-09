@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { CalendarClock, MessageSquare } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { etiquetaProgramacion } from '@/lib/agenda';
+import { scheduleLabel } from '@sofiapp/core';
 import { useGestionPendienteStore } from '../useGestionPendienteStore.js';
 import { desdeOrganizador, momentoAviso, nombreCliente, rutaConversacion } from '../lib/organizador.js';
 import type { OrganizadorPendienteDTO } from '../types.js';
@@ -42,7 +42,7 @@ export function RecordatorioCard({ recordatorio, compacta = false, onAccion }: P
             <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">
               {momentoAviso(recordatorio.recordatorioAt)} ·{' '}
-              {etiquetaProgramacion(recordatorio.programadoDia, recordatorio.programadoHora)}
+              {scheduleLabel(recordatorio.programadoDia, recordatorio.programadoHora)}
             </span>
           </p>
         </div>

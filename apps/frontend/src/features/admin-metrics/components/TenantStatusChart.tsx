@@ -1,7 +1,7 @@
 import { Bar, BarChart, CartesianGrid, LabelList, XAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { ChartCard, ChartEmpty } from '@/components/charts/ChartCard';
-import { ESTADO_TENANT_LABEL, ESTADOS_TENANT, formatEntero } from '../lib/format.js';
+import { ESTADO_TENANT_LABEL, ESTADOS_TENANT, formatInteger } from '../lib/format.js';
 import type { GlobalMetricsConsolidado } from '../types/index.js';
 
 interface Props {
@@ -33,7 +33,7 @@ export function TenantStatusChart({ empresas, isLoading }: Props): React.ReactEl
                 position="top"
                 offset={8}
                 className="fill-foreground text-xs tabular-nums"
-                formatter={(v: unknown) => formatEntero(Number(v))}
+                formatter={(v: unknown) => formatInteger(Number(v))}
               />
             </Bar>
           </BarChart>

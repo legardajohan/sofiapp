@@ -3,7 +3,7 @@
  * validar antes de pedir nada y para nombrar el archivo igual que el backend.
  */
 
-export { aDiaCivil, zonaDelNavegador } from '@/lib/agenda';
+export { toCivilDay, deviceTimeZone } from '@sofiapp/core';
 
 /** Rango máximo que acepta el backend, en días con ambos extremos incluidos. */
 export const RANGO_MAX_DIAS = 366;

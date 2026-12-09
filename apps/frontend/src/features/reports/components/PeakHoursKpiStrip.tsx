@@ -1,6 +1,6 @@
 import { Activity, CalendarDays, Clock, Inbox } from 'lucide-react';
 import { KpiCell, KpiStripCard, KpiStripSkeleton } from '@/components/charts/KpiCell';
-import { formatEntero, formatPorcentaje } from '@/lib/format';
+import { formatInteger, formatPercent } from '@sofiapp/core';
 import { formatDiaLargo, formatFranja } from '../lib/peak-hours-format.js';
 import type { PeakHours } from '../types/index.js';
 
@@ -33,7 +33,7 @@ export function PeakHoursKpiStrip({ report, isLoading }: Props): React.ReactElem
           icon={Clock}
           label="Hora pico"
           value={formatFranja(pico.hora)}
-          detail={`${formatEntero(pico.entrantes)} recibidos, ${formatPorcentaje(pico.entrantes / totales.entrantes)} del total`}
+          detail={`${formatInteger(pico.entrantes)} recibidos, ${formatPercent(pico.entrantes / totales.entrantes)} del total`}
         />
       ) : (
         <KpiCell
@@ -48,22 +48,22 @@ export function PeakHoursKpiStrip({ report, isLoading }: Props): React.ReactElem
       <KpiCell
         icon={Inbox}
         label="Mensajes recibidos"
-        value={formatEntero(totales.entrantes)}
-        detail={`${formatEntero(totales.salientes)} enviados en el mismo periodo`}
+        value={formatInteger(totales.entrantes)}
+        detail={`${formatInteger(totales.salientes)} enviados en el mismo periodo`}
         detailClassName={DETALLE}
       />
       <KpiCell
         icon={CalendarDays}
         label="Día de más demanda"
-        value={diaPico ? formatEntero(diaPico.entrantes) : '0'}
+        value={diaPico ? formatInteger(diaPico.entrantes) : '0'}
         detail={diaPico ? formatDiaLargo(diaPico.fecha) : 'Sin mensajes recibidos'}
         detailClassName={DETALLE}
       />
       <KpiCell
         icon={Activity}
         label="Promedio diario"
-        value={formatEntero(Math.round(promedioDiario))}
-        detail={`Recibidos por día en ${formatEntero(porDia.length)} días`}
+        value={formatInteger(Math.round(promedioDiario))}
+        detail={`Recibidos por día en ${formatInteger(porDia.length)} días`}
         detailClassName={DETALLE}
       />
     </KpiStripCard>

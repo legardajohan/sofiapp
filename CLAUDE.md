@@ -16,7 +16,7 @@ Aunque hoy opere con un cliente, **todo es multi-tenant desde el día 1** para n
 - **Frontend:** React 19 · Vite · Zustand · TanStack Query · Tailwind (SPA), alojado en **Vercel**.
 - **IA:** Gemini 1.5 Flash detrás de la interfaz `ILlmProvider` (proveedor intercambiable).
 - **Infra:** Droplet DigitalOcean (backend + worker + Redis) · MongoDB Atlas · DO Spaces (media de chat).
-- **Móvil (Fase 4):** React Native + Expo, para los asesores.
+- **Móvil (Fase 4):** React Native + Expo, para todos los roles de empresa (ADR 0027).
 
 ## Reglas NO negociables (severidad máxima)
 
@@ -75,8 +75,10 @@ multi-tenant concentrado en un único repositorio base.
 | `docs/api-contract.md` | Convenciones REST, errores, paginación, auth. |
 | `docs/integrations/meta-whatsapp.md` | Webhook, Embedded Signup, plantillas HSM, rate limits. |
 | `docs/integrations/llm-provider.md` | Interfaz `ILlmProvider`, Gemini, slot filling, scoring. |
+| `docs/integrations/push.md` | Push móvil: `IPushProvider`, Expo, cola `push`, datos que salen (Ley 1581). |
 | `apps/backend/CLAUDE.md` | Reglas y patrón de feature del backend (6 archivos + montaje en `app.ts`). |
 | `apps/frontend/CLAUDE.md` | Reglas del frontend (apiClient único, Zustand, guards de rol). |
+| `apps/mobile/CLAUDE.md` | Reglas de la app móvil (diseño, cero billing, acceso, `api-client`). |
 | `docs/adr/` | Decisiones de arquitectura registradas (ADR). |
 | `docs/specs/<ID>/` | Spec-Driven: `spec.md` → `plan.md` → `tasks.md` por feature. |
 | `docs/plans/` | Planes generales de iniciativas (ruta de specs por dependencia) e informes del orquestador. |

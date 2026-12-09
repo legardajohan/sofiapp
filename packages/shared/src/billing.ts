@@ -43,8 +43,9 @@ export type EstadoPagoTerminal = (typeof ESTADOS_PAGO_TERMINALES)[number];
 export const ESTADOS_SUSCRIPCION = ['sin_plan', 'activa', 'vencida'] as const;
 export type EstadoSuscripcion = (typeof ESTADOS_SUSCRIPCION)[number];
 
-/** Stable `code` of the 402 returned when the tenant is not enabled (ADR 0025 §4). */
-export const SUBSCRIPTION_REQUIRED_CODE = 'SUBSCRIPTION_REQUIRED' as const;
+/** Stable `code` of the 402 returned when the tenant is not enabled (ADR 0025 §4). Defined with the
+ * access codes so mobile and the shared client packages read it without billing (ADR 0027 D6). */
+export { SUBSCRIPTION_REQUIRED_CODE } from './access-errors.js';
 
 export const ORIGENES_SUSCRIPCION = ['pago', 'manual'] as const;
 export type OrigenSuscripcion = (typeof ORIGENES_SUSCRIPCION)[number];
