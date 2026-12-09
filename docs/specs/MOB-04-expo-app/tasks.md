@@ -19,8 +19,8 @@
 ### 2. Variantes y entorno (criterios 2, 6)
 - [x] `app.config.ts` con `resolveVariant` y las tres variantes (`co.sofiapp.app[.dev|.staging]`).
 - [x] `eas.json` con perfiles `development`, `staging` y `production` y su `EXPO_PUBLIC_API_URL`.
-- [ ] `.env.example` con `EXPO_PUBLIC_API_URL` y su descripción _(pendiente: lo crea el equipo; los
-      permisos de la sesión bloquean `.env*`. Contenido en `apps/mobile/CLAUDE.md` §9)_.
+- [x] `.env.example` con `EXPO_PUBLIC_API_URL` y su descripción _(creado por el equipo; los permisos
+      de la sesión bloqueaban `.env*`)_.
 - [x] `.env*` locales en `.gitignore`.
 
 ### 3. Tema y componentes (criterios 4, 5)
