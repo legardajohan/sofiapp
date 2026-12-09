@@ -229,3 +229,29 @@ también deben estar compilados (`dist`): `dev:mobile` corre `turbo run build --
 - Backend: `pnpm --filter @sofiapp/api typecheck` · `test` (incluye aislamiento).
 - `pnpm why react -r`: una sola versión.
 - CI: el workflow queda en verde en el PR.
+
+## Notas de implementación (2026-12-07)
+
+- **SDK 58** (React Native 0.88.2, React 19.3.0): era el último estable al implementar. El catálogo
+  fija `react`/`react-dom` 19.3.0 y `@types/react` ~19.3.0; hay una sola copia de React en todo el
+  monorepo.
+- **pnpm + Metro:** la config por defecto de Expo bastó. No hay `.npmrc` ni `node-linker=hoisted`.
+- **`exports` de los paquetes:** `shared`, `core` y `api-client` añaden la condición `default` (mismo
+  archivo que `import`). Sin ella Jest no los resolvía, porque pide `require`/`default`.
+- **React Hooks fuera de `base.js`:** `eslint-config-expo` trae su propia copia del plugin
+  (`react-hooks` 7) y dos copias con el mismo nombre de plugin chocan. Cada app añade el suyo. Las 91
+  reglas efectivas del lint de la web quedan idénticas.
+- **Tema:** `src/theme/color-scheme.ts` (`useAppColorScheme`) envuelve el `useColorScheme` de
+  NativeWind; los tests lo simulan. El tema de navegación se importa de `expo-router`
+  (`ThemeProvider`, `DefaultTheme`, `DarkTheme`).
+- **Jest:** `testTimeout` de 20 s, porque en frío (CI) el primer render transforma React Native,
+  NativeWind y el router y supera los 5 s por defecto. RNTL 14 hace async `render` y `fireEvent`.
+- **`KnowledgeBasePage.test.tsx`:** el desbordamiento de pila venía de **dos copias de Radix**. Había
+  `react-dialog` 1.1.19 (con `focus-scope` 1.1.12) junto al dialog 1.1.23 que trae
+  `react-alert-dialog`, y `react-menu`/`react-select` en la versión vieja. Cada copia lleva su propia
+  pila de focos: al abrir la confirmación sobre el modal se roban el foco en bucle. Se actualizó
+  `@radix-ui/*` de la web dentro de sus rangos y quedó una sola copia de cada primitiva. Al dejar de
+  romperse aparecieron dos expectativas viejas (contador «/ 10.000»; el tope es 15.000 desde
+  HU-REP-05-V2), que se corrigieron.
+- **`eas.json`:** las URLs de staging y producción son marcadores `*.invalid` hasta que el equipo las
+  confirme (pregunta abierta), para que una build con ellas falle de forma visible.
