@@ -28,3 +28,4 @@ export type { Currency } from './currency.js';
 export { deviceTimeZone, toCivilDay, fromCivilDay, isOverdue, dayLabel, scheduleLabel } from './agenda.js';
 export { groupByRole, describeAssignmentTarget, groupOptions, membersOf, groupForBackend } from './user-groups.js';
 export type { IGroupableUser, UserSection, GroupOption, UserRoleFilter } from './user-groups.js';
+export { compareVersions, isBelowMinimum } from './version.js';

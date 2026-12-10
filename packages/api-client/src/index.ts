@@ -20,3 +20,7 @@ export { isApiError, apiErrorMessage, createApiError } from './errors.js';
 export type { ApiError } from './errors.js';
 export { createAuthApi } from './auth.api.js';
 export type { AuthApi } from './auth.api.js';
+export { createAccountApi } from './account.api.js';
+export type { AccountApi } from './account.api.js';
+export { createAppConfigApi } from './app-config.api.js';
+export type { AppConfigApi } from './app-config.api.js';

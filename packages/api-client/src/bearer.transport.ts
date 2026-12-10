@@ -38,9 +38,9 @@ export function createBearerTransport(options: BearerTransportOptions): HttpTran
   const { tokenStore } = options;
   let refreshing: Promise<RefreshOutcome> | null = null;
 
-  async function endSession(data: unknown): Promise<void> {
+  async function endSession(...answers: unknown[]): Promise<void> {
     await tokenStore.clear();
-    options.onAccessEvent?.({ type: 'session-ended', reason: sessionEndedReason(data) });
+    options.onAccessEvent?.({ type: 'session-ended', reason: sessionEndedReason(...answers) });
   }
 
   async function doRefresh(): Promise<RefreshOutcome> {
@@ -91,7 +91,8 @@ export function createBearerTransport(options: BearerTransportOptions): HttpTran
       if (!outcome.ok) {
         // Only the API's refusal ends the session; a 5xx keeps the tokens for a later retry.
         if (outcome.status === 401 || outcome.status === 400) {
-          await endSession(first.data);
+          // The refresh says whether the session was revoked (MOB-05 D6).
+          await endSession(first.data, outcome.data);
           throw createApiError(401, first.data);
         }
         return settle<T>(options, { status: outcome.status, data: outcome.data });

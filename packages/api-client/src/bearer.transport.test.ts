@@ -121,6 +121,32 @@ describe('BearerTransport', () => {
     expect(events[0]).toEqual({ type: 'session-ended', reason: 'expired' });
   });
 
+  it('a refresh refused with SESSION_REVOKED ends the session as revoked (MOB-05 D6)', async () => {
+    const { fetch } = fakeFetch((call) =>
+      isRefresh(call)
+        ? { status: 401, body: { message: 'Sesión inválida o expirada.', code: 'SESSION_REVOKED' } }
+        : { status: 401, body: { message: 'Token inválido o expirado.' } },
+    );
+    const store = memoryStore(null, 'refresh-1');
+    const { transport, events } = transportFor(fetch, store);
+
+    await expect(transport.request({ method: 'GET', path: '/auth/me' })).rejects.toMatchObject({ status: 401 });
+    expect(events[0]).toEqual({ type: 'session-ended', reason: 'revoked' });
+    expect(store.cleared).toBe(1);
+  });
+
+  it('a revoked access token (code on the 401) ends the session as revoked', async () => {
+    const { fetch } = fakeFetch((call) =>
+      isRefresh(call)
+        ? { status: 401, body: { message: 'Sesión inválida o expirada.' } }
+        : { status: 401, body: { message: 'Sesión revocada.', code: 'SESSION_REVOKED' } },
+    );
+    const { transport, events } = transportFor(fetch, memoryStore('access-1', 'refresh-1'));
+
+    await expect(transport.request({ method: 'GET', path: '/a' })).rejects.toMatchObject({ status: 401 });
+    expect(events[0]).toEqual({ type: 'session-ended', reason: 'revoked' });
+  });
+
   it('a 5xx on the refresh keeps the tokens', async () => {
     const { fetch } = api(503);
     const store = memoryStore('access-1', 'refresh-1');
