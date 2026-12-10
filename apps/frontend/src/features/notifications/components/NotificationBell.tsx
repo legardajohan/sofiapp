@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, BellRing, Sparkles, UserCheck } from 'lucide-react';
+import { Bell, BellRing, Sparkles, UserCheck, UserX } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PopoverTrigger } from '@/components/ui/popover';
@@ -35,6 +35,7 @@ function useConteoRecordatorios(): number | undefined {
 const ICONO_TIPO: Record<NotificationTipo, typeof Sparkles> = {
   handoff: Sparkles,
   assignment: UserCheck,
+  account_deletion_request: UserX,
 };
 
 const RING_MS = 700;
@@ -136,6 +137,11 @@ export function NotificationPanel({ onNavigate }: { onNavigate: () => void }): R
   function abrir(n: NotificationDTO): void {
     if (!n.leidaAt) markRead.mutate(n.id);
     onNavigate();
+    // MOB-05: a deletion request is resolved in Users, not in a conversation.
+    if (n.conversacionId === null) {
+      navigate('/settings/users');
+      return;
+    }
     navigate('/inbox');
     setActiveId(n.conversacionId);
   }

@@ -6,6 +6,8 @@ import {
   changeOwnPassword,
   createUser,
   deleteUser,
+  dismissDeletionRequest,
+  fetchDeletionRequests,
   fetchCupoUsuarios,
   fetchManageUsers,
   resetUserPassword,
@@ -151,5 +153,26 @@ export function useResetUserPassword() {
       resetUserPassword(id, password),
     onSuccess: () => toast.success('Contraseña restablecida'),
     onError: (error) => toast.error(motivoError(error, 'No se pudo restablecer la contraseña.')),
+  });
+}
+
+/** MOB-05: pending deletion requests. Under `['users']`, so deleting a user refreshes them too. */
+export function useDeletionRequests(enabled: boolean) {
+  return useQuery({
+    queryKey: ['users', 'deletion-requests'],
+    queryFn: fetchDeletionRequests,
+    enabled,
+  });
+}
+
+export function useDismissDeletionRequest() {
+  const invalidar = useInvalidarUsuarios();
+  return useMutation({
+    mutationFn: (id: string) => dismissDeletionRequest(id),
+    onSuccess: () => {
+      invalidar();
+      toast.success('Solicitud descartada');
+    },
+    onError: (error) => toast.error(motivoError(error, 'No se pudo descartar la solicitud.')),
   });
 }
