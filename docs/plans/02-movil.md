@@ -52,14 +52,14 @@ la app, o venderlo como producto de consumo individual ("plan personal"). Por es
 - [ ] **Cuenta demo para el revisor** (usuario y contraseña de un tenant de prueba con datos ficticios), activa durante toda la revisión.
 - [ ] **Notas para el revisor:** "CRM B2B. Las empresas contratan SofiApp por fuera de la app; la app no ofrece compras. Acceso con credenciales que entrega el administrador de la empresa."
 - [ ] **Política de privacidad pública** (URL estable), coherente con la de Habeas Data de BILL-02.
-- [ ] **Borrado de cuenta**: se solicita desde la app y desde una URL web pública. Hay que definir qué pasa con el usuario y si los datos del tenant se conservan (el usuario principal no se borra así: AUTH-05).
-- [ ] **Divulgación del uso de IA**: los mensajes de los contactos se procesan con un proveedor de IA externo (`ILlmProvider`, Gemini). Se declara en la política y en la app.
+- [x] **Borrado de cuenta**: se solicita desde la app (Ajustes → Eliminar cuenta) y se explica en la URL pública `https://sofiapp.co/eliminar-cuenta` de la landing. Lo resuelve un administrador de la empresa con el borrado de AUTH-05; la empresa conserva sus conversaciones y contactos. El usuario principal no se borra así (AUTH-05). MOB-05; falta publicar la página en la landing.
+- [ ] **Divulgación del uso de IA**: los mensajes de los contactos se procesan con un proveedor de IA externo (`ILlmProvider`, Gemini). Se declara en la política y en la app. *En la app: hecho en MOB-05 (aviso antes de la primera bandeja). Falta la política.*
 - [ ] **Permisos con justificación** solo cuando se usen: notificaciones, micrófono (notas de voz), cámara y galería (adjuntos). Nada de permisos "por si acaso".
 - [ ] **Soporte**: una URL y un correo de contacto visibles en la ficha.
 
 ### Apple App Store
 - [ ] **App Privacy** (etiquetas de privacidad) y **privacy manifest** (`PrivacyInfo.xcprivacy`; Expo lo genera, hay que revisar los SDK de terceros).
-- [ ] **5.1.2 — datos personales a una IA de terceros**: aviso explícito y consentimiento antes de enviar datos al proveedor de IA.
+- [x] **5.1.2 — datos personales a una IA de terceros**: aviso explícito y consentimiento antes de enviar datos al proveedor de IA. MOB-05 (`ai_consents`, con fecha y versión del texto).
 - [ ] **4.2 — funcionalidad mínima**: app nativa real (React Native), no una web envuelta.
 - [ ] **4.8 — Sign in with Apple**: solo es obligatorio si se agrega login con Google, Facebook u otro tercero. Con email y contraseña propios no aplica.
 - [ ] **Actualizaciones OTA (`expo-updates`)**: permitidas solo para JS y assets que no cambien el propósito de la app ni agreguen funciones que eviten la revisión (incluido billing).
@@ -93,7 +93,10 @@ la app, o venderlo como producto de consumo individual ("plan personal"). Por es
 
 ## 7. Preguntas abiertas (resolver al abrir la Fase 4)
 
-1. ¿Qué pasa con los datos al borrar una cuenta desde la app (usuario asesor frente a usuario principal)?
+1. ~~¿Qué pasa con los datos al borrar una cuenta desde la app (usuario asesor frente a usuario principal)?~~
+   Resuelta en MOB-05 (D1, 2026-12-10): la app crea una solicitud que un administrador resuelve con el
+   borrado lógico de AUTH-05. Se borran el acceso, el nombre y el email; las conversaciones, leads y
+   notas se quedan en la empresa. El usuario principal no se borra así: escribe a SofiApp.
 2. ~~¿La app móvil incluye funciones de administración del tenant (usuarios, ajustes) o solo la bandeja y los leads?~~
    Resuelta por ADR 0027 (D9): la usan todos los roles de empresa; la administración del tenant
    queda en la web (`07-app-movil.md` §1).

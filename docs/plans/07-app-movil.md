@@ -572,7 +572,8 @@ MOB-08.
   vencida.
 - ~~**Suspensión:** ¿se guardan los entrantes sin IA ni flujos?~~ Sí: ADR 0025 decisión 5.
 - **MOB-02:** ¿Expo Push Service o FCM/APNs directo?
-- **MOB-05:** ¿qué pasa con los datos al borrar una cuenta (asesor frente a usuario principal)?
+- ~~**MOB-05:** ¿qué pasa con los datos al borrar una cuenta (asesor frente a usuario principal)?~~
+  Resuelta en MOB-05 D1: solicitud que atiende un administrador con el borrado de AUTH-05
   (`02-movil.md` §7.1).
 - **MOB-09:** nombre comercial y categoría en las tiendas (`02-movil.md` §7.3); fecha del trámite
   D-U-N-S (§7.4).

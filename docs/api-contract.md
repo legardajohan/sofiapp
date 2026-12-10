@@ -60,6 +60,9 @@ cobro automático: ADR 0026 §10) y `/api/health`. Superadmin, webhooks y
 // Tenant no habilitado (ADR 0025) → 402
 { "code": "SUBSCRIPTION_REQUIRED", "message": "Tu empresa no tiene un plan activo." }
 
+// Sesión revocada a propósito o usuario ya no activo (MOB-05) → 401
+{ "code": "SESSION_REVOKED", "message": "Sesión revocada." }
+
 // No controlado → 500
 { "message": "Error interno del servidor." }
 ```
@@ -80,6 +83,13 @@ usuarios sin acceso a Facturación; el detalle está en `GET /api/billing/subscr
 antes que `authorize`: en una ruta bloqueada, un usuario sin el rol recibe `402`, no `403`. La SPA lo
 trata como señal para revalidar `GET /api/auth/me` (`subscriptionRequired`) y, si el usuario es el
 principal, `GET /api/billing/subscription`; no es un cierre de sesión.
+
+**`401 SESSION_REVOKED` (MOB-05 D6).** Distingue una sesión revocada de una vencida. Lo llevan el
+`401 «Sesión revocada.»` de `authenticateJWT` (token revocado por el ADR 0016) y el `401` de
+`POST /api/auth/mobile/refresh` cuando el usuario está inactivo o eliminado, o cuando el refresh ya
+estaba revocado sin haberse usado. Un refresh vencido, desconocido, mal firmado o reusado responde
+`401` **sin** código. El móvil muestra la pantalla de acceso no disponible con el código y el login
+sin él. Solo se agregó `code`: el `message` no cambió.
 
 ## 5. Paginación y filtros
 
@@ -113,6 +123,7 @@ principal, `GET /api/billing/subscription`; no es un cierre de sesión.
 | POST | `/api/auth/login` | público | Login, devuelve sesión + cookie JWT. |
 | POST | `/api/auth/mobile/login` | público | MOB-01: `{ email, password, deviceId (uuid), platform: 'ios' \| 'android' }` (`.strict()`) → `200 { accessToken, refreshToken, accessTokenExpiresIn, user }`, sin cookies. Credenciales inválidas, usuario inactivo o eliminado → `401` genérico; superadmin → `403`. Un login nuevo con el mismo `deviceId` revoca las sesiones anteriores de ese dispositivo. Limitado por IP + email (`RATE_LIMIT_MOBILE_LOGIN_MAX` cada 15 min) → `429`. |
 | POST | `/api/auth/mobile/refresh` | público | MOB-01: `{ refreshToken }` → `200 { accessToken, refreshToken, accessTokenExpiresIn }`. El token usado deja de servir; reusarlo → `401` y se revoca toda su familia. Expirado, mal firmado, revocado, desconocido, usuario inactivo o eliminado → `401`. El `tenantId` sale del refresh firmado. |
+| GET | `/api/app/config` | público | MOB-05: `{ minAppVersion: { ios, android }, supportEmail, privacyPolicyUrl, accountDeletionUrl }` desde el entorno (`MOBILE_MIN_APP_VERSION_IOS/ANDROID`, `SUPPORT_EMAIL`, `LEGAL_PRIVACY_URL`, `ACCOUNT_DELETION_URL`). Lo lee la app antes del login para pedir actualizar si su versión es menor. No toca datos de ninguna empresa. |
 | POST | `/api/auth/mobile/logout` | público | MOB-01: `{ refreshToken }` → `204` siempre (también expirado o ya revocado); revoca la familia del token. |
 | GET | `/api/auth/me` | autenticado (exento de `requireCurrentSubscription`) | Sesión del usuario del token, leída de BD en cada llamada: `{ sub, nombre, email, rol, rolEmpresa?, tenantId, esPrincipal, puedeGestionarAdministradores, subscriptionRequired }`. `rolEmpresa` solo para `rol: 'admin'`; `tenantId` es `null` para el superadmin. **`subscriptionRequired`** (ADR 0025): `true` si el tenant **no** está habilitado (suspendido, o sin suscripción vigente), calculado con `isTenantEnabled`; siempre `false` para el superadmin. Es lo que lee el guard de la SPA para bloquear la navegación, tanto al principal como al resto de usuarios; no expone plan, precio ni vigencia (el detalle es de `GET /api/billing/subscription`, solo del principal). |
 | GET | `/api/admin/tenants` | superadmin | Listar empresas. |
@@ -138,6 +149,8 @@ principal, `GET /api/billing/subscription`; no es un cierre de sesión.
 | PATCH | `/api/users/:id` | Administrador · Coordinador | `{ nombre?, email?, rolEmpresa?, coordinadorId?, equipo? }` (al menos un campo distinto de `equipo`). `puedeGestionarAdministradores?` solo del principal (`403`). El Coordinador edita `nombre`, `email` y `coordinadorId` de su alcance (cambiar el rol → `403`; si lo mueve a otro equipo sale de su alcance). Un Administrador sin permiso no promueve ni degrada a/desde Administrador (`403`). Cambiar `rolEmpresa` **revoca sus sesiones**; dejar de ser asesor limpia `coordinadorId`; promover a Administrador valida la cuota (`429`). Cambiar el rol de un coordinador con equipo sin `equipo: { accion: 'reasignar', coordinadorDestinoId } \| { accion: 'liberar' }` → `409 { code: 'USER_HAS_DEPENDENCIES', asignadas: 0, flujos: 0, asesores }`. Cambiarse el propio rol o degradar al último Administrador → `409`. Mover `coordinadorId` no revoca sesiones. |
 | PATCH | `/api/users/:id/estado` | Administrador · Coordinador | `{ activo, conversaciones?, equipo? }`. Desactivar revoca sus sesiones y corta sus sockets. Con conversaciones asignadas sin `conversaciones`, o con asesores a cargo sin `equipo` → `409 { code: 'USER_HAS_DEPENDENCIES', asignadas, flujos, asesores }`, sin cambios. `conversaciones: { accion: 'reasignar', destinoId }` (cualquier usuario activo del tenant, también para el Coordinador desde AUTH-05; si no, `404`; el mismo usuario → `400`) o `{ accion: 'desasignar' }`; `equipo` como en `PATCH /:id`. Todo en una transacción. Reactivar valida cuotas (`429`) y deja sin coordinador a un asesor cuyo coordinador ya no es válido. Desactivarse a uno mismo o al último Administrador → `409`. |
 | POST | `/api/users/:id/password` | Administrador · Coordinador (su equipo) | `{ password }` (8–128) → `204`; revoca sus sesiones. La propia contraseña no se cambia por aquí (`409`). |
+| GET | `/api/users/deletion-requests` | Administrador | MOB-05: solicitudes de borrado pendientes del tenant, más reciente primero: `{ id, status, requestedAt, userId, userName, userEmail, companyRole }[]`. Coordinador y Asesor → `403`. |
+| PATCH | `/api/users/deletion-requests/:id/dismiss` | Administrador | MOB-05: descarta una solicitud pendiente → `200 { id, status: 'dismissed', requestedAt }`; audita `account.deletion_dismissed`. Una que no está pendiente o es de otra empresa → `404`. Eliminar al usuario con `DELETE /api/users/:id` la pasa a `completed`. |
 | DELETE | `/api/users/:id` | Administrador · Coordinador | AUTH-05: borrado lógico. Body opcional `{ conversaciones?, equipo? }`, mismas reglas y mismo `409 USER_HAS_DEPENDENCIES` que la desactivación. A sí mismo → `409`; al principal → `403`; al último Administrador → `409`. Marca `eliminado` + `activo: false`, guarda `emailOriginal`, reescribe el email (queda libre), revoca sesiones y audita `user.deleted`. El eliminado no aparece en listados ni selectores, no cuenta en cuotas, no inicia sesión y reactivarlo → `404`. |
 | GET | `/api/users/cupo` | Administrador · Coordinador | AUTH-05: `{ usuarios: { usado, limite }, administradores: { usado, limite } }`; `limite: null` si la empresa no tiene plan. |
 | PATCH | `/api/auth/me/password` | admin (cualquier rol de empresa) | AUTH-05: `{ actual, nueva (8–128) }` → `204`. `actual` incorrecta → `400`. Revoca **todas** las sesiones del usuario y reemite la cookie de la petición en curso. Audita `user.password_changed`. El superadmin no lo usa. |
@@ -154,6 +167,10 @@ principal, `GET /api/billing/subscription`; no es un cierre de sesión.
 | PATCH | `/api/notifications/read-all` | admin | Marca como leídas todas las pendientes del usuario autenticado → `204` (HU-NOTIF-01). |
 | POST | `/api/devices` | admin | MOB-02: `{ deviceId (uuid), platform: 'ios' \| 'android', token (ExponentPushToken[...]), appVersion (x.y.z) }` (`.strict()`) → `200 { deviceId, platform, appVersion, lastSeenAt }` (nunca el token). Registra o actualiza el dispositivo del usuario del token para recibir push; si el token estaba con otro usuario de la empresa, pasa al nuevo. |
 | DELETE | `/api/devices/:deviceId` | admin | MOB-02: da de baja el dispositivo del usuario del token → `204`, también si no existe. Nunca toca el de otro usuario. El logout móvil y la revocación de sesiones (ADR 0016) también los borran. |
+| GET | `/api/account/ai-consent` | admin | MOB-05: `{ currentVersion, acceptedVersion, acceptedAt }` del usuario del token (última aceptación del aviso de IA). |
+| POST | `/api/account/ai-consent` | admin | MOB-05: `{ textVersion, platform: 'ios' \| 'android', appVersion (x.y.z) }` (`.strict()`) → `200` con el mismo cuerpo del GET. Una versión distinta de la vigente → `409`. Idempotente: repetir conserva la fecha de la primera aceptación. |
+| GET | `/api/account/deletion-request` | admin | MOB-05: la solicitud de borrado pendiente del usuario del token `{ id, status, requestedAt }`, o `null`. |
+| POST | `/api/account/deletion-request` | admin | MOB-05: sin cuerpo. Crea la solicitud de borrar la propia cuenta → `201`; si ya hay una pendiente la devuelve → `200`. Notifica a los administradores activos y al principal (`account_deletion_request`) y audita `account.deletion_requested`. El usuario principal → `403` (AUTH-05: escribe a SofiApp). |
 | GET | `/api/conversations/:id/overview` | admin | Cabecera + etiquetas + resumen + `semaforoIA` + permisos, en una lectura. Sin el hilo (HU-IA-04, HU-IA-05). |
 | POST | `/api/conversations/:id/summary` | Administrador | Genera/regenera el resumen por IA. Solo el Administrador (ADR 0017); el resto `403` (HU-IA-04). |
 | POST | `/api/conversations/:id/semaforo` | admin | Aplica la sugerencia de semáforo que dejó la IA. **Sin cuerpo**: el destino es el que ya guardó (HU-IA-05). `409` si no hay propuesta pendiente, si la etiqueta se borró o si ya está aplicada. |
