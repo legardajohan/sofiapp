@@ -21,6 +21,14 @@ const EnvSchema = z.object({
   // Mobile sessions (MOB-01, ADR 0027): short access token + rotating refresh token per device.
   JWT_MOBILE_ACCESS_EXPIRES_IN: z.string().regex(/^\d+[smhd]$/).default('15m'),
   MOBILE_REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  // Mobile app config (MOB-05, ADR 0027 D10): the oldest app version each store build may run. Bump
+  // it on a release that breaks older clients. `0.0.0` = no minimum.
+  MOBILE_MIN_APP_VERSION_IOS: z.string().regex(/^\d+\.\d+\.\d+$/).default('0.0.0'),
+  MOBILE_MIN_APP_VERSION_ANDROID: z.string().regex(/^\d+\.\d+\.\d+$/).default('0.0.0'),
+  // Support contact shown by the app (principal user who wants to delete the account, MOB-05 D1).
+  SUPPORT_EMAIL: z.string().email().optional(),
+  // Public account deletion page on the landing (MOB-05 D3), e.g. https://sofiapp.co/eliminar-cuenta.
+  ACCOUNT_DELETION_URL: z.string().url().optional(),
   // Expo Push Service (MOB-02). Optional: only needed if "enhanced push security" is enabled.
   EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
   CSRF_SECRET: z.string().min(32),

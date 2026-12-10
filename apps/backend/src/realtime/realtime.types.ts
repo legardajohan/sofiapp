@@ -1,6 +1,7 @@
 import type { IConversationResponse, IMessageResponse } from '../features/conversation/conversation.types.js';
 import type { ILeadResponse } from '../features/lead/lead.types.js';
 import type { SandboxEfecto } from '../features/sandbox/sandbox.types.js';
+import type { NotificationTipo } from '../features/notification/notification.types.js';
 import type { EstadoCampana, ITotalesCampana } from '../features/campaign/campaign.types.js';
 import type {
   EstadoPlantilla,
@@ -138,6 +139,18 @@ export type RealtimeEvent =
       tenantId: string;
       targetUserId: string;
       notaId: string;
+    }
+  | {
+      /**
+       * MOB-05 — a bell notification not tied to a conversation (today only
+       * `account_deletion_request`). Goes ONLY to the recipient's room (`asesor:<targetUserId>`), like
+       * the notification itself. No PII beyond what the bell already shows to that user.
+       */
+      type: 'notification:new';
+      tenantId: string;
+      targetUserId: string;
+      notificationType: NotificationTipo;
+      message: string;
     }
   | {
       /**
