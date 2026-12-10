@@ -9,6 +9,7 @@ import {
   findOneScoped,
   updateManyScoped,
 } from '../../repositories/base.repository.js';
+import { SESSION_REVOKED_CODE } from '@sofiapp/shared/auth';
 import { AppError } from '../../utils/AppError.js';
 import { User } from '../users/user.model.js';
 import type { ISessionUserSource, MobilePlatform } from './auth.types.js';
@@ -22,6 +23,14 @@ type TenantId = string | Types.ObjectId;
 const REFRESH_AUDIENCE = 'sofiapp-refresh';
 export const REFRESH_TOKEN_TYPE = 'refresh';
 const INVALID_SESSION = 'Sesión inválida o expirada.';
+
+/**
+ * MOB-05 D6: a session revoked on purpose (ADR 0016) or a user no longer active. Same message, plus
+ * `code: 'SESSION_REVOKED'` so the app shows "access unavailable" instead of the login.
+ */
+function revokedSession(): AppError {
+  return new AppError(INVALID_SESSION, 401, { code: SESSION_REVOKED_CODE });
+}
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface IRefreshClaims {
@@ -121,7 +130,7 @@ export async function issueRefreshToken(
  */
 export async function assertRefreshAccess(tenantId: string, userId: string): Promise<ISessionUserSource> {
   const user = await findByIdScoped(User, tenantId, userId).lean<RefreshableUser | null>();
-  if (!user || !user.activo || user.eliminado) throw new AppError(INVALID_SESSION, 401);
+  if (!user || !user.activo || user.eliminado) throw revokedSession();
   return user;
 }
 
@@ -186,9 +195,15 @@ export async function rotateRefreshToken(token: string): Promise<IRefreshRotatio
 
   if (!consumed) {
     const known = await findOneScoped(RefreshToken, claims.tenantId, { tokenHash })
-      .select('family usedAt')
-      .lean<Pick<IRefreshToken, 'family' | 'usedAt'> | null>();
-    if (known?.usedAt) await revokeFamily(claims.tenantId, known.family);
+      .select('family usedAt revokedAt')
+      .lean<Pick<IRefreshToken, 'family' | 'usedAt' | 'revokedAt'> | null>();
+    if (known?.usedAt) {
+      // Reuse: revoke the family. No code: it is not the user's access that changed.
+      await revokeFamily(claims.tenantId, known.family);
+      throw new AppError(INVALID_SESSION, 401);
+    }
+    // Never used but revoked: logout elsewhere, re-login on the device or ADR 0016 revocation.
+    if (known?.revokedAt) throw revokedSession();
     throw new AppError(INVALID_SESSION, 401);
   }
   if (consumed.userId.toString() !== claims.sub) throw new AppError(INVALID_SESSION, 401);
