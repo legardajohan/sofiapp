@@ -129,6 +129,19 @@ export const deleteUserSchema = z.object({
   query: z.object({}),
 });
 
+// MOB-05: account deletion requests made from the mobile app.
+export const listDeletionRequestsSchema = z.object({
+  body: z.object({}),
+  params: z.object({}),
+  query: z.object({}),
+});
+
+export const dismissDeletionRequestSchema = z.object({
+  body: z.object({}).strict(),
+  params: idParams,
+  query: z.object({}),
+});
+
 export const cupoUsuariosSchema = z.object({
   body: z.object({}),
   params: z.object({}),
