@@ -37,8 +37,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     userInterfaceStyle: 'automatic',
     ios: { bundleIdentifier: variant.id, supportsTablet: false },
     android: { package: variant.id },
-    plugins: ['expo-router'],
+    // expo-secure-store: refresh token in Keychain / Keystore (MOB-05).
+    plugins: ['expo-router', 'expo-secure-store'],
     experiments: { typedRoutes: true },
-    extra: { appVariant },
+    // `iosAppStoreId`: App Store id for the update screen; set when the app is published (MOB-09).
+    extra: { appVariant, iosAppStoreId: null },
   };
 };

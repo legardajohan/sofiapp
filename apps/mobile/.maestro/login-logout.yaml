@@ -1,0 +1,28 @@
+# MOB-05 E2E: login → AI disclosure → inbox → settings → logout.
+# Needs a dev build installed on the emulator and an API reachable at EXPO_PUBLIC_API_URL.
+# Run: maestro test apps/mobile/.maestro/login-logout.yaml -e EMAIL=<user> -e PASSWORD=<password>
+# Use a company user of a test tenant (never real data).
+appId: co.sofiapp.app.dev
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'SofiApp'
+- tapOn: 'Correo'
+- inputText: ${EMAIL}
+- tapOn: 'Contraseña'
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: 'Entrar'
+# The disclosure appears only until the current text version is accepted.
+- runFlow:
+    when:
+      visible: 'Cómo usamos la inteligencia artificial'
+    commands:
+      - tapOn: 'Aceptar y continuar'
+- assertVisible: 'Bandeja'
+- tapOn: 'Abrir ajustes'
+- assertVisible: 'Eliminar cuenta'
+- scrollUntilVisible:
+    element: 'Cerrar sesión'
+- tapOn: 'Cerrar sesión'
+- assertVisible: 'Entrar'
