@@ -38,7 +38,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ios: { bundleIdentifier: variant.id, supportsTablet: false },
     android: { package: variant.id },
     // expo-secure-store: refresh token in Keychain / Keystore (MOB-05).
-    plugins: ['expo-router', 'expo-secure-store'],
+    plugins: [
+      'expo-router',
+      'expo-secure-store',
+      'expo-image',
+      // MOB-06 plays audio only: no microphone permission until recording ships.
+      ['expo-audio', { microphonePermission: false, recordAudioAndroid: false }],
+      'expo-video',
+    ],
     experiments: { typedRoutes: true },
     // `iosAppStoreId`: App Store id for the update screen; set when the app is published (MOB-09).
     extra: { appVariant, iosAppStoreId: null },

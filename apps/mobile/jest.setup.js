@@ -2,6 +2,7 @@
 // MOB-05: native Expo modules replaced by in-memory fakes for Jest.
 process.env.EXPO_PUBLIC_API_URL = 'https://api.test/api';
 
+
 jest.mock('expo-secure-store', () => {
   const store = new Map();
   return {
@@ -28,3 +29,67 @@ jest.mock('expo-splash-screen', () => ({
   preventAutoHideAsync: jest.fn(async () => true),
   hideAsync: jest.fn(async () => true),
 }));
+
+// MOB-06: native modules of the inbox and the thread. `jest.mock` factories are hoisted above the
+// imports, so they load what they need with `require`.
+/* eslint-disable @typescript-eslint/no-require-imports */
+jest.mock('@react-native-community/netinfo', () => {
+  const listeners = new Set();
+  return {
+    __esModule: true,
+    default: {
+      addEventListener: jest.fn((listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }),
+      fetch: jest.fn(async () => ({ isConnected: true })),
+    },
+    /** Test helper: pretend the network changed. */
+    __emit: (state) => listeners.forEach((listener) => listener(state)),
+  };
+});
+
+jest.mock('expo-image', () => {
+  const { View } = require('react-native');
+  // Keeps `onError` reachable from tests (`fireEvent(image, 'error')`).
+  const Image = (props) => <View testID="expo-image" {...props} />;
+  return { Image };
+});
+
+jest.mock('expo-audio', () => {
+  const player = { play: jest.fn(), pause: jest.fn(), seekTo: jest.fn(async () => undefined), remove: jest.fn() };
+  return {
+    useAudioPlayer: jest.fn(() => player),
+    useAudioPlayerStatus: jest.fn(() => ({
+      playing: false,
+      currentTime: 0,
+      duration: 0,
+      isLoaded: true,
+      didJustFinish: false,
+    })),
+    setAudioModeAsync: jest.fn(async () => undefined),
+    __player: player,
+  };
+});
+
+jest.mock('expo-video', () => {
+  const { View } = require('react-native');
+  return {
+    useVideoPlayer: jest.fn(() => ({ play: jest.fn(), pause: jest.fn() })),
+    VideoView: (props) => <View testID="video-view" {...props} />,
+  };
+});
+
+// FlashList measures native layout; under Jest a FlatList with the same props is enough.
+jest.mock('@shopify/flash-list', () => {
+  const { FlatList } = require('react-native');
+  const FlashList = (props) => {
+    const rest = { ...props };
+    delete rest.maintainVisibleContentPosition;
+    delete rest.getItemType;
+    return <FlatList {...rest} initialNumToRender={1000} />;
+  };
+  return { FlashList };
+});
+
+jest.mock('socket.io-client', () => ({ io: jest.fn(() => require('./src/realtime/__fakes__/fake-socket').createFakeSocket().socket) }));

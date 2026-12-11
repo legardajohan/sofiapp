@@ -1,0 +1,32 @@
+# MOB-06 E2E: login → inbox → open the first conversation → the thread shows → back to the inbox.
+# Needs a dev build installed on the emulator and an API reachable at EXPO_PUBLIC_API_URL, with at
+# least one conversation the user can see (e.g. `pnpm --filter @sofiapp/api seed:thread-1000`).
+# Run: maestro test apps/mobile/.maestro/open-conversation.yaml -e EMAIL=<user> -e PASSWORD=<password>
+# Use a company user of a test tenant (never real data).
+appId: co.sofiapp.app.dev
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Correo'
+- inputText: ${EMAIL}
+- tapOn: 'Contraseña'
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: 'Entrar'
+- runFlow:
+    when:
+      visible: 'Cómo usamos la inteligencia artificial'
+    commands:
+      - tapOn: 'Aceptar y continuar'
+- assertVisible: 'Bandeja'
+# An advisor starts on «Mías»: widen to «Todas» so the seeded conversation is listed for any role.
+- tapOn:
+    id: 'inbox-filters'
+- tapOn: 'Todas'
+- tapOn: 'Ver conversaciones'
+- tapOn:
+    id: 'conversation-row'
+    index: 0
+- assertVisible: 'Volver a la bandeja'
+- tapOn: 'Volver a la bandeja'
+- assertVisible: 'Bandeja'

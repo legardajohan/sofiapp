@@ -3,7 +3,9 @@ import {
   createAppConfigApi,
   createAuthApi,
   createBearerTransport,
+  createInboxApi,
   type AccessEvent,
+  type BearerTransport,
   type FetchLike,
 } from '@sofiapp/api-client';
 import { getApiUrl } from '@/config/env';
@@ -28,7 +30,7 @@ export function handleAccessEvent(event: AccessEvent): void {
   session.signedOut();
 }
 
-const transport = createBearerTransport({
+export const transport: BearerTransport = createBearerTransport({
   baseUrl: getApiUrl(),
   // The transport passes a real `AbortController.signal`; `FetchLike` only types the part it uses.
   fetch: fetch as unknown as FetchLike,
@@ -39,3 +41,4 @@ const transport = createBearerTransport({
 export const authApi = createAuthApi(transport);
 export const accountApi = createAccountApi(transport);
 export const appConfigApi = createAppConfigApi(transport);
+export const inboxApi = createInboxApi(transport);

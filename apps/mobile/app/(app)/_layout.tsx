@@ -1,10 +1,13 @@
 import { Stack } from 'expo-router';
 import type { ReactElement } from 'react';
+import { useRealtime } from '@/realtime/use-realtime';
 import { useSessionStore } from '@/session/session.store';
 
 /** Until the AI disclosure is accepted, it is the only reachable screen (MOB-05 D4). */
 export default function AppLayout(): ReactElement {
   const status = useSessionStore((s) => s.status);
+  // MOB-06: the live inbox, only once the session is fully in (closes on logout).
+  useRealtime(status === 'signed-in');
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={status === 'needs-ai-consent'}>
@@ -12,6 +15,7 @@ export default function AppLayout(): ReactElement {
       </Stack.Protected>
       <Stack.Protected guard={status === 'signed-in'}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="conversations/[id]" />
         <Stack.Screen name="settings" options={{ headerShown: true, title: 'Ajustes', headerBackTitle: 'Bandeja' }} />
       </Stack.Protected>
     </Stack>
