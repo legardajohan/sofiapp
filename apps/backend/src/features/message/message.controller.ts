@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
-import { sendMessage, sendOutbound } from './message.service.js';
+import { idempotencyScopeOf } from '../../services/idempotency/idempotency.service.js';
+import { sendMessage, sendTemplateMessage } from './message.service.js';
 import type { ISendMessageDto, ISendTemplateDto } from './message.types.js';
 
 export const sendController: RequestHandler = async (req, res) => {
@@ -11,18 +12,7 @@ export const sendController: RequestHandler = async (req, res) => {
 
 export const sendTemplateController: RequestHandler = async (req, res) => {
   const tenantId = req.user!.tenantId!.toString();
-  const { clienteId, templateId, parametros, imagenHeaderUploadId } = req.body as ISendTemplateDto;
-  const message = await sendOutbound(
-    tenantId,
-    clienteId,
-    {
-      modo: 'plantilla',
-      templateId,
-      parametros,
-      ...(imagenHeaderUploadId ? { imagenHeaderUploadId } : {}),
-    },
-    'agent',
-    { categoria: 'plantilla_manual' },
-  );
-  res.status(200).json({ id: message._id, status: message.status });
+  const idempotency = idempotencyScopeOf(tenantId, req.user!.sub, req.get('Idempotency-Key'));
+  const result = await sendTemplateMessage(tenantId, req.body as ISendTemplateDto, idempotency);
+  res.status(200).json(result);
 };

@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { conversationListQuerySchema, threadQuerySchema } from '@sofiapp/shared/inbox';
+import {
+  assignBodySchema,
+  conversationListQuerySchema,
+  replyBodySchema,
+  tagsBodySchema,
+  threadQuerySchema,
+} from '@sofiapp/shared/inbox';
 
 const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, 'ID inválido.');
 // No hace falta `.optional()`: `validate.middleware` normaliza `req.body ?? {}` antes de parsear,
@@ -21,7 +27,8 @@ export const threadSchema = z.object({
 });
 
 export const replySchema = z.object({
-  body: z.object({ texto: z.string().min(1).max(4096) }),
+  // MOB-07: the body schemas live in `@sofiapp/shared/inbox`, shared with the web and mobile.
+  body: replyBodySchema,
   params: z.object({ id: objectId }),
   query: empty,
 });
@@ -55,7 +62,7 @@ export const summarySchema = z.object({
 });
 
 export const assignSchema = z.object({
-  body: z.object({ asignadoA: objectId.nullable() }),
+  body: assignBodySchema,
   params: z.object({ id: objectId }),
   query: empty,
 });
@@ -93,7 +100,7 @@ export const classificationsSchema = z.object({
 // El PATCH reemplaza el conjunto completo: aplicar y quitar varias etiquetas es una sola
 // operación. `[]` es válido y significa "sin etiquetas".
 export const tagsSchema = z.object({
-  body: z.object({ tagIds: z.array(objectId).max(20) }),
+  body: tagsBodySchema,
   params: z.object({ id: objectId }),
   query: empty,
 });

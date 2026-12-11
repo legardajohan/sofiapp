@@ -1,3 +1,4 @@
+import { ACCEPTED_MIMES } from '@sofiapp/shared/inbox';
 import type { Document, Types } from 'mongoose';
 import type { EstadoMedia, TipoMensaje } from '../message/message.types.js';
 
@@ -35,28 +36,20 @@ export interface ILimiteMedia {
  * El tope real de cada envío es `min(maxBytes, env.MEDIA_MAX_BYTES_*)`.
  */
 export const LIMITES_MEDIA: Readonly<Record<TipoMediaSaliente, ILimiteMedia>> = {
+  // MOB-07: the accepted MIME types come from `@sofiapp/shared/inbox`, the same list the web and the
+  // mobile app check before uploading. The byte caps stay here: the server's are the real ones.
   imagen: {
-    mimes: ['image/jpeg', 'image/png'],
+    mimes: ACCEPTED_MIMES.image,
     maxBytes: 5 * 1024 * 1024,
   },
   video: {
     // Meta exige H.264 + AAC y una sola pista de audio; un mp4 con AC-3 lo rechaza con un error
     // opaco que no se distingue de un problema de red.
-    mimes: ['video/mp4', 'video/3gpp'],
+    mimes: ACCEPTED_MIMES.video,
     maxBytes: 16 * 1024 * 1024,
   },
   documento: {
-    mimes: [
-      'application/pdf',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'application/vnd.ms-excel',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'application/vnd.ms-powerpoint',
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      'text/plain',
-      'text/csv',
-    ],
+    mimes: ACCEPTED_MIMES.document,
     maxBytes: 100 * 1024 * 1024,
   },
   audio: {
