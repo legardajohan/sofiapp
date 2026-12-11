@@ -3,10 +3,13 @@ import {
   createAppConfigApi,
   createAuthApi,
   createBearerTransport,
+  createConversationActionsApi,
   createInboxApi,
+  createXhrUpload,
   type AccessEvent,
   type BearerTransport,
   type FetchLike,
+  type XhrLike,
 } from '@sofiapp/api-client';
 import { getApiUrl } from '@/config/env';
 import { queryClient } from '@/lib/query-client';
@@ -36,9 +39,12 @@ export const transport: BearerTransport = createBearerTransport({
   fetch: fetch as unknown as FetchLike,
   tokenStore: secureTokenStore,
   onAccessEvent: handleAccessEvent,
+  // MOB-07: uploads report progress through React Native's XMLHttpRequest (`fetch` cannot).
+  upload: createXhrUpload(() => new XMLHttpRequest() as unknown as XhrLike),
 });
 
 export const authApi = createAuthApi(transport);
 export const accountApi = createAccountApi(transport);
 export const appConfigApi = createAppConfigApi(transport);
 export const inboxApi = createInboxApi(transport);
+export const conversationActionsApi = createConversationActionsApi(transport);

@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
-import type { ReactElement } from 'react';
+import { useEffect, type ReactElement } from 'react';
+import { startSendQueue } from '@/inbox/composer/send-runner';
 import { useRealtime } from '@/realtime/use-realtime';
 import { useSessionStore } from '@/session/session.store';
 
@@ -8,6 +9,8 @@ export default function AppLayout(): ReactElement {
   const status = useSessionStore((s) => s.status);
   // MOB-06: the live inbox, only once the session is fully in (closes on logout).
   useRealtime(status === 'signed-in');
+  // MOB-07: queued sends leave when the network comes back.
+  useEffect(() => startSendQueue(), []);
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={status === 'needs-ai-consent'}>

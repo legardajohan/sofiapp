@@ -10,9 +10,9 @@ import type { ConversationDTO, MessageDTO } from '@sofiapp/shared/inbox';
 import { FlashList } from '@shopify/flash-list';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import { ChevronLeft, EllipsisVertical } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SkeletonRows, StateMessage } from '@/components/list-states';
 import { OfflineBanner } from '@/components/offline-banner';
@@ -23,6 +23,11 @@ import { inboxHooks } from './hooks';
 import { MediaViewer } from './media-viewer';
 import { ThreadMediaContext, type ThreadMedia, type ViewerItem } from './media-context';
 import { MessageBubble } from './message-bubble';
+import { ConversationActionsSheet, useConversationActions } from './actions/conversation-actions-sheet';
+import { ReportSheet } from './actions/report-sheet';
+import { Composer } from './composer/composer';
+import { PendingBubble } from './composer/pending-bubble';
+import { usePendingSends } from './composer/send-queue.store';
 import { visualType } from './message-kind';
 
 /** At most one thread refetch per minute for failed media: a burst of expired photos is one fix. */
@@ -51,6 +56,10 @@ export function ThreadScreen({ conversationId }: { conversationId: string }): Re
   const messages = useMemo(() => threadMessages(query.data), [query.data]);
   const conversation = findCachedConversation(queryClient, conversationId);
   const [viewer, setViewer] = useState<ViewerItem | null>(null);
+  const [reporting, setReporting] = useState<MessageDTO | null>(null);
+  const actions = useConversationActions();
+  const pending = usePendingSends(conversationId);
+  const unsent = pending.filter((p) => p.status !== 'failed').length;
   const lastMediaRefresh = useRef(0);
 
   // Opening the conversation reads it.
@@ -91,7 +100,7 @@ export function ThreadScreen({ conversationId }: { conversationId: string }): Re
         action={{ label: 'Reintentar', onPress: () => void query.refetch() }}
       />
     );
-  } else if (messages.length === 0) {
+  } else if (messages.length === 0 && pending.length === 0) {
     body = <StateMessage title="Aún no hay mensajes" description="Los mensajes de esta conversación aparecerán aquí." />;
   } else {
     body = (
@@ -99,11 +108,20 @@ export function ThreadScreen({ conversationId }: { conversationId: string }): Re
         data={messages}
         keyExtractor={(m) => m.id}
         getItemType={itemType}
-        renderItem={({ item }) => <MessageBubble message={item} />}
+        renderItem={({ item }) => <MessageBubble message={item} onReport={setReporting} />}
         maintainVisibleContentPosition={{ startRenderingFromBottom: true, autoscrollToBottomThreshold: 0.2 }}
         onStartReached={loadOlder}
         onStartReachedThreshold={0.5}
         contentContainerStyle={{ paddingVertical: 8 }}
+        ListFooterComponent={
+          pending.length > 0 ? (
+            <View>
+              {pending.map((item) => (
+                <PendingBubble key={item.localId} item={item} />
+              ))}
+            </View>
+          ) : null
+        }
         ListHeaderComponent={
           query.isFetchingNextPage ? (
             <ActivityIndicator className="py-4" color={colors.mutedForeground} accessibilityLabel="Cargando mensajes anteriores" />
@@ -115,6 +133,7 @@ export function ThreadScreen({ conversationId }: { conversationId: string }): Re
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: colors.background }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <View className="min-h-14 flex-row items-center gap-1 border-b border-border pr-6">
         <Pressable
           accessibilityRole="button"
@@ -134,12 +153,35 @@ export function ThreadScreen({ conversationId }: { conversationId: string }): Re
             </Text>
           ) : null}
         </View>
+        {conversation ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Acciones de la conversación"
+            onPress={actions.open}
+            className="h-11 w-11 items-center justify-center rounded-full active:bg-accent"
+          >
+            <EllipsisVertical size={22} color={colors.foreground} />
+          </Pressable>
+        ) : null}
       </View>
       <OfflineBanner />
+      {unsent > 0 ? (
+        <View className="border-b border-border bg-warning-subtle px-4 py-2" accessibilityLiveRegion="polite">
+          <Text className="text-sm text-foreground">
+            {unsent === 1
+              ? 'Tienes 1 envío pendiente. Si cierras la app antes de que salga, se perderá.'
+              : `Tienes ${unsent} envíos pendientes. Si cierras la app antes de que salgan, se perderán.`}
+          </Text>
+        </View>
+      ) : null}
       <ThreadMediaContext.Provider value={media}>
         <View className="flex-1">{body}</View>
       </ThreadMediaContext.Provider>
+      <Composer conversationId={conversationId} windowOpen={conversation?.ventana24hAbierta ?? true} />
       <MediaViewer item={viewer} onClose={() => setViewer(null)} />
+      <ReportSheet message={reporting} onClose={() => setReporting(null)} />
+      {conversation ? <ConversationActionsSheet conversation={conversation} panel={actions.panel} show={actions.show} /> : null}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

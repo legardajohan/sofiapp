@@ -15,6 +15,7 @@ jest.mock('@/lib/api', () => ({
     listTags: jest.fn(),
     listTenantUsers: jest.fn(),
   },
+  conversationActionsApi: { getAudioConfig: jest.fn(async () => ({ maxDuracionSegundos: 120, maxBytes: 16_000_000 })) },
 }));
 
 const api = jest.mocked(inboxApi);
@@ -115,5 +116,16 @@ describe('ThreadScreen', () => {
     expect(await screen.findByText('No se pudieron cargar los mensajes')).toBeTruthy();
     await fireEvent.press(screen.getByText('Reintentar'));
     expect(await screen.findByText('Aún no hay mensajes')).toBeTruthy();
+  });
+
+  it('a long press on one of Sofi’s answers opens the report sheet (MOB-07)', async () => {
+    api.listMessages.mockResolvedValue(page(THREAD, THREAD.length, 50));
+    await renderThread();
+
+    await fireEvent(await screen.findByText('Hola, quiero información'), 'longPress');
+    expect(screen.queryByText('Reportar respuesta de Sofi')).toBeNull();
+
+    await fireEvent(await screen.findByText('Con gusto te ayudo'), 'longPress');
+    expect(await screen.findByText('Reportar respuesta de Sofi')).toBeTruthy();
   });
 });

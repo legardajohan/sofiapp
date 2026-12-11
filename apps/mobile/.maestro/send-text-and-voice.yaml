@@ -1,0 +1,58 @@
+# MOB-07 E2E: login → open a conversation with the 24 h window open → send a text → record and send
+# a voice note → both leave the «Enviando…» state.
+# Needs a dev build installed on the emulator (with a microphone; the Android emulator records from
+# the host's), an API reachable at EXPO_PUBLIC_API_URL and a test tenant whose WhatsApp number is a
+# sandbox or test number. The first conversation must have written in the last 24 h.
+# Run: maestro test apps/mobile/.maestro/send-text-and-voice.yaml -e EMAIL=<user> -e PASSWORD=<password>
+# Use a company user of a test tenant (never real data).
+appId: co.sofiapp.app.dev
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Correo'
+- inputText: ${EMAIL}
+- tapOn: 'Contraseña'
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: 'Entrar'
+- runFlow:
+    when:
+      visible: 'Cómo usamos la inteligencia artificial'
+    commands:
+      - tapOn: 'Aceptar y continuar'
+- assertVisible: 'Bandeja'
+- tapOn:
+    id: 'inbox-filters'
+- tapOn: 'Todas'
+- tapOn: 'Ver conversaciones'
+- tapOn:
+    id: 'conversation-row'
+    index: 0
+- assertVisible: 'Volver a la bandeja'
+# Text.
+- tapOn: 'Mensaje'
+- inputText: 'Prueba de envío desde Maestro'
+- tapOn: 'Enviar'
+- extendedWaitUntil:
+    notVisible: 'Enviando…'
+    timeout: 20000
+- assertVisible: 'Prueba de envío desde Maestro'
+# Voice note: the system asks for the microphone the first time.
+- tapOn: 'Grabar nota de voz'
+- runFlow:
+    when:
+      visible:
+        text: '(Allow|Permitir).*'
+    commands:
+      - tapOn:
+          text: '(While using the app|Mientras la app está en uso|Allow|Permitir)'
+- assertVisible: 'Grabando…'
+# Record about three seconds.
+- extendedWaitUntil:
+    visible: '0:03'
+    timeout: 8000
+- tapOn: 'Enviar nota de voz'
+- extendedWaitUntil:
+    notVisible: 'Enviando…'
+    timeout: 30000
+- assertNotVisible: 'No se pudo enviar'

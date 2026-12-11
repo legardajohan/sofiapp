@@ -58,6 +58,12 @@ jest.mock('expo-image', () => {
 
 jest.mock('expo-audio', () => {
   const player = { play: jest.fn(), pause: jest.fn(), seekTo: jest.fn(async () => undefined), remove: jest.fn() };
+  const recorder = {
+    prepareToRecordAsync: jest.fn(async () => undefined),
+    record: jest.fn(),
+    stop: jest.fn(async () => undefined),
+    uri: 'file:///cache/voice.m4a',
+  };
   return {
     useAudioPlayer: jest.fn(() => player),
     useAudioPlayerStatus: jest.fn(() => ({
@@ -68,9 +74,26 @@ jest.mock('expo-audio', () => {
       didJustFinish: false,
     })),
     setAudioModeAsync: jest.fn(async () => undefined),
+    // MOB-07: voice notes.
+    RecordingPresets: { HIGH_QUALITY: {} },
+    requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: true })),
+    useAudioRecorder: jest.fn(() => recorder),
+    useAudioRecorderState: jest.fn(() => ({ isRecording: true, durationMillis: 4200, canRecord: true })),
     __player: player,
+    __recorder: recorder,
   };
 });
+
+// MOB-07: attachments. Each test sets what the picker returns.
+jest.mock('expo-image-picker', () => ({
+  requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  launchCameraAsync: jest.fn(async () => ({ canceled: true, assets: null })),
+  launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: null })),
+}));
+jest.mock('expo-document-picker', () => ({
+  getDocumentAsync: jest.fn(async () => ({ canceled: true, assets: null })),
+}));
 
 jest.mock('expo-video', () => {
   const { View } = require('react-native');

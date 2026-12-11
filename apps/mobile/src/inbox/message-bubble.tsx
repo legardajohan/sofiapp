@@ -65,7 +65,14 @@ function MediaContent({ message }: { message: MessageDTO }): ReactElement {
  * One message of the thread (MOB-06 criterion 2). The company's messages go right, the client's
  * left. Memoized and with stable media boxes, so scrolling 1,000 messages stays smooth (D10).
  */
-export const MessageBubble = memo(function MessageBubble({ message }: { message: MessageDTO }): ReactElement {
+export const MessageBubble = memo(function MessageBubble({
+  message,
+  onReport,
+}: {
+  message: MessageDTO;
+  /** MOB-07: a long press on one of Sofi's answers offers to report it. */
+  onReport?: (message: MessageDTO) => void;
+}): ReactElement {
   const colors = useThemeColors();
   const outbound = message.direccion === 'outbound';
   const fromCampaign = outbound && message.origen === 'campana';
@@ -75,9 +82,16 @@ export const MessageBubble = memo(function MessageBubble({ message }: { message:
   const metaColor = outbound ? 'text-primary-foreground/80' : 'text-muted-foreground';
   const iconColor = outbound ? colors.primaryForeground : colors.mutedForeground;
 
+  const reportable = fromSofi && onReport !== undefined;
+
   return (
     <View className={cn('px-4 py-1', outbound ? 'items-end' : 'items-start')}>
-      <View
+      <Pressable
+        disabled={!reportable}
+        onLongPress={reportable ? () => onReport(message) : undefined}
+        accessibilityHint={reportable ? 'Mantén presionado para reportar esta respuesta de Sofi' : undefined}
+        accessibilityActions={reportable ? [{ name: 'longpress', label: 'Reportar respuesta' }] : undefined}
+        onAccessibilityAction={reportable ? () => onReport(message) : undefined}
         className={cn(
           'max-w-[82%] gap-1.5 rounded-2xl px-3 py-2',
           outbound ? 'rounded-br-sm bg-primary' : 'rounded-bl-sm border border-border bg-card',
@@ -141,7 +155,7 @@ export const MessageBubble = memo(function MessageBubble({ message }: { message:
           <Text className={cn('text-xs', metaColor)}>{formatShortTime(message.createdAt)}</Text>
           {outbound ? <StatusIcon status={message.status} color={iconColor} alert={colors.destructive} /> : null}
         </View>
-      </View>
+      </Pressable>
     </View>
   );
 });

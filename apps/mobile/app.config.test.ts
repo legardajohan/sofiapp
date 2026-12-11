@@ -48,6 +48,19 @@ describe('app.config', () => {
     }
   });
 
+  it('asks for microphone, camera and photos with a reason in Spanish (MOB-07)', () => {
+    const plugins = configFor('production').plugins ?? [];
+    const options = (name: string): Record<string, unknown> => {
+      const entry = plugins.find((p) => Array.isArray(p) && p[0] === name);
+      return (Array.isArray(entry) ? entry[1] : {}) as Record<string, unknown>;
+    };
+    expect(options('expo-audio')).toMatchObject({ recordAudioAndroid: true, microphonePermission: expect.stringMatching(/notas de voz/) });
+    expect(options('expo-image-picker')).toMatchObject({
+      cameraPermission: expect.stringMatching(/cámara/),
+      photosPermission: expect.stringMatching(/fotos/),
+    });
+  });
+
   it('throws on an unknown variant', () => {
     expect(() => resolveVariant('prod')).toThrow(/Unknown APP_VARIANT "prod"/);
     expect(() => resolveVariant('toString')).toThrow(/Unknown APP_VARIANT/);
