@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   changeOwnPasswordBodySchema,
   loginBodySchema,
+  mobileChangePasswordBodySchema,
   mobileLoginBodySchema,
   refreshTokenBodySchema,
 } from '@sofiapp/shared/auth';
@@ -20,3 +21,6 @@ export const refreshTokenSchema = z.object({ body: refreshTokenBodySchema, param
 
 // AUTH-05: cambio de la propia contraseña, siempre con la actual.
 export const changeOwnPasswordSchema = z.object({ body: changeOwnPasswordBodySchema, params: empty, query: empty });
+
+// MOB-10 D8: the same change from the app, naming its device so it gets a new session.
+export const mobileChangePasswordSchema = z.object({ body: mobileChangePasswordBodySchema, params: empty, query: empty });

@@ -1,13 +1,9 @@
 import type { Document, Types } from 'mongoose';
+import type { NotificationDTO, NotificationType } from '@sofiapp/shared/notifications';
 
-/**
- * Los dos disparadores que ya existen y ya notifican en vivo (HU-IA-03, HU-OMNI-02). El tipo queda
- * abierto a futuro, pero esta historia solo escribe estos dos.
- */
-export type NotificationTipo = 'handoff' | 'assignment' | 'account_deletion_request';
-
-/** Types tied to a conversation: they always carry `conversacionId`. */
-export const CONVERSATION_NOTIFICATION_TYPES: readonly NotificationTipo[] = ['handoff', 'assignment'];
+// MOB-10: the type and the response come from `@sofiapp/shared/notifications`, shared with web and mobile.
+export { CONVERSATION_NOTIFICATION_TYPES, NOTIFICATION_TYPES } from '@sofiapp/shared/notifications';
+export type NotificationTipo = NotificationType;
 
 // Colección tenant-scoped. Se accede SIEMPRE vía *Scoped.
 export interface INotification {
@@ -31,17 +27,7 @@ export interface INotification {
 
 export interface INotificationDocument extends INotification, Document {}
 
-export interface INotificationResponse {
-  id: string;
-  tipo: NotificationTipo;
-  conversacionId: string | null;
-  clienteResumen: string;
-  actorId: string | null;
-  actorNombre: string;
-  mensaje: string;
-  leidaAt: string | null;
-  createdAt: string;
-}
+export type INotificationResponse = NotificationDTO;
 
 export interface CreateNotificationInput {
   userId: string;

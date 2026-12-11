@@ -5,7 +5,7 @@ import { requireCurrentSubscription } from '../../middlewares/require-current-su
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import { asyncHandler } from '../../middlewares/async-handler.middleware.js';
-import { listNotificationsSchema, readAllSchema, readOneSchema } from './notification.validation.js';
+import { listNotificationsSchema, readAllSchema, readOneSchema, unreadCountSchema } from './notification.validation.js';
 import {
   listNotificationsController,
   markAllReadController,
@@ -25,7 +25,15 @@ router.get(
   asyncHandler(listNotificationsController),
 );
 
-router.get('/unread-count', authenticateJWT, requireTenant, requireCurrentSubscription, authorize(['admin']), asyncHandler(unreadCountController));
+router.get(
+  '/unread-count',
+  authenticateJWT,
+  requireTenant,
+  requireCurrentSubscription,
+  authorize(['admin']),
+  validate(unreadCountSchema),
+  asyncHandler(unreadCountController),
+);
 
 router.patch(
   '/read-all',

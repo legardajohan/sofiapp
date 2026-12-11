@@ -7,6 +7,7 @@ import { crearLimitadorLoginMovil } from '../../middlewares/rate-limit.middlewar
 import {
   changeOwnPasswordSchema,
   loginSchema,
+  mobileChangePasswordSchema,
   mobileLoginSchema,
   refreshTokenSchema,
 } from './auth.validation.js';
@@ -15,6 +16,7 @@ import {
   loginController,
   meController,
   logoutController,
+  mobileChangePasswordController,
   mobileLoginController,
   mobileLogoutController,
   mobileRefreshController,
@@ -46,6 +48,15 @@ router.patch(
   requireTenant,
   validate(changeOwnPasswordSchema),
   asyncHandler(changeOwnPasswordController),
+);
+
+// MOB-10 D8: the same change from the app; returns new tokens for this device (same chain as above).
+router.post(
+  '/mobile/password',
+  authenticateJWT,
+  requireTenant,
+  validate(mobileChangePasswordSchema),
+  asyncHandler(mobileChangePasswordController),
 );
 
 export default router;

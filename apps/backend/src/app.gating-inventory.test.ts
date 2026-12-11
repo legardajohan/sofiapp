@@ -16,6 +16,8 @@ const EXEMPT: ReadonlyArray<readonly [ExpressRouter, string, string]> = [
   [authRoutes, 'get', '/me'],
   [authRoutes, 'post', '/logout'],
   [authRoutes, 'patch', '/me/password'],
+  // MOB-10 D8: the same change from the app (under `/api/auth`, exempt like the one above).
+  [authRoutes, 'post', '/mobile/password'],
   [billingRoutes, 'get', '/plans'],
   [billingRoutes, 'get', '/subscription'],
   [billingRoutes, 'get', '/fiscal-profile'],
