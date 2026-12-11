@@ -38,6 +38,18 @@ completos quedan solo en la web.
 6. **Criterio de diseño:** al crear o modificar pantallas, aplicar los criterios de las skills de
    diseño del proyecto (`emil-design-eng`, `impeccable:impeccable`, `frontend-design:frontend-design`)
    adaptados a nativo.
+7. **Marca.** El logo sale de los SVG de la web (`apps/frontend/src/assets/`), nunca de una copia
+   a mano:
+   - `src/brand/lockup-art.generated.ts` (trazos y degradados del lockup `sofiapp-lockup.svg`) se
+     **genera** con `pnpm --filter @sofiapp/mobile brand` (`scripts/sync-mobile-brand.mjs`); el
+     `lint` falla si queda desactualizado. `BrandLockup` (`src/brand/brand-lockup.tsx`) lo dibuja
+     con las mismas capas del login web: en light los colores del SVG con su sombra morada; en dark
+     el arcoíris animado de `rainbow-fill.css` con su halo difuso; el barrido de luz en ambos temas.
+     Con «reducir movimiento» nada se anima. Esos colores son del logo, no tokens de UI.
+   - Ícono, ícono adaptativo de Android y splash (`assets/images/`) son `sofiapp-v1.svg` rasterizado
+     a 1024×1024 (ícono opaco sobre blanco; los otros dos con transparencia). Si cambia el logo, se
+     vuelven a exportar y hace falta un build nativo nuevo para verlos. El fondo del splash es el
+     token `background` de cada tema, en hex en `app.config.ts`.
 
 ## 3. Cero billing
 
@@ -154,9 +166,10 @@ español, de «tú».
 | `pnpm dev:mobile` (raíz) | Compila `shared`, `core` y `api-client` y arranca Metro para el dev build |
 | `pnpm --filter @sofiapp/mobile android` / `ios` | Compila e instala el dev build local (`expo run:*`) |
 | `pnpm --filter @sofiapp/mobile typecheck` | `tsc --noEmit` (strict) |
-| `pnpm --filter @sofiapp/mobile lint` | ESLint (`@sofiapp/eslint-config/base` + `eslint-config-expo`), tokens al día (`--check`) y control anti-billing (`scripts/check-mobile-billing.mjs`) |
-| `pnpm --filter @sofiapp/mobile test` | Jest (`jest-expo` + React Native Testing Library) y los tests de los dos scripts |
+| `pnpm --filter @sofiapp/mobile lint` | ESLint (`@sofiapp/eslint-config/base` + `eslint-config-expo`), tokens y logo al día (`--check`) y control anti-billing (`scripts/check-mobile-billing.mjs`) |
+| `pnpm --filter @sofiapp/mobile test` | Jest (`jest-expo` + React Native Testing Library) y los tests de los tres scripts |
 | `pnpm --filter @sofiapp/mobile tokens` | Regenera `global.css` y `tokens.generated.ts` desde la web |
+| `pnpm --filter @sofiapp/mobile brand` | Regenera `src/brand/lockup-art.generated.ts` desde el lockup de la web |
 
 Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E): `apps/mobile/.maestro/` (MOB-05:
 `login-logout.yaml`, se corre a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.

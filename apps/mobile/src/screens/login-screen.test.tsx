@@ -17,6 +17,13 @@ async function fill(email: string, password: string): Promise<void> {
 describe('LoginScreen', () => {
   beforeEach(() => mockedSignIn.mockReset());
 
+  it('shows the brand lockup and tagline of the web login', async () => {
+    await render(<LoginScreen />);
+    expect(screen.getByRole('image', { name: 'SofiApp' })).toBeTruthy();
+    expect(screen.getByText('Compra fácil, vende más.')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Iniciar sesión' })).toBeTruthy();
+  });
+
   it('validates with the shared schema before calling the API', async () => {
     await render(<LoginScreen />);
     await fill('no-es-correo', '');

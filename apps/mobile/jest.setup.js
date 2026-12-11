@@ -93,3 +93,25 @@ jest.mock('@shopify/flash-list', () => {
 });
 
 jest.mock('socket.io-client', () => ({ io: jest.fn(() => require('./src/realtime/__fakes__/fake-socket').createFakeSocket().socket) }));
+
+// Brand lockup and startup screen animate with Reanimated, whose own mock still loads the native
+// module under jest-expo. Static stand-ins: shared values keep their value, animations jump to it.
+jest.mock('react-native-reanimated', () => {
+  const { View } = require('react-native');
+  const toValue = (animation) => animation;
+  const passthrough = (_delay, animation) => animation;
+  return {
+    __esModule: true,
+    default: { View, createAnimatedComponent: (Component) => Component },
+    Easing: { linear: (t) => t, bezier: () => (t) => t },
+    useSharedValue: (value) => ({ value }),
+    useAnimatedStyle: (factory) => factory(),
+    useAnimatedProps: (factory) => factory(),
+    useReducedMotion: () => false,
+    cancelAnimation: () => undefined,
+    withTiming: toValue,
+    withRepeat: toValue,
+    withSequence: (...animations) => animations[animations.length - 1],
+    withDelay: passthrough,
+  };
+});

@@ -9,9 +9,10 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint . --max-warnings 0 && node ../../scripts/sync-mobile-tokens.mjs --check && node ../../scripts/check-mobile-billing.mjs",
-    "test": "jest && node --test ../../scripts/check-mobile-billing.test.mjs ../../scripts/sync-mobile-tokens.test.mjs",
-    "tokens": "node ../../scripts/sync-mobile-tokens.mjs"
+    "lint": "eslint . --max-warnings 0 && node ../../scripts/sync-mobile-tokens.mjs --check && node ../../scripts/sync-mobile-brand.mjs --check && node ../../scripts/check-mobile-billing.mjs",
+    "test": "jest && node --test ../../scripts/check-mobile-billing.test.mjs ../../scripts/sync-mobile-tokens.test.mjs ../../scripts/sync-mobile-brand.test.mjs",
+    "tokens": "node ../../scripts/sync-mobile-tokens.mjs",
+    "brand": "node ../../scripts/sync-mobile-brand.mjs"
   },
   "dependencies": {
     "@react-native-community/netinfo": "12.0.1",

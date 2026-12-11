@@ -46,10 +46,12 @@ describe('UpdateRequiredScreen (criterion 10)', () => {
 });
 
 describe('StartupScreen (criterion 2)', () => {
-  it('while booting shows only the loader', async () => {
+  it('while booting shows the brand and the loader', async () => {
     useSessionStore.setState({ status: 'booting' });
     await render(<StartupScreen />);
+    expect(screen.getByRole('image', { name: 'SofiApp' })).toBeTruthy();
     expect(screen.getByLabelText('Cargando')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('offline offers a retry that runs the session check again', async () => {
