@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { isApiError } from '@sofiapp/api-client';
 import { cuandoAbre } from './formato.js';
 
 /** Status con el que el backend bloquea un envío fuera de franja (HU-CONF-01). */
@@ -9,8 +10,16 @@ export const STATUS_VENTANA_CERRADA = 423;
  * una en el horizonte). Si es cualquier otro error, `undefined`.
  */
 export function aperturaDeVentanaCerrada(error: unknown): string | null | undefined {
-  if (!axios.isAxiosError(error) || error.response?.status !== STATUS_VENTANA_CERRADA) return undefined;
-  const valor: unknown = (error.response.data as { siguienteApertura?: unknown } | undefined)?.siguienteApertura;
+  // MOB-07: sends go through `@sofiapp/api-client` (its `ApiError`); other callers still use axios.
+  const body = axios.isAxiosError(error)
+    ? error.response?.status === STATUS_VENTANA_CERRADA
+      ? error.response.data
+      : undefined
+    : isApiError(error) && error.status === STATUS_VENTANA_CERRADA
+      ? (error.data ?? {})
+      : undefined;
+  if (body === undefined) return undefined;
+  const valor: unknown = (body as { siguienteApertura?: unknown } | null)?.siguienteApertura;
   return typeof valor === 'string' ? valor : null;
 }
 
