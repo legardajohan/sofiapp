@@ -157,6 +157,8 @@ sin él. Solo se agregó `code`: el `message` no cambió.
 | GET | `/api/conversations` | admin | Bandeja (paginada); `?filtro`, `?asignadoA=<userId>\|sin_asignar`, `?estado=<key del catálogo>` (ya no es un enum cerrado: las etapas son un catálogo por tenant, ver `GET /api/estados`; una clave que no exista en el tenant → **página vacía**, no `400`), `?etiqueta=<tagId>` combinables (HU-OMNI-01/02/04). Cada conversación incluye `tags` y `leadId` ya resueltos en lote. |
 | PATCH | `/api/conversations/:id/assign` | admin | Asigna/reasigna/desasigna (`{ asignadoA: <userId>\|null }`); sin restricción de propiedad (HU-OMNI-02). |
 | GET | `/api/conversations/:id/assignments` | admin | Historial paginado de reasignaciones de la conversación (HU-OMNI-02). |
+| GET | `/api/conversations/:id/messages` | admin | Hilo, de más viejo a más nuevo dentro de la página. Sin `before`: paginado por `?page` (la página 1 es la más nueva), `?limit` 50 por defecto, máximo 100. Con `?before=<messageId>` (MOB-06 D2): los `limit` mensajes anteriores a ese, ordenados por `(createdAt, _id)` para que no haya empates ni huecos aunque lleguen mensajes nuevos; ignora `page` y responde `page: 1`. Hay más si `data.length === limit`. Un `before` de otra conversación o de otro tenant → `404`; uno que no es un id → `400`. |
+| PATCH | `/api/conversations/:id/read` | admin | Pone en cero los no leídos y devuelve la conversación. El móvil lo llama al abrirla (MOB-06). |
 | GET | `/api/reports/by-advisor` | Administrador · Coordinador · Asesor | Productividad por asesor (HU-REP-01): `totales`, `porAsesor[]` (atendidas, asignadas activas, ventas, tasa de cierre) y `sinAsignar`. Query: `desde`, `hasta` (default últimos 30 días, máx. 366). Solo nombre del asesor y conteos. los tres roles desde AUTH-05 (ADR 0018). **AUTH-06:** `?grupo=` (`rol:<rol>`, `rol:administrador:sin-principal`, `equipo:<id>`, `equipo:<id>:con-coordinador`, `usuario:<id>`) acota las filas y los totales a ese grupo (`sinAsignar` va a 0); grupo mal escrito → `400`, coordinador o usuario de otro tenant → `404`. Cada fila trae `rolEmpresa`, `coordinadorId` y `esPrincipal`. Lo mismo acepta `GET /api/reports/advisor-activity` (que sigue aceptando `asesorId` ≡ `usuario:<id>`). |
 | GET | `/api/reports/handoff-rate` | Administrador · Coordinador · Asesor | Tasa de escalamiento IA → asesor (HU-REP-02): `conversacionesIa`, `transferidas` (conversaciones distintas con handoff en el periodo, desde `audit_events`), `resueltasPorIa`, `handoffsRegistrados`, `tasaEscalamiento` y `transferidasPorMotivo[]` (los 5 motivos). Query: `desde`, `hasta` (default últimos 30 días, máx. 366). Solo conteos. los tres roles desde AUTH-05 (ADR 0018). |
 | GET | `/api/reports/top-products` | Administrador · Coordinador · Asesor | Productos más consultados (HU-REP-03, ADR 0012): conversaciones con algún mensaje del cliente en el periodo, agrupadas por su tema actual (`Cliente.temaIA`, clasificado por IA contra la tarjeta «Productos y servicios» de la KB). Devuelve `catalogoDisponible`, `totalConsultas`, `clasificadas`, `sinClasificar`, `ranking[]` (`{ clave, nombre, enCatalogo, conversaciones, share }`, orden desc + nombre), `otros` y `restantes` (lo que queda fuera del corte). `share` = conversaciones / clasificadas, 4 decimales; Σ ranking + restantes + otros = clasificadas. Query: `desde`, `hasta` (default últimos 30 días, máx. 366) y `top` (1–50, default 10). Solo nombres de producto y conteos, sin datos de contacto ni textos. `400` con rango inválido o `top` fuera de rango; los tres roles desde AUTH-05 (ADR 0018). |
@@ -297,7 +299,15 @@ sin él. Solo se agregó `code`: el `message` no cambió.
 - Namespace autenticado por JWT. **Handshake (MOB-02):** el móvil envía el access token en
   `auth: { token }`; la web, la cookie `token`. Si llega `auth.token`, solo cuenta ese (un token
   inválido no cae a la cookie). Un refresh token, un token revocado o uno sin tenant se rechazan.
-- *Rooms* por `tenantId` y por `asesorId` para que cada usuario solo reciba sus conversaciones.
+- *Rooms* por `tenantId` y por `asesorId`. Los eventos de la bandeja (`message:new`,
+  `message:updated`, `conversation:updated`, `conversations:reassigned`) van al room
+  `tenant:<id>`: **todo usuario de empresa los recibe**, igual que `GET /api/conversations` le
+  muestra todo el tenant (la visibilidad por equipo se canceló en AUTH-06; MOB-06 D1). Solo
+  `conversation:assigned` y los del chat de prueba van al room `asesor:<id>`.
+- **Rechazos del handshake (MOB-06 D7):** el `connect_error` lleva un código en `err.data.code`,
+  además del mensaje de siempre: `UNAUTHENTICATED` (sin token), `TOKEN_INVALID` (token vencido o
+  inválido: el móvil renueva una vez y reconecta) y `SESSION_REVOKED` (sesión revocada o usuario
+  desactivado: pantalla de acceso no disponible). Un rechazo del middleware no reconecta solo.
 - Eventos: `message:new`, `conversation:updated` (room `tenant:<id>`, refresca la bandeja de todos
   los admins), `conversation:assigned` (room `asesor:<destinatario>` **únicamente**, dispara el
   toast de notificación — HU-OMNI-02; el mismo evento, ya llegando solo al destinatario correcto, es
