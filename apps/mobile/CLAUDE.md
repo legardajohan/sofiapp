@@ -39,9 +39,47 @@ completos quedan solo en la web.
    táctiles de al menos 44×44.
 5. **Rendimiento:** FlashList para listas largas (bandeja, hilo), `expo-image` para imágenes,
    Reanimated + Gesture Handler para gestos y animaciones.
-6. **Criterio de diseño:** al crear o modificar pantallas, aplicar los criterios de las skills de
-   diseño del proyecto (`emil-design-eng`, `impeccable:impeccable`, `frontend-design:frontend-design`)
-   adaptados a nativo.
+6. **Criterio de diseño y skills.** Antes de crear o modificar una pantalla o un componente se
+   invocan las skills de abajo, y se aplican **en este orden de prioridad**. Si dos chocan, gana la de
+   arriba:
+   1. El `CLAUDE.md` raíz y este archivo (cero billing, accesibilidad, light y dark).
+   2. **El sistema existente:** tokens generados (`global.css`, `tokens.generated.ts`),
+      `src/components/` (`Screen`, `Sheet`, `StateMessage`, `OfflineBanner`…),
+      react-native-reusables y lucide.
+   3. **Skills de Expo** (plugin `expo@claude-plugins-official`), entrando por `expo:expo-overview`:
+      - `expo:expo-router` para navegación, pestañas, modales y headers.
+      - `expo:expo-animation` para movimiento, gestos, transiciones y hápticos.
+      - `expo:expo-native-ui` para el comportamiento de cada plataforma, **sin** sus reglas de estilo
+        (ver la tabla de abajo).
+      - `expo:expo-design-system` en modo adopción: extiende el sistema existente, nunca crea otro.
+        Su auditoría y su lista de errores típicos («The Web Modal», «Everything's a Card»…) sirven
+        para revisar.
+      - `expo:expo-ui` solo para controles que react-native-reusables no tiene.
+   4. **Criterio visual:** `impeccable:impeccable` y `frontend-design:frontend-design`, adaptados a
+      nativo. En el móvil, `expo-animation` reemplaza a `emil-design-eng`, que está escrito para CSS.
+
+   **Decisiones fijas frente a las skills de Expo.** Lo que estas skills recomiendan por defecto y
+   aquí **no** se hace, salvo que una spec lo decida de forma explícita:
+
+   | Tema | Las skills de Expo dicen | Aquí |
+   |---|---|---|
+   | Estilos | Estilos en línea; «Tailwind no se soporta» | NativeWind con los tokens semánticos (§2.2) |
+   | Colores | API `Color` de expo-router (colores del sistema, dinámicos en Android) | Tokens de marca generados desde la web: la app se ve como la web y Android no cambia la marca según el fondo de pantalla |
+   | Íconos | SF Symbols en iOS, Material en Android | `lucide-react-native` con colores de `useThemeColors()`. Se revisa solo si una spec adopta pestañas nativas (exigen íconos del sistema) |
+   | Panel inferior | `@expo/ui` `BottomSheet` o `formSheet` | `Sheet` (`src/components/sheet.tsx`). Un sheet nativo se decide en la spec que lo necesite, nunca migrando de paso |
+   | Switch, Picker, Menu, fecha | `@expo/ui` antes que todo | react-native-reusables primero; si no tiene el control, `@expo/ui` antes que cualquier librería de la comunidad |
+   | Área segura | `contentInsetAdjustmentBehavior="automatic"` | `Screen` en lo existente; en pantallas nuevas con scroll se puede usar lo nativo si no duplica márgenes |
+   | Expo Go primero | Probar siempre en Expo Go | Dev build: push, Sentry y secure-store lo exigen |
+   | Estructura de carpetas | `expo-project-structure` | No aplica (la skill es solo para apps nuevas) |
+
+   Lo que sí se toma de las skills de Expo: `boxShadow` en vez de sombras heredadas,
+   `borderCurve: 'continuous'` en esquinas redondeadas, `selectable` en datos que se copian,
+   `tabular-nums` en contadores, hápticos en iOS, `keyboardShouldPersistTaps="handled"`, la acción
+   principal nunca bajo el teclado y los cuatro estados de cada pantalla con datos (cargando, error,
+   vacío, contenido). Antes de dar una pantalla por terminada, se recorre su tarea principal, con un
+   fallo y su recuperación.
+
+   En el prompt de cada historia basta: «Aplica §2 de `apps/mobile/CLAUDE.md`».
 7. **Marca.** El logo sale de los SVG de la web (`apps/frontend/src/assets/`), nunca de una copia
    a mano:
    - `src/brand/lockup-art.generated.ts` (trazos y degradados del lockup `sofiapp-lockup.svg`) se
