@@ -85,7 +85,7 @@ visuales. Una sola app pública y gratuita para todas las empresas: el token dec
 | 4 | **MOB-04** | `/sdd-spec-quick` | App Expo en el monorepo con tema compartido y control anti-billing en CI | MOB-03 |
 | 5 | **MOB-05** | `/sdd-spec` | Login, sesión segura, acceso, consentimiento de IA y borrado de cuenta | MOB-01, MOB-04 |
 | 6 | **MOB-06** | `/sdd-spec-quick` | Bandeja e hilo en lectura con tiempo real | MOB-02, MOB-05 |
-| 7 | **MOB-07** | `/sdd-spec` | Envío de mensajes, archivos, voz y plantillas; acciones de la conversación | MOB-06 |
+| 7 | **MOB-07** | `/sdd-spec` | Envío de mensajes, archivos, voz y plantillas; acciones de la conversación (implementado, `docs/specs/MOB-07-envio-acciones-movil/`) | MOB-06 |
 | 8 | **MOB-08** | `/sdd-spec` | Notificaciones push de extremo a extremo y observabilidad | MOB-02, MOB-07 |
 | 9 | **MOB-09** | `/sdd-spec-quick` | Publicación en tiendas, EAS y actualizaciones OTA | MOB-08 |
 

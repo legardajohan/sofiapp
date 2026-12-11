@@ -44,6 +44,7 @@ import { listAuditEvents, recordAuditEvent } from '../audit/audit.service.js';
 import { createNotification } from '../notification/notification.service.js';
 import { enqueuePush } from '../../services/push/push.enqueue.js';
 import { publishRealtime } from '../../realtime/realtime.publisher.js';
+import { withIdempotency, type IdempotencyScope } from '../../services/idempotency/idempotency.service.js';
 import { getNombresCampanas } from '../campaign/campaign.service.js';
 import {
   toAssignmentResponse,
@@ -413,9 +414,16 @@ export async function replyMediaMessage(
   clienteId: string,
   archivo: IArchivoSaliente,
   caption: string | undefined,
+  idempotency: IdempotencyScope | null = null,
 ): Promise<IMessageResponse> {
-  const msg = await enviarMediaSaliente(tenantId, clienteId, archivo, caption);
-  return notificarSaliente(tenantId, clienteId, msg as unknown as IMessageSource);
+  return withIdempotency(
+    idempotency,
+    async () => {
+      const msg = await enviarMediaSaliente(tenantId, clienteId, archivo, caption);
+      return notificarSaliente(tenantId, clienteId, msg as unknown as IMessageSource);
+    },
+    (messageId) => getSentMessage(tenantId, messageId),
+  );
 }
 
 /**
@@ -428,9 +436,16 @@ export async function replyAudioMessage(
   clienteId: string,
   grabacion: IArchivoSaliente,
   duracionPista: number | undefined,
+  idempotency: IdempotencyScope | null = null,
 ): Promise<IMessageResponse> {
-  const msg = await enviarNotaDeVoz(tenantId, clienteId, grabacion, duracionPista);
-  return notificarSaliente(tenantId, clienteId, msg as unknown as IMessageSource);
+  return withIdempotency(
+    idempotency,
+    async () => {
+      const msg = await enviarNotaDeVoz(tenantId, clienteId, grabacion, duracionPista);
+      return notificarSaliente(tenantId, clienteId, msg as unknown as IMessageSource);
+    },
+    (messageId) => getSentMessage(tenantId, messageId),
+  );
 }
 
 /** Límite de grabación del tenant, para que el navegador corte a tiempo (HU-OMNI-07). */
@@ -443,8 +458,29 @@ export async function replyMessage(
   tenantId: string,
   clienteId: string,
   texto: string,
+  idempotency: IdempotencyScope | null = null,
 ): Promise<IMessageResponse> {
-  return enviarYNotificar(tenantId, clienteId, texto, 'agent');
+  return withIdempotency(
+    idempotency,
+    () => enviarYNotificar(tenantId, clienteId, texto, 'agent'),
+    (messageId) => getSentMessage(tenantId, messageId),
+  );
+}
+
+/**
+ * A message already sent, as the send returned it. Used to answer a repeated `Idempotency-Key`
+ * (MOB-07) without sending again. Scoped: a key never reads another tenant's message.
+ */
+export async function getSentMessage(tenantId: string, messageId: string): Promise<IMessageResponse> {
+  const msg = Types.ObjectId.isValid(messageId)
+    ? await findOneScoped(Message, tenantId, { _id: new Types.ObjectId(messageId) }).lean()
+    : null;
+  if (!msg) throw new AppError('El mensaje ya no existe.', 404);
+  const source = msg as unknown as IMessageSource;
+  const campanas = source.campaignId
+    ? await getNombresCampanas(tenantId, [source.campaignId])
+    : new Map<string, string>();
+  return toMessageResponse(source, String(tenantId), campanas);
 }
 
 /**

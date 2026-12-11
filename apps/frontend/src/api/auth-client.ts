@@ -1,4 +1,11 @@
-import { createAuthApi, createCookieCsrfTransport, type AuthApi, type FetchLike } from '@sofiapp/api-client';
+import {
+  createAuthApi,
+  createCookieCsrfTransport,
+  createXhrUpload,
+  type AuthApi,
+  type FetchLike,
+  type XhrLike,
+} from '@sofiapp/api-client';
 import { useAuthStore } from '../stores/authStore.js';
 import { API_BASE_URL } from './apiClient.js';
 import { getCookie } from './cookies.js';
@@ -16,6 +23,8 @@ export const webTransport = createCookieCsrfTransport({
   baseUrl: API_BASE_URL,
   fetch: browserFetch,
   readCsrfToken: () => getCookie('csrfToken'),
+  // MOB-07: uploads report their progress (the composer's bar); `fetch` cannot, XHR can.
+  upload: createXhrUpload(() => new XMLHttpRequest() as unknown as XhrLike),
   onAccessEvent: (event) => {
     // Same rule as the axios interceptor: only an active session that ends mid-use logs out. A 401
     // while 'idle'/'loading' is the normal /auth/me probe on a cold start without a session.

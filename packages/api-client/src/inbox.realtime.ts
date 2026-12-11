@@ -18,6 +18,22 @@ export function replaceMessage(data: ThreadData | undefined, message: MessageDTO
 }
 
 /**
+ * Adds a just-sent message to the newest page of the cached thread, unless it is already there
+ * (the `message:new` refetch may have brought it first). MOB-07: a confirmed send shows up at once
+ * instead of waiting for the refetch.
+ */
+export function appendMessage(data: ThreadData | undefined, message: MessageDTO): ThreadData | undefined {
+  if (!data || data.pages.length === 0) return data;
+  if (data.pages.some((page) => page.data.some((m) => m.id === message.id))) return data;
+  const [newest, ...older] = data.pages;
+  if (!newest) return data;
+  return {
+    ...data,
+    pages: [{ ...newest, data: [...newest.data, message], total: newest.total + 1 }, ...older],
+  };
+}
+
+/**
  * What each inbox event refreshes (MOB-06 D5), the same rule for the web and the mobile app.
  *
  * - `message:new` / `conversation:updated`: the list, that thread, and the web's contact card and

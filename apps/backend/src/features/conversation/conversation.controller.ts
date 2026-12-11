@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import { AppError } from '../../utils/AppError.js';
+import { idempotencyScopeOf } from '../../services/idempotency/idempotency.service.js';
 import {
   aplicarSemaforoSugerido,
   listClasificaciones,
@@ -65,7 +66,8 @@ export const replyController: RequestHandler = async (req, res) => {
   const tenantId = req.user!.tenantId!.toString();
   const id = req.params['id'] as string;
   const { texto } = req.body as ReplyBody;
-  const message = await replyMessage(tenantId, id, texto);
+  const idempotency = idempotencyScopeOf(tenantId, req.user!.sub, req.get('Idempotency-Key'));
+  const message = await replyMessage(tenantId, id, texto, idempotency);
   res.status(201).json(message);
 };
 
@@ -94,6 +96,7 @@ export const replyMediaController: RequestHandler = async (req, res) => {
       nombreArchivo: archivo.originalname,
     },
     texto,
+    idempotencyScopeOf(tenantId, req.user!.sub, req.get('Idempotency-Key')),
   );
 
   res.status(201).json(message);
@@ -118,6 +121,7 @@ export const replyAudioController: RequestHandler = async (req, res) => {
     id,
     { buffer: grabacion.buffer, mimeType: grabacion.mimetype, nombreArchivo: 'nota-de-voz' },
     duracionSegundos,
+    idempotencyScopeOf(tenantId, req.user!.sub, req.get('Idempotency-Key')),
   );
 
   res.status(201).json(message);

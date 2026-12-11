@@ -91,6 +91,24 @@ estaba revocado sin haberse usado. Un refresh vencido, desconocido, mal firmado 
 `401` **sin** código. El móvil muestra la pantalla de acceso no disponible con el código y el login
 sin él. Solo se agregó `code`: el `message` no cambió.
 
+**Envíos idempotentes: `Idempotency-Key` (MOB-07, ADR 0027 D11).** Los cuatro envíos del asesor
+(`POST /api/conversations/:id/messages`, `.../messages/media`, `.../messages/audio` y
+`POST /api/messages/template`) aceptan la cabecera opcional `Idempotency-Key` con un UUID. El
+cliente la genera una vez por envío y la repite en cada reintento. La clave vale 24 h y es por
+**tenant y usuario**, los dos del token: otra persona u otra empresa con la misma clave no reutiliza
+nada.
+
+- Primera vez: se envía normalmente y se guarda el id del mensaje.
+- Repetición terminada: responde igual que el primer envío (`201` con el mismo mensaje, o
+  `{ id, status }` en plantillas) y **no** manda otro WhatsApp.
+- Repetición mientras el primero sigue en curso: `409 «Este envío ya está en curso. Espera un
+  momento.»`.
+- Si el envío falla, la clave se libera y el reintento vuelve a enviar.
+- Una clave que no es UUID: `400`.
+- Sin la cabecera, todo sigue como antes (la web no la manda).
+- Redis caído: se envía igual y se registra `idempotency.unavailable` sin la clave ni datos
+  personales (como los limitadores).
+
 ## 5. Paginación y filtros
 
 - Query params: `?page=1&limit=20&sort=-ultimoMensajeAt`.
@@ -224,7 +242,7 @@ sin él. Solo se agregó `code`: el `message` no cambió.
 | GET | `/api/pendientes/pdf` | Administrador | Reporte de pendientes en PDF: `?desde=AAAA-MM-DD&hasta=AAAA-MM-DD&tz=<IANA>` (días civiles; `tz` default `America/Bogota`). Incluye los pendientes **programados** en el rango, abiertos y cerrados, con su estado. `200 application/pdf` adjunto `Pendientes_AAAA-MM-DD_a_AAAA-MM-DD.pdf`. `400` si falta una fecha, `hasta < desde`, `tz` inválida o rango > 366 días; `404` `{ message: "No hay pendientes en el rango seleccionado." }`; `422` si el rango supera 5000 pendientes. Generación síncrona (ADR 0013). |
 | GET | `/api/clientes/:id/messages` | admin | Hilo de conversación. |
 | POST | `/api/messages/send` | admin | Envío outbound por canal; delega en `sendOutbound` (texto libre, 422 si la ventana de 24 h está cerrada). |
-| POST | `/api/messages/template` | admin | Envía una plantilla HSM aprobada (`{ clienteId, templateId, parametros[], imagenHeaderUploadId? }`); permitido dentro y fuera de la ventana de 24 h (HT-WA-02). `imagenHeaderUploadId` (HT-WA-04) es la imagen de reemplazo de `POST /api/campaigns/media`; sin ella, una plantilla de imagen sale con su imagen por defecto. Sin ninguna de las dos → `422`; subida ajena, usada o caducada → `404`. |
+| POST | `/api/messages/template` | admin | Envía una plantilla HSM aprobada (`{ clienteId, templateId, parametros[], imagenHeaderUploadId? }`; acepta `Idempotency-Key`, MOB-07); permitido dentro y fuera de la ventana de 24 h (HT-WA-02). `imagenHeaderUploadId` (HT-WA-04) es la imagen de reemplazo de `POST /api/campaigns/media`; sin ella, una plantilla de imagen sale con su imagen por defecto. Sin ninguna de las dos → `422`; subida ajena, usada o caducada → `404`. |
 | GET | `/api/templates` | admin | Catálogo de plantillas HSM del tenant, paginado (`?page&limit&status&category`) (HT-WA-02). Cada plantilla expone `cabecera: 'NINGUNA' \| 'TEXT' \| 'IMAGE' \| 'DOCUMENT' \| 'VIDEO'`, derivada de sus `components` (HU-MARK-03). |
 | POST | `/api/templates` | admin | Crea una plantilla en Meta y la persiste localmente en `PENDING` (HT-WA-02). HT-WA-04: `cabecera` (`{ formato: 'NINGUNA' }` por defecto, o `{ formato: 'IMAGE', uploadId }`) y `pie?` (≤ 60). Imagen con categoría `AUTHENTICATION` → `400`. Errores de Meta legibles: nombre/idioma duplicado → `409`; imagen inválida o límite de plantillas → `422`; Meta caído → `502`. La respuesta trae `imagen` (URL firmada `/media/templates/:id/imagen?t=`), `motivoRechazo` y `pie`. |
 | POST | `/api/templates/sync` | admin | Sincroniza el catálogo local con el estado real en Meta (HT-WA-02). |
@@ -291,6 +309,9 @@ sin él. Solo se agregó `code`: el `message` no cambió.
 | POST | `/api/conversations/:id/messages/media` | admin | **multipart/form-data** (`archivo` + `texto` opcional, máx. 1024). Sube el archivo, lo manda por WhatsApp y devuelve `201` con el `IMessageResponse`. `415` mime no admitido, `413` tamaño excedido, `422` fuera de la ventana de 24 h (HU-OMNI-06). |
 | POST | `/api/conversations/:id/messages/audio` | admin | **multipart/form-data** (`audio` + `duracionSegundos` opcional, solo pista). Nota de voz grabada en el navegador: el servidor la transcodifica a `ogg/opus` mono, mide su duración, la envía con `voice: true` y devuelve `201` con el `IMessageResponse` (`media.esNotaDeVoz: true`, `media.duracionSegundos`). `400` sin grabación, `404` conversación de otro tenant o inexistente, `413` supera el tamaño del tenant, `415` no es audio, `422` duración mayor que la del tenant, audio ilegible o fuera de la ventana de 24 h (HU-OMNI-07). |
 | GET | `/api/conversations/config/audio` | admin | Límite de grabación del tenant del token: `{ maxDuracionSegundos, maxBytes }`, ya con defaults y topes aplicados (HU-OMNI-07). |
+| POST | `/api/messages/:id/report` | admin | Reporta una respuesta de Sofi (MOB-07, Google Play). Body `{ reason: 'offensive' \| 'incorrect', comment? }` (`comment` ≤ 500). `201` con el `MessageReportDTO`; si la misma persona ya lo había reportado, `200` con el reporte existente. Mensaje de otro tenant o inexistente → `404`; mensaje que no escribió la IA (`sender !== 'bot'`) → `422`. |
+| GET | `/api/message-reports` | admin | Reportes del tenant, del más nuevo al más viejo: `?status=open\|reviewed&page&limit` (máx. 100) → `Paginated<MessageReportDTO>` con el texto del mensaje, el nombre del contacto, quién reportó y quién revisó. Los tres roles de empresa (ADR 0018). |
+| PATCH | `/api/message-reports/:id` | admin | Body `{ status: 'reviewed' }`. Guarda quién y cuándo. Reporte de otro tenant → `404`. |
 | GET | `/api/media/:id` | token | Archivo de un mensaje. `:id` es el `_id` del `Message`, no la clave del almacenamiento. Con driver `spaces` responde `302` a una URL prefirmada; con `local`, el stream. `?descargar=1` fuerza `attachment`. Con `local` admite `Range` (`206` + `Content-Range`, `416` si es insatisfacible) para que audio y video puedan avanzar (HU-OMNI-07). `403` token inválido o vencido, `404` de otro tenant o inexistente, `409` media aún no disponible. |
 | GET | `/api/media/campaigns/:id/imagen` | token | Imagen de cabecera de una campaña (HU-MARK-03). Misma credencial HMAC que `/api/media/:id`, firmada sobre `campaign-<id>`: un token de mensaje no sirve aquí ni al revés (`403`). Otro tenant o campaña sin imagen → `404`. La URL la devuelve `GET /api/campaigns/:id` en `imagen.url`. |
 

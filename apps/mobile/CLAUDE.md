@@ -8,7 +8,9 @@
 > Estado: base creada en **MOB-04** (Expo SDK 58, expo-router, NativeWind). **MOB-05**: login,
 > restauración de sesión, rutas protegidas, acceso no disponible, versión mínima, aviso de IA y
 > ajustes con borrado de cuenta. **MOB-06**: bandeja con filtros e hilo en lectura (FlashList, burbujas
-> por tipo de media), Socket.IO con renovación del token y aviso sin conexión. El envío llega en MOB-07.
+> por tipo de media), Socket.IO con renovación del token y aviso sin conexión. **MOB-07**: compositor
+> (texto, adjuntos, notas de voz, plantillas), cola de envíos sin red, acciones de la conversación y
+> reporte de respuestas de la IA.
 
 ## 1. Qué es y para quién
 
@@ -118,6 +120,43 @@ token en memoria en cada reconexión). Ante `TOKEN_INVALID` renueva una vez y re
 vive en `app/(app)/_layout.tsx` y solo con la sesión `signed-in`. Al reconectar o volver a primer
 plano se invalidan la bandeja y el hilo abierto.
 
+**Envío y acciones (MOB-07).**
+
+- **Lo compartido:**
+  - `@sofiapp/shared/inbox` suma los esquemas de los cuerpos (respuesta, etiquetas, asignación,
+    plantilla, reporte e `Idempotency-Key`), los DTOs de plantilla, etapa, lead y reporte, y
+    `ACCEPTED_MIMES`/`MEDIA_LIMITS`. Es la fuente única de tipos y límites de archivo: la usan también
+    el backend y la web.
+  - `@sofiapp/core` suma `classifyFile` y `validateFile`.
+  - `@sofiapp/api-client` suma `createConversationActionsApi`, `createConversationActionsHooks` y
+    `onMessageSent`. El transporte acepta `headers`, `FormData` y `upload` (`createXhrUpload`, para
+    el progreso de subida).
+- **Cola de envíos.** Cada envío entra a la cola en memoria (`src/inbox/composer/send-queue.store.ts`
+  y `send-runner.ts`) con un `Idempotency-Key` creado una sola vez:
+  - Sin red queda «en cola» y sale cuando vuelve la conexión: `startSendQueue` en `app/(app)/_layout.tsx`,
+    sobre `onlineManager`.
+  - Un fallo de red lo devuelve a la cola con la **misma** clave. Un `409` (el primer intento sigue en
+    curso) se reintenta a los 3 s.
+  - Cualquier otro rechazo queda «No se pudo enviar», con «Reintentar» y «Descartar».
+  - Al confirmarse, el mensaje del servidor entra a la caché del hilo y la burbuja pendiente desaparece.
+  - La cola no sobrevive al cierre de la app: el hilo avisa mientras haya envíos pendientes.
+- **Compositor** (`src/inbox/composer/`):
+  - Botón principal: micrófono con el campo vacío, enviar con texto.
+  - Adjuntos con `expo-image-picker` (cámara, fotos y videos) y `expo-document-picker`, validados con
+    `validateFile` antes de subir.
+  - Notas de voz AAC `.m4a` con `expo-audio`; cortan solas en el límite del tenant.
+  - Con `ventana24hAbierta === false` solo se ofrecen plantillas aprobadas, con un campo por cada
+    `{{n}}`.
+  - Los permisos se piden al tocar, con textos en `app.config.ts` que explican el uso.
+- **Acciones** (`src/inbox/actions/`), desde el botón de la cabecera del hilo:
+  - Asignar o traspasar, con `groupByRole` y el principal primero.
+  - Etiquetas.
+  - Etapa del catálogo activo, o «Crear lead» si la conversación no tiene uno.
+- **Reporte de la IA.** Una pulsación larga sobre una respuesta de Sofi la reporta como ofensiva o
+  incorrecta (`POST /api/messages/:id/report`). La empresa la revisa en la web.
+- **Panel inferior.** `Sheet` (`src/components/sheet.tsx`) es el `Modal` nativo con los tokens del
+  proyecto, porque react-native-reusables no trae uno.
+
 **Media.** Las URL firmadas caducan a la hora y no hay endpoint para volver a firmarlas: una imagen que
 no carga vuelve a pedir la página del hilo (como mucho una vez por minuto). El video se reproduce en
 el visor a pantalla completa, nunca dentro de la lista.
@@ -172,7 +211,7 @@ español, de «tú».
 | `pnpm --filter @sofiapp/mobile brand` | Regenera `src/brand/lockup-art.generated.ts` desde el lockup de la web |
 
 Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E): `apps/mobile/.maestro/` (MOB-05:
-`login-logout.yaml`, se corre a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
+`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
 
 **Dev build, no Expo Go.** Hace falta Android Studio con un emulador (o un teléfono con depuración
 USB) y JDK 17 para `android`; iOS se compila en la nube con

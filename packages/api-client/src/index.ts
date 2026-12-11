@@ -10,8 +10,12 @@ export type {
   ResponseLike,
   AbortSignalLike,
   BaseTransportOptions,
+  MultipartBody,
+  UploadLike,
 } from './transport.js';
-export { DEFAULT_TIMEOUT_MS } from './transport.js';
+export { DEFAULT_TIMEOUT_MS, isMultipartBody } from './transport.js';
+export { createXhrUpload } from './xhr-upload.js';
+export type { XhrLike } from './xhr-upload.js';
 export { createCookieCsrfTransport } from './cookie-csrf.transport.js';
 export type { CookieCsrfTransportOptions } from './cookie-csrf.transport.js';
 export { createBearerTransport } from './bearer.transport.js';
@@ -36,6 +40,17 @@ export {
   loadedConversations,
 } from './inbox.hooks.js';
 export type { InboxHooks, ConversationsData, TenantUsersResult } from './inbox.hooks.js';
-export { applyInboxEvent, replaceMessage } from './inbox.realtime.js';
+export { applyInboxEvent, replaceMessage, appendMessage } from './inbox.realtime.js';
 export type { ThreadData } from './inbox.realtime.js';
 export { resolveMediaUrl } from './media-url.js';
+export { createConversationActionsApi, UPLOAD_TIMEOUT_MS } from './conversation-actions.api.js';
+export type { ConversationActionsApi, UploadFile, SendOptions, TemplateSendResult } from './conversation-actions.api.js';
+export { createConversationActionsHooks, onMessageSent } from './conversation-actions.hooks.js';
+export type {
+  ConversationActionsHooks,
+  AssignVariables,
+  SetTagsVariables,
+  StageVariables,
+  CreateLeadVariables,
+  ReportVariables,
+} from './conversation-actions.hooks.js';

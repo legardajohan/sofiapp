@@ -65,6 +65,9 @@ const SendWindowPage = lazy(() =>
 const HandoffSettingsPage = lazy(() =>
   import('./features/handoff/index.js').then((m) => ({ default: m.HandoffSettingsPage })),
 );
+const MessageReportsPage = lazy(() =>
+  import('./features/message-reports/index.js').then((m) => ({ default: m.MessageReportsPage })),
+);
 
 const InboxPage = lazy(() =>
   import('./features/inbox/index.js').then((m) => ({ default: m.InboxPage })),
@@ -233,6 +236,18 @@ export const router = createBrowserRouter([
                 <RequireConfiguracion>
                   <Suspense fallback={<Loading />}>
                     <SendWindowPage />
+                  </Suspense>
+                </RequireConfiguracion>
+              </RequireRole>
+            ),
+          },
+          {
+            path: '/settings/assistant/reports',
+            element: (
+              <RequireRole roles={['admin']}>
+                <RequireConfiguracion>
+                  <Suspense fallback={<Loading />}>
+                    <MessageReportsPage />
                   </Suspense>
                 </RequireConfiguracion>
               </RequireRole>

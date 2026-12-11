@@ -167,7 +167,8 @@ describe('CampaignScheduler', () => {
     await user.click(await screen.findByRole('button', { name: /15 de septiembre/i }));
     await user.type(screen.getByLabelText('Nombre de la campaña'), 'Seguimiento septiembre');
 
-    expect(screen.getByText(/Sale el/)).toBeInTheDocument();
+    // The summary renders after the day and the name settle; under CI load that can take a tick.
+    expect(await screen.findByText(/Sale el/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Programar campaña' }));
 
     expect(onSubmit).toHaveBeenCalledWith({

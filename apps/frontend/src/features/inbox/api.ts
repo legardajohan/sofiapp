@@ -1,6 +1,6 @@
 import { uploadHeaderImage } from '../../api/whatsapp-templates.js';
 import { apiClient } from '../../api/apiClient.js';
-import { inboxApi } from '../../api/inbox-client.js';
+import { conversationActionsApi, inboxApi } from '../../api/inbox-client.js';
 import type {
   CampoExtraido,
   ConfigAudioDTO,
@@ -21,26 +21,12 @@ export function fetchConversations(filtros: InboxFiltros, page = 1): Promise<Pag
 }
 
 /** Reemplaza el conjunto de etiquetas: aplicar y quitar varias es una sola llamada. */
-export async function setConversationTags(
-  conversationId: string,
-  tagIds: string[],
-): Promise<ConversationDTO> {
-  const { data } = await apiClient.patch<ConversationDTO>(
-    `/conversations/${conversationId}/tags`,
-    { tagIds },
-  );
-  return data;
+export function setConversationTags(conversationId: string, tagIds: string[]): Promise<ConversationDTO> {
+  return conversationActionsApi.setTags(conversationId, tagIds);
 }
 
-export async function assignConversation(
-  conversationId: string,
-  asignadoA: string | null,
-): Promise<ConversationDTO> {
-  const { data } = await apiClient.patch<ConversationDTO>(
-    `/conversations/${conversationId}/assign`,
-    { asignadoA },
-  );
-  return data;
+export function assignConversation(conversationId: string, asignadoA: string | null): Promise<ConversationDTO> {
+  return conversationActionsApi.assign(conversationId, asignadoA);
 }
 
 /**
@@ -74,79 +60,39 @@ export function fetchThread(conversationId: string): Promise<Paginated<MessageDT
   return inboxApi.listMessages(conversationId);
 }
 
-export async function sendReply(conversationId: string, texto: string): Promise<MessageDTO> {
-  const { data } = await apiClient.post<MessageDTO>(
-    `/conversations/${conversationId}/messages`,
-    { texto },
-  );
-  return data;
+// MOB-07: sends go through `@sofiapp/api-client`, the same code the mobile app uses (with its
+// long upload timeout and the XHR upload that reports progress).
+export function sendReply(conversationId: string, texto: string): Promise<MessageDTO> {
+  return conversationActionsApi.sendText(conversationId, texto);
 }
 
-/**
- * Subir 16 MB por una conexión móvil son minutos, no segundos: el `timeout: 10000` global del
- * `apiClient` cortaría la subida a mitad. Mismo precedente que `TIMEOUT_IA_MS`, que sube el tiempo
- * solo en las llamadas que lo necesitan en vez de relajarlo para todas.
- */
-const TIMEOUT_SUBIDA_MS = 120_000;
-
-export async function sendMediaReply(
+export function sendMediaReply(
   conversationId: string,
   archivo: File,
   caption: string,
   onProgress?: (porcentaje: number) => void,
 ): Promise<MessageDTO> {
-  const form = new FormData();
-  form.append('archivo', archivo);
-  if (caption) form.append('texto', caption);
-
-  const { data } = await apiClient.post<MessageDTO>(
-    `/conversations/${conversationId}/messages/media`,
-    form,
-    {
-      timeout: TIMEOUT_SUBIDA_MS,
-      // Sin `Content-Type` a mano: el navegador tiene que poner el `boundary` del multipart, y
-      // fijarlo aquí rompería el parseo en el servidor.
-      onUploadProgress: (e) => {
-        if (onProgress && e.total) onProgress(Math.round((e.loaded * 100) / e.total));
-      },
-    },
-  );
-  return data;
+  return conversationActionsApi.sendMedia(conversationId, archivo, caption, { onUploadProgress: onProgress });
 }
 
 /**
  * Envía una nota de voz grabada en el navegador (HU-OMNI-07). El servidor la transcodifica a
  * `ogg/opus` y mide su duración; `duracionSegundos` es solo la pista del navegador.
  */
-export async function sendAudioReply(
+export function sendAudioReply(
   conversationId: string,
   grabacion: Blob,
   duracionSegundos: number,
   onProgress?: (porcentaje: number) => void,
 ): Promise<MessageDTO> {
-  const form = new FormData();
-  // El nombre es cosmético (el servidor lo ignora), pero multer necesita uno para tratarlo como
-  // archivo y no como campo de texto.
-  form.append('audio', grabacion, 'nota-de-voz');
-  form.append('duracionSegundos', String(Math.max(1, Math.round(duracionSegundos))));
-
-  const { data } = await apiClient.post<MessageDTO>(
-    `/conversations/${conversationId}/messages/audio`,
-    form,
-    {
-      timeout: TIMEOUT_SUBIDA_MS,
-      onUploadProgress: (e) => {
-        if (onProgress && e.total) onProgress(Math.round((e.loaded * 100) / e.total));
-      },
-    },
-  );
-  return data;
+  return conversationActionsApi.sendAudio(conversationId, grabacion, duracionSegundos, {
+    onUploadProgress: onProgress,
+  });
 }
 
 /** Límite de grabación del tenant: el navegador corta la nota de voz al llegar a él. */
-export async function fetchConfigAudio(): Promise<ConfigAudioDTO> {
-  const { data } = await apiClient.get<ConfigAudioDTO>('/conversations/config/audio');
-  return data;
+export function fetchConfigAudio(): Promise<ConfigAudioDTO> {
+  return conversationActionsApi.getAudioConfig();
 }
 
 export async function reintentarMedia(messageId: string): Promise<void> {
@@ -241,10 +187,8 @@ export async function sendTemplateMessage(params: {
 }): Promise<{ id: string; status: string }> {
   const { imagen, ...cuerpo } = params;
   const imagenHeaderUploadId = imagen ? (await uploadHeaderImage(imagen)).uploadId : undefined;
-  const { data } = await apiClient.post<{ id: string; status: string }>(
-    '/messages/template',
-    { ...cuerpo, ...(imagenHeaderUploadId ? { imagenHeaderUploadId } : {}) },
-    { timeout: TIMEOUT_SUBIDA_MS },
-  );
-  return data;
+  return conversationActionsApi.sendTemplate({
+    ...cuerpo,
+    ...(imagenHeaderUploadId ? { imagenHeaderUploadId } : {}),
+  });
 }

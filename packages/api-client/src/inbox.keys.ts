@@ -16,4 +16,11 @@ export const inboxKeys = {
   tags: ['tags'] as const,
   users: ['users'] as const,
   inactiveUsers: ['users', 'inactivos'] as const,
+  // MOB-07. Own keys where the cached shape differs from the web's (`['templates', 'approved']` holds
+  // the raw page; `['estados']` every stage): invalidating those prefixes still reaches these.
+  sendableTemplates: ['templates', 'sendable'] as const,
+  activeStages: ['estados', 'active'] as const,
+  lead: (leadId: string) => ['lead', leadId] as const,
+  leadsRoot: ['leads'] as const,
+  audioConfig: ['config-audio'] as const,
 };

@@ -60,8 +60,22 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           dark: { image: './assets/images/splash-icon.png', backgroundColor: SPLASH_BACKGROUND.dark },
         },
       ],
-      // MOB-06 plays audio only: no microphone permission until recording ships.
-      ['expo-audio', { microphonePermission: false, recordAudioAndroid: false }],
+      // MOB-07: voice notes. Each permission text says why it is asked (store review).
+      [
+        'expo-audio',
+        {
+          microphonePermission: 'SofiApp usa el micrófono para grabar notas de voz y enviarlas a tus contactos.',
+          recordAudioAndroid: true,
+        },
+      ],
+      [
+        'expo-image-picker',
+        {
+          photosPermission: 'SofiApp accede a tus fotos y videos para que puedas enviarlos a tus contactos.',
+          cameraPermission: 'SofiApp usa la cámara para tomar fotos y enviarlas a tus contactos.',
+          microphonePermission: false,
+        },
+      ],
       'expo-video',
     ],
     experiments: { typedRoutes: true },
