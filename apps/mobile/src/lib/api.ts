@@ -4,6 +4,7 @@ import {
   createAuthApi,
   createBearerTransport,
   createConversationActionsApi,
+  createDevicesApi,
   createInboxApi,
   createXhrUpload,
   type AccessEvent,
@@ -48,3 +49,4 @@ export const accountApi = createAccountApi(transport);
 export const appConfigApi = createAppConfigApi(transport);
 export const inboxApi = createInboxApi(transport);
 export const conversationActionsApi = createConversationActionsApi(transport);
+export const devicesApi = createDevicesApi(transport);

@@ -29,9 +29,11 @@ visuales. Una sola app pública y gratuita para todas las empresas: el token dec
 - Compras dentro de la app (IAP / Google Play Billing).
 - Ciclo de impago: gracia, suspensión automática y paywall (plan 01 «Fuera», plan 03 D7, plan 04
   «Fuera»). Recordatorios de cobro por correo o WhatsApp (plan 01 «Fuera»).
-- Funciones de administración que quedan solo en la web: editor de flujos, asistente de campañas,
-  configuración, gestión de usuarios, Embedded Signup de WhatsApp, panel de superadmin y reportes
-  completos.
+- Funciones que quedan solo en la web: editor de flujos, crear campañas, WhatsApp y Embedded
+  Signup, plantillas, base de conocimiento, comportamiento, prueba y transferencia del Asistente IA,
+  horarios de envío, fuentes y contexto, y el panel de superadmin. *(Actualizado el 2026-12-11, ADR
+  0027 «Enmienda 2»: gestión de usuarios, reportes, campañas en seguimiento y Asistente IA › Reportes
+  entran al móvil, §5.2.)*
 - Login del superadmin en el móvil.
 - Distribución privada (Custom App, Managed Google Play), APK fuera de la tienda y PWA.
 
@@ -86,8 +88,22 @@ visuales. Una sola app pública y gratuita para todas las empresas: el token dec
 | 5 | **MOB-05** | `/sdd-spec` | Login, sesión segura, acceso, consentimiento de IA y borrado de cuenta | MOB-01, MOB-04 |
 | 6 | **MOB-06** | `/sdd-spec-quick` | Bandeja e hilo en lectura con tiempo real | MOB-02, MOB-05 |
 | 7 | **MOB-07** | `/sdd-spec` | Envío de mensajes, archivos, voz y plantillas; acciones de la conversación (implementado, `docs/specs/MOB-07-envio-acciones-movil/`) | MOB-06 |
-| 8 | **MOB-08** | `/sdd-spec` | Notificaciones push de extremo a extremo y observabilidad | MOB-02, MOB-07 |
-| 9 | **MOB-09** | `/sdd-spec-quick` | Publicación en tiendas, EAS y actualizaciones OTA | MOB-08 |
+| 8 | **MOB-08** | `/sdd-spec` | Notificaciones push de extremo a extremo y observabilidad (implementado, `docs/specs/MOB-08-push-observabilidad/`) | MOB-02, MOB-07 |
+| 9 | **MOB-10** | `/sdd-spec` | Navegación por pestañas y roles, campana de notificaciones, latido de actividad y Ajustes | MOB-08 |
+| 10 | **MOB-11** | `/sdd-spec` | Conversación completa: Sofi on/off, intención y semáforo, banners, reintentar media | MOB-10 |
+| 11 | **MOB-12** | `/sdd-spec` | Ficha de contacto: datos, datos sensibles, extracción y resumen con IA, notas-pendiente, historial | MOB-11 |
+| 12 | **MOB-13** | `/sdd-spec` | Organizador y recordatorios (con push de vencimiento) | MOB-12 |
+| 13 | **MOB-14** | `/sdd-spec` | Leads y Embudo (columnas deslizables) | MOB-10 |
+| 14 | **MOB-15** | `/sdd-spec-quick` | Etapas del embudo y Etiquetas | MOB-14 |
+| 15 | **MOB-16** | `/sdd-spec-quick` | Campañas: seguir y controlar | MOB-10 |
+| 16 | **MOB-17** | `/sdd-spec` | Reportes: productividad, escalamiento, productos y horas pico | MOB-10 |
+| 17 | **MOB-18** | `/sdd-spec` | Usuarios: panel completo y solicitudes de borrado | MOB-10 |
+| 18 | **MOB-19** | `/sdd-spec-quick` | Asistente IA › Reportes en el móvil | MOB-10 |
+| 19 | **MOB-09** | `/sdd-spec-quick` | Publicación en tiendas, EAS y actualizaciones OTA, con todo lo anterior | MOB-08, MOB-10…MOB-19 |
+
+**Segunda ola (2026-12-11, ADR 0027 «Enmienda 2»).** MOB-10 a MOB-19 llevan al móvil la operación
+diaria y parte de la gestión (§5.2). La publicación (MOB-09) se movió al final: la primera versión en
+tiendas sale con todo. MOB-14 a MOB-19 solo dependen de MOB-10 y pueden reordenarse.
 
 **Fuera de la ruta (D14):** el bloqueo de empresa no habilitada ya existe (ADR 0025, HU-BILL-10). La
 §5.1 queda como registro de la propuesta original, superada.
@@ -493,6 +509,9 @@ MOB-06.
 ---
 
 ## MOB-08 — Notificaciones push de extremo a extremo y observabilidad
+
+> Implementado: el diseño final (canales, badge, intención pendiente, `USAGE_LIMIT`, Sentry) está en
+> `docs/specs/MOB-08-push-observabilidad/` y `docs/integrations/push.md`.
 **Historia:** Como asesor quiero recibir un aviso cuando me llega un mensaje o me asignan una
 conversación con la app cerrada, y abrir directo esa conversación, para no perder clientes.
 
@@ -511,6 +530,8 @@ desde el push; refresco al abrir; Sentry con limpieza de datos personales.
 - Permisos, canales de Android, categorías de iOS, badge de no leídos.
 - Manejadores de push recibido y tocado; deep link `/conversations/[id]`.
 - `@sentry/react-native` con source maps en EAS.
+- Backend: `code: 'USAGE_LIMIT'` en el `429` de límite de uso, y el móvil lo muestra con un texto
+  neutro sin mencionar el plan (§5.2, «Transversal»).
 
 ### Pruebas
 - Dispositivos reales iOS y Android; Maestro para el deep link.
@@ -545,7 +566,107 @@ políticas a la fecha de envío.
 - TestFlight y prueba interna de Play con una empresa piloto.
 
 ### Dependencias
-MOB-08.
+MOB-08 y MOB-10 a MOB-19 (la primera versión sale con todo, §5.2).
+
+---
+
+## 5.2 Segunda ola: operación, reportes y gestión (MOB-10 a MOB-19)
+
+> Decidido el 2026-12-11: la primera versión se publica con todo; Campañas en el móvil solo se
+> siguen y controlan (crear queda en la web); el Embudo usa columnas deslizables con «Mover a…», sin
+> arrastrar. Cada historia extrae su feature a `shared`, `core` y `api-client` por la guía de
+> `apps/mobile/CLAUDE.md` §6 y migra la web en el mismo cambio.
+
+### Inventario de brechas (web → móvil)
+
+| Área | En la web | En el móvil antes de la ola | Historia |
+|---|---|---|---|
+| Sofi on/off por conversación | `SofiToggle`, `PATCH /conversations/:id/ia` | No | MOB-11 |
+| Franja de intención y semáforo | `IntentStrip`, `GET /conversations/:id/overview`, `POST …/semaforo` | No | MOB-11 |
+| Avisos de traspaso y de horario | `HandoffBanner`, `SendWindowBanner` | Solo la ventana de 24 h | MOB-11 |
+| Reintentar media fallida | `POST /media/:id/reintentar` | No | MOB-11 |
+| Ficha de contacto | `ContactPanel`: datos, catálogos, datos sensibles (`SensitiveValue`), edición, campos personalizados, lead, historial | No | MOB-12 |
+| IA en la ficha | Extracción con confirmación y resumen | No | MOB-12 |
+| Notas y pendientes | `ContactNotesCard` con «marcar como pendiente» | No | MOB-12 |
+| Campana | `NotificationBell` (`/notifications`) | No | MOB-10 |
+| Latido de actividad | `POST /activity/heartbeat` (alimenta Productividad) | No | MOB-10 |
+| Cambiar mi contraseña | `ChangeOwnPasswordDialog` | No | MOB-10 |
+| Organizador | Pendientes, conteos, historial, cerrar, posponer, reabrir, recordatorios | No | MOB-13 |
+| Leads y Embudo | Tabla, filtros, detalle, Kanban | Crear lead y cambiar etapa desde el hilo | MOB-14 |
+| Etapas y Etiquetas | CRUD y orden | Solo elegir | MOB-15 |
+| Campañas | Resumen, progreso, métricas, pausar, reanudar, cancelar, reprogramar | No | MOB-16 |
+| Reportes | Cuatro páginas con Recharts | No | MOB-17 |
+| Usuarios | Panel, cupo, solicitudes de borrado | No | MOB-18 |
+| Asistente IA › Reportes | Lista y revisión (MOB-07) | Solo reportar | MOB-19 |
+
+### Alcance por historia
+
+**MOB-10 — Navegación, campana, latido y Ajustes.** Pestañas Bandeja · Leads · Organizador · Más; «Más»
+filtra sus entradas con las constantes de `@sofiapp/core/roles`, como `nav-config.ts` de la web.
+Campana con lista, no leídas, marcar una o todas, tiempo real y toque que abre la conversación (o
+Usuarios para una solicitud de borrado). Latido mientras la app está en primer plano. «Cambiar mi
+contraseña» en Ajustes. Instala los módulos nativos de la ola (`@react-native-community/datetimepicker`,
+`expo-linear-gradient`) para recompilar una sola vez.
+
+**MOB-11 — Conversación completa.** Toggle de Sofi en la cabecera del hilo y filtro «Sofi activa»;
+franja de intención con «Aplicar semáforo»; avisos de traspaso y de horario de envío; «Reintentar» en
+la media fallida.
+
+**MOB-12 — Ficha de contacto.** Datos, etiquetas, catálogos, campos personalizados, lead e historial;
+los tres estados del dato sensible (en claro, oculto por permiso, vacío); edición; «Extraer datos» con
+confirmación campo a campo y «Generar resumen»; notas con «Marcar como pendiente», fecha, hora y
+anticipación del aviso.
+
+**MOB-13 — Organizador y recordatorios.** Pendientes con filtros y conteos, activos, historial,
+cerrar con motivo, posponer, reabrir y switch del Organizador; recordatorio en la app. **Backend
+nuevo:** push `pendiente.due` con texto fijo («Tienes un pendiente por atender») y solo IDs, agendado
+con un job retrasado de la cola `push` al crear o posponer y cancelado al cerrar.
+
+**MOB-14 — Leads y Embudo.** Lista con búsqueda y filtros, detalle (etiquetas, historial de semáforo,
+campañas), crear, editar, cambiar estado y eliminar. Embudo con una etapa por página deslizando en
+horizontal y «Mover a…»; si `GET /pipeline` trae las columnas completas, se agrega paginación por
+etapa.
+
+**MOB-15 — Etapas y Etiquetas.** CRUD de etapas (color, activo, eliminar con reasignación, orden con
+«Subir» y «Bajar») y de etiquetas.
+
+**MOB-16 — Campañas: seguir y controlar.** Lista con estado y progreso, detalle con métricas, audiencia
+y actividad diaria; pausar, reanudar, cancelar y reprogramar.
+
+**MOB-17 — Reportes.** Productividad por asesor, tasa de escalamiento, productos más consultados y
+horas pico, con el mismo filtro de periodo y zona horaria del tenant. Gráficos con
+`react-native-gifted-charts`, colores de los tokens y los valores también en texto.
+
+**MOB-18 — Usuarios.** Lista agrupada por rol, cupo sin mencionar el plan, crear, editar, cambiar rol,
+restablecer contraseña, desactivar, reactivar, eliminar, equipo del coordinador y solicitudes de
+borrado. Las acciones de cada fila salen de `acciones` del backend.
+
+**MOB-19 — Asistente IA › Reportes.** Pendientes y Revisados, «Abrir conversación» y «Marcar como
+revisado».
+
+### Transversal
+
+- **Anti-billing:** el `429 «Límite del plan alcanzado…»` de `usage.service.ts` gana
+  `code: 'USAGE_LIMIT'` (MOB-08) y el móvil lo muestra como «Tu empresa alcanzó el límite de uso.
+  Contacta al administrador.».
+- **Accesos:** Usuarios solo para administrador y coordinador; el resto, los tres roles (ADR 0018).
+- **Sin conexión:** las lecturas muestran la última caché; solo los envíos de mensajes se encolan
+  (MOB-07); las demás acciones se deshabilitan sin red.
+- **Código nativo nuevo:** `expo-notifications` y `@sentry/react-native` (MOB-08);
+  `@react-native-community/datetimepicker` y `expo-linear-gradient` (MOB-10). Dos recompilaciones del
+  dev build.
+- **Configuración externa:** Firebase (FCM v1), clave APNs, `projectId` de EAS y Sentry (DSN y token
+  para source maps); la política de privacidad debe nombrar a Expo y Sentry como encargados.
+
+### Preguntas abiertas de la ola
+
+- ¿Confirmar fuera del móvil: Flujos, WhatsApp, Plantillas, Base de conocimiento, el resto de
+  Asistente IA, Horarios de envío y Fuentes y contexto? Candidato a revisar: «Probar asistente».
+- ¿PDF de pendientes en el móvil (`expo-sharing`, otro módulo nativo) o solo en la web?
+- ¿Editar las reglas de semáforos en el móvil o solo verlas y aplicarlas?
+- ¿Persistir la caché de lectura entre reinicios (MMKV, nativo) o basta en memoria?
+- ¿Comparación de campañas en el móvil?
+- Cuentas de Firebase, APNs y Sentry, y fecha del trámite D-U-N-S.
 
 ---
 
@@ -564,6 +685,9 @@ MOB-08.
 | Metro no resuelve paquetes enlazados de pnpm | Validación temprana; `hoisted` solo si hace falta | MOB-04 |
 | Dos instancias de React | Misma versión en web y móvil | MOB-03 |
 | El push no llega | La bandeja se vuelve a pedir al abrir | MOB-06, MOB-08 |
+| Un texto de plan llega al móvil (429 de límite de uso, cupo de usuarios) | `code: 'USAGE_LIMIT'` traducido a un mensaje neutro; cupo sin «plan» | MOB-08, MOB-18 |
+| Un pendiente vence con la app cerrada | Push `pendiente.due` | MOB-13 |
+| Regresiones en la web por las extracciones | Cada historia migra la web con build, lint y tests en verde | MOB-10…MOB-19 |
 
 ---
 

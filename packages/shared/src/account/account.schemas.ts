@@ -24,6 +24,21 @@ export const aiConsentBodySchema = z
 
 export type AiConsentRequest = z.infer<typeof aiConsentBodySchema>;
 
+/** Format of an Expo push token: `ExponentPushToken[...]` (or the newer `ExpoPushToken[...]`). */
+export const EXPO_PUSH_TOKEN_PATTERN = /^Expo(nent)?PushToken\[[^\]]+\]$/;
+
+/** `POST /api/devices` (MOB-02): the push token of this install, registered by the mobile app (MOB-08). */
+export const registerDeviceBodySchema = z
+  .object({
+    deviceId: z.string().uuid('Dispositivo inválido.'),
+    platform: z.enum(MOBILE_PLATFORMS),
+    token: z.string().max(200).regex(EXPO_PUSH_TOKEN_PATTERN, 'Token de notificaciones inválido.'),
+    appVersion: z.string().regex(APP_VERSION_PATTERN, 'Versión de la app inválida.'),
+  })
+  .strict();
+
+export type RegisterDeviceBody = z.infer<typeof registerDeviceBodySchema>;
+
 /** `GET/POST /api/account/ai-consent`. */
 export interface IAiConsentStatus {
   currentVersion: string;

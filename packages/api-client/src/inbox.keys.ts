@@ -8,6 +8,8 @@ import type { InboxFilters } from '@sofiapp/shared/inbox';
 export const inboxKeys = {
   conversationsRoot: ['conversations'] as const,
   conversations: (filters: InboxFilters) => ['conversations', filters] as const,
+  /** MOB-08: under `conversations`, so every inbox invalidation refreshes the badge too. */
+  unreadCount: ['conversations', 'unread-count'] as const,
   thread: (conversationId: string) => ['thread', conversationId] as const,
   /** Web only (contact card and overview strip); invalidating them elsewhere is a no-op. */
   contactHistory: (conversationId: string) => ['contact-history', conversationId] as const,

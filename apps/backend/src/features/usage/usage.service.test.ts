@@ -66,6 +66,16 @@ describe('usage.service — HU-SAAS-02', () => {
       ).rejects.toMatchObject({ statusCode: 429 });
     });
 
+    it('the 429 carries code USAGE_LIMIT and keeps the message the web shows (MOB-08)', async () => {
+      const { tenant } = await crearTenantConPlan();
+      await TenantUsage.create({ tenantId: tenant._id, periodo: getCurrentPeriodo(), mensajesMes: 2, campanasMes: 0 });
+      await expect(assertWithinQuota(tenant._id.toString(), 'mensajesMes')).rejects.toMatchObject({
+        statusCode: 429,
+        message: 'Límite del plan alcanzado para "mensajesMes".',
+        details: { code: 'USAGE_LIMIT', metric: 'mensajesMes' },
+      });
+    });
+
     it('no lanza cuando mensajesMes está por debajo del límite', async () => {
       const { tenant } = await crearTenantConPlan();
       await incrementUsage(tenant._id.toString(), 'mensajesMes'); // 1 < 2

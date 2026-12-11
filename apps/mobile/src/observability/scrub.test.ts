@@ -1,0 +1,63 @@
+import type { ErrorEvent } from '@sentry/react-native';
+import { scrubBreadcrumb, scrubEvent, scrubText, stripQuery } from './scrub';
+
+// MOB-08 criterion 10: no message text, names, phones, emails or tokens reach Sentry.
+describe('scrubText', () => {
+  it('removes emails, phones, bearer values, JWTs and push tokens', () => {
+    const text =
+      'ana@empresa.co +57 300 123 4567 Bearer abc.def-123 eyJhbGc.eyJzdWIi.sig ExponentPushToken[xyz] ExpoPushToken[q]';
+    const clean = scrubText(text);
+    expect(clean).not.toMatch(/ana@|300 123|abc\.def|eyJhbGc|xyz|\[q\]/);
+    expect(clean).toContain('[email]');
+    expect(clean).toContain('[number]');
+    expect(clean).toContain('Bearer [redacted]');
+    expect(clean).toContain('[jwt]');
+    expect(clean).toContain('[push-token]');
+  });
+
+  it('keeps short numbers such as status codes', () => {
+    expect(scrubText('HTTP 404 after 3 tries')).toBe('HTTP 404 after 3 tries');
+  });
+});
+
+describe('stripQuery', () => {
+  it('drops the query and the hash', () => {
+    expect(stripQuery('https://api.test/api/x?search=Ana#top')).toBe('https://api.test/api/x');
+    expect(stripQuery('https://api.test/api/x')).toBe('https://api.test/api/x');
+  });
+});
+
+describe('scrubEvent', () => {
+  it('keeps only the opaque user id, the request shape and scrubbed exception text', () => {
+    const event = {
+      type: undefined,
+      message: 'failed for ana@empresa.co',
+      user: { id: 'u1', email: 'ana@empresa.co', username: 'Ana' },
+      request: { method: 'POST', url: 'https://api.test/api/clients?phone=3001234567', data: '{"text":"hola"}', headers: { Authorization: 'Bearer t' } },
+      extra: { body: 'hola' },
+      exception: { values: [{ type: 'Error', value: 'cannot send to 3001234567' }] },
+      breadcrumbs: [
+        { category: 'console', message: 'Hola Ana' },
+        { category: 'fetch', data: { method: 'GET', url: 'https://api.test/api/x?q=Ana', status_code: 200, request_body: 'secret' } },
+      ],
+    } as unknown as ErrorEvent;
+
+    const clean = scrubEvent(event);
+
+    expect(clean.user).toEqual({ id: 'u1' });
+    expect(clean.request).toEqual({ method: 'POST', url: 'https://api.test/api/clients' });
+    expect(clean.extra).toBeUndefined();
+    expect(clean.message).toBe('failed for [email]');
+    expect(clean.exception?.values?.[0]?.value).toBe('cannot send to [number]');
+    expect(clean.breadcrumbs).toEqual([
+      { category: 'fetch', data: { method: 'GET', url: 'https://api.test/api/x', status_code: 200 } },
+    ]);
+    expect(JSON.stringify(clean)).not.toMatch(/hola|Ana|secret|3001234567/);
+  });
+});
+
+describe('scrubBreadcrumb', () => {
+  it('drops console breadcrumbs entirely', () => {
+    expect(scrubBreadcrumb({ category: 'console', message: 'anything' })).toBeNull();
+  });
+});

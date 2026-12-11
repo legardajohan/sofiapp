@@ -33,3 +33,10 @@ export const SOCKET_ERROR_CODES = {
 } as const;
 
 export type SocketErrorCode = (typeof SOCKET_ERROR_CODES)[keyof typeof SOCKET_ERROR_CODES];
+
+/**
+ * USAGE_LIMIT (MOB-08): `429 { code: 'USAGE_LIMIT', metric }` when the tenant reached a monthly usage
+ * limit. The `message` speaks about the plan, so the mobile app never shows it: it shows a neutral
+ * text instead (ADR 0027 D6, store rules M1–M3). The web keeps showing the message.
+ */
+export const USAGE_LIMIT_CODE = 'USAGE_LIMIT' as const;

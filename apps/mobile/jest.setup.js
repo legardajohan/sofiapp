@@ -138,3 +138,29 @@ jest.mock('react-native-reanimated', () => {
     withDelay: passthrough,
   };
 });
+
+// MOB-08: push and crash reports. The permission starts undetermined; tests change it per case.
+jest.mock('expo-notifications', () => {
+  const subscription = () => ({ remove: jest.fn() });
+  return {
+    AndroidImportance: { HIGH: 4 },
+    AndroidNotificationVisibility: { PRIVATE: 0 },
+    setNotificationHandler: jest.fn(),
+    getPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: true, status: 'undetermined' })),
+    requestPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true, status: 'granted' })),
+    setNotificationChannelAsync: jest.fn(async () => null),
+    getExpoPushTokenAsync: jest.fn(async () => ({ type: 'expo', data: 'ExponentPushToken[test-token]' })),
+    addPushTokenListener: jest.fn(subscription),
+    addNotificationReceivedListener: jest.fn(subscription),
+    addNotificationResponseReceivedListener: jest.fn(subscription),
+    getLastNotificationResponseAsync: jest.fn(async () => null),
+    setBadgeCountAsync: jest.fn(async () => true),
+    dismissAllNotificationsAsync: jest.fn(async () => undefined),
+  };
+});
+jest.mock('expo-device', () => ({ isDevice: true }));
+jest.mock('@sentry/react-native', () => ({
+  init: jest.fn(),
+  setUser: jest.fn(),
+  wrap: (Component) => Component,
+}));

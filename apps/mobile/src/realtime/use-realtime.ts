@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { getSocketOrigin } from '@/config/env';
 import { transport } from '@/lib/api';
+import { scheduleBadgeSync } from '@/notifications/badge';
 import { secureTokenStore } from '@/session/secure-token-store';
 import { useSessionStore } from '@/session/session.store';
 import { openRealtime, type RealtimeOptions } from './socket';
@@ -40,9 +41,11 @@ export function useRealtime(enabled: boolean, options: () => RealtimeOptions = d
     let connectedBefore = false;
 
     for (const type of INBOX_EVENT_NAMES) {
-      socket.on(type, (payload: InboxEventMap[typeof type]) =>
-        applyInboxEvent(queryClient, { type, payload } as InboxRealtimeEvent),
-      );
+      socket.on(type, (payload: InboxEventMap[typeof type]) => {
+        applyInboxEvent(queryClient, { type, payload } as InboxRealtimeEvent);
+        // MOB-08 D6: a new message, a read or an assignment may change the icon badge.
+        scheduleBadgeSync();
+      });
     }
     // The first connection follows the initial fetch; only a REconnection may have missed events.
     socket.on('connect', () => {

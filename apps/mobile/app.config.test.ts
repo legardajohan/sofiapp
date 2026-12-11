@@ -1,5 +1,5 @@
 import type { ConfigContext } from 'expo/config';
-import buildConfig, { resolveVariant, VARIANTS } from './app.config';
+import buildConfig, { readExternalServices, resolveVariant, VARIANTS } from './app.config';
 
 function configFor(variant: string | undefined): ReturnType<typeof buildConfig> {
   const previous = process.env.APP_VARIANT;
@@ -59,6 +59,40 @@ describe('app.config', () => {
       cameraPermission: expect.stringMatching(/cámara/),
       photosPermission: expect.stringMatching(/fotos/),
     });
+  });
+
+  it('wires push and Sentry, with the brand notification icon (MOB-08)', () => {
+    const plugins = configFor('production').plugins ?? [];
+    const names = plugins.map((p) => (Array.isArray(p) ? p[0] : p));
+    expect(names).toEqual(expect.arrayContaining(['expo-notifications', '@sentry/react-native/expo']));
+    const push = plugins.find((p) => Array.isArray(p) && p[0] === 'expo-notifications') as [string, Record<string, unknown>];
+    expect(push[1]).toMatchObject({ icon: './assets/images/notification-icon.png', color: '#2563eb' });
+  });
+
+  it('reads the external services from the environment and ignores blanks (MOB-08)', () => {
+    expect(readExternalServices({})).toEqual({
+      easProjectId: null,
+      googleServicesFile: undefined,
+      sentryOrg: undefined,
+      sentryProject: undefined,
+    });
+    expect(
+      readExternalServices({ EAS_PROJECT_ID: 'abc', GOOGLE_SERVICES_JSON: '/tmp/g.json', SENTRY_ORG: '', SENTRY_PROJECT: 'm' }),
+    ).toEqual({ easProjectId: 'abc', googleServicesFile: '/tmp/g.json', sentryOrg: undefined, sentryProject: 'm' });
+  });
+
+  it('puts the EAS project id and the Firebase file in the config only when given (MOB-08)', () => {
+    const previous = { ...process.env };
+    process.env.EAS_PROJECT_ID = 'project-1';
+    process.env.GOOGLE_SERVICES_JSON = './google-services.json';
+    try {
+      const config = buildConfig({ config: {} } as ConfigContext);
+      expect(config.extra?.eas).toEqual({ projectId: 'project-1' });
+      expect(config.android?.googleServicesFile).toBe('./google-services.json');
+    } finally {
+      process.env = previous;
+    }
+    expect(configFor('development').extra?.eas).toBeUndefined();
   });
 
   it('throws on an unknown variant', () => {

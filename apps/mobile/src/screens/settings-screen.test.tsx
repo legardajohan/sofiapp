@@ -7,6 +7,9 @@ import { accountApi, authApi } from '@/lib/api';
 import { signOut } from '@/session/session-actions';
 import { useSessionStore } from '@/session/session.store';
 import { SettingsScreen } from './settings-screen';
+import { enablePush } from '@/notifications/push-registration';
+import * as Notifications from 'expo-notifications';
+import { Linking } from 'react-native';
 
 // MOB-05 criteria 7, 9 and 11.
 jest.mock('@/lib/api', () => ({
@@ -14,6 +17,14 @@ jest.mock('@/lib/api', () => ({
   accountApi: { getDeletionRequest: jest.fn(), requestDeletion: jest.fn() },
 }));
 jest.mock('@/session/session-actions', () => ({ signOut: jest.fn() }));
+jest.mock('@/notifications/push-registration', () => ({ enablePush: jest.fn(async () => 'granted') }));
+
+function permission(granted: boolean, canAskAgain: boolean): void {
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({
+    granted,
+    canAskAgain,
+  } as unknown as Notifications.NotificationPermissionsStatus);
+}
 
 const USER: ISessionProfile = {
   sub: 'u1',
@@ -108,6 +119,35 @@ describe('SettingsScreen', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Eliminar cuenta' })).toBeNull();
     expect(accountApi.getDeletionRequest).not.toHaveBeenCalled();
+  });
+
+  describe('Notificaciones (MOB-08 D1)', () => {
+    it('offers to turn them on, and asks only on that tap', async () => {
+      permission(false, true);
+      signedInAs(USER);
+      await renderScreen();
+      await fireEvent.press(await screen.findByRole('button', { name: 'Activar notificaciones' }));
+      expect(enablePush).toHaveBeenCalled();
+      expect(await screen.findByText(/^Activadas\./)).toBeTruthy();
+    });
+
+    it('when the phone denied them, leads to the system settings', async () => {
+      permission(false, false);
+      const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+      signedInAs(USER);
+      await renderScreen();
+      await fireEvent.press(await screen.findByRole('button', { name: 'Abrir ajustes del teléfono' }));
+      expect(openSettings).toHaveBeenCalled();
+      expect(enablePush).not.toHaveBeenCalled();
+    });
+
+    it('says they are on when granted', async () => {
+      permission(true, false);
+      signedInAs(USER);
+      await renderScreen();
+      expect(await screen.findByText(/^Activadas\./)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Activar notificaciones' })).toBeNull();
+    });
   });
 
   it('«Cerrar sesión» ends the session', async () => {

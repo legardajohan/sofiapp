@@ -26,6 +26,7 @@ describe('ExpoPushProvider.send', () => {
       title: 'SofiApp',
       body: PUSH_MESSAGES['conversation.handoff'],
       data: { type: 'conversation.handoff', conversationId: 'c1' },
+      channelId: 'assignments',
       sound: 'default',
       priority: 'high',
     });
@@ -34,6 +35,17 @@ describe('ExpoPushProvider.send', () => {
       { token: T2, ticketId: 'r2' },
     ]);
     expect(result.invalidTokens).toEqual([]);
+  });
+
+  it('sends the Android channel of each event and the badge when given (MOB-08)', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse({ data: [{ status: 'ok', id: 'r1' }] }));
+    const provider = createExpoPushProvider(fetchFn);
+
+    await provider.send([T1], { type: 'message.new', conversationId: 'c1', badge: 3 });
+
+    const [, init] = fetchFn.mock.calls[0] as [string, RequestInit];
+    const [message] = JSON.parse(String(init.body)) as Array<Record<string, unknown>>;
+    expect(message).toMatchObject({ channelId: 'messages', badge: 3, data: { type: 'message.new', conversationId: 'c1' } });
   });
 
   it('reports DeviceNotRegistered tickets and malformed tokens as invalid', async () => {

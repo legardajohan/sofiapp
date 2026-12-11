@@ -15,3 +15,6 @@ coverage/
 *.mobileprovision
 .env
 .env*.local
+# Firebase config of the push channel (MOB-08): an EAS file secret, never in git.
+google-services.json
+GoogleService-Info.plist

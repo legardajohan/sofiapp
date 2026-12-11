@@ -1,4 +1,4 @@
-import { apiErrorMessage, loadedConversations } from '@sofiapp/api-client';
+import { loadedConversations } from '@sofiapp/api-client';
 import { FlashList } from '@shopify/flash-list';
 import { Link, useRouter } from 'expo-router';
 import { ChevronDown, Settings, SlidersHorizontal } from 'lucide-react-native';
@@ -15,6 +15,7 @@ import { ConversationRow } from './conversation-row';
 import { inboxHooks } from './hooks';
 import { InboxFiltersSheet } from './inbox-filters';
 import { useInboxFilters, VIEW_LABEL } from './inbox-filters.store';
+import { mobileErrorMessage } from '@/lib/errors';
 
 /** The inbox (MOB-06): what the backend shows this user (D1), live, newest activity first. */
 export function InboxScreen(): ReactElement {
@@ -38,7 +39,7 @@ export function InboxScreen(): ReactElement {
     body = (
       <StateMessage
         title="No se pudieron cargar las conversaciones"
-        description={apiErrorMessage(query.error, 'Revisa tu conexión e inténtalo de nuevo.')}
+        description={mobileErrorMessage(query.error, 'Revisa tu conexión e inténtalo de nuevo.')}
         action={{ label: 'Reintentar', onPress: () => void query.refetch() }}
       />
     );

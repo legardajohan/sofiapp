@@ -17,3 +17,9 @@ export function getApiUrl(): string {
 export function getSocketOrigin(): string {
   return getApiUrl().replace(/\/+$/, '').replace(/\/api$/, '');
 }
+
+/** MOB-08: Sentry DSN of this build. Public by design (it only allows sending events); absent → no Sentry. */
+export function getSentryDsn(): string | null {
+  const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
+  return dsn ? dsn : null;
+}

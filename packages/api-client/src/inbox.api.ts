@@ -6,6 +6,7 @@ import type {
   TagDTO,
   TenantUserDTO,
   ThreadQuery,
+  UnreadCountDTO,
 } from '@sofiapp/shared/inbox';
 import type { HttpTransport } from './transport.js';
 
@@ -27,6 +28,8 @@ export interface InboxApi {
    * returns the full user; `T` lets a client that reads more fields (the web) say so.
    */
   listTenantUsers<T extends TenantUserDTO = TenantUserDTO>(options?: { active?: boolean }): Promise<T[]>;
+  /** Conversations assigned to the caller with unread messages: the app icon badge (MOB-08). */
+  unreadCount(): Promise<UnreadCountDTO>;
 }
 
 type QueryValue = string | number | undefined;
@@ -76,5 +79,6 @@ export function createInboxApi(transport: HttpTransport): InboxApi {
         method: 'GET',
         path: `/users${toQueryString({ activo: options.active === false ? 'false' : undefined })}`,
       }),
+    unreadCount: () => transport.request<UnreadCountDTO>({ method: 'GET', path: '/conversations/unread-count' }),
   };
 }

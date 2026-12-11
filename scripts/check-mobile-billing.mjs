@@ -6,6 +6,9 @@
 //
 // Allowed on purpose: SUBSCRIPTION_REQUIRED / SUBSCRIPTION_REQUIRED_CODE from @sofiapp/shared/auth.
 // It is the "access unavailable" signal (ADR 0025 §4, ADR 0027 D7), not a charge.
+//
+// MOB-08: API errors reach the screen only through `mobileErrorMessage` (src/lib/errors.ts), which
+// hides the plan wording of the `429 USAGE_LIMIT`. `apiErrorMessage` may appear only in that file.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -37,14 +40,20 @@ export const RULES = [
     name: 'amount or price period',
     pattern: /\$\s?\d|(?<!\p{L})COP(?!\p{L})|\/\s?mes(?!\p{L})|\d\s*(?:al mes|al año|mensual(?:es)?|anual(?:es)?)(?!\p{L})/iu,
   },
+  {
+    name: 'raw API error text (use mobileErrorMessage from @/lib/errors)',
+    pattern: /\bapiErrorMessage\b/,
+    allowedIn: /[\\/]src[\\/]lib[\\/]errors\.ts$/,
+  },
 ];
 
 /** Broken rules per line of one file's text: `[{ line, rule }]`. */
-export function scanText(text) {
+export function scanText(text, file = '') {
   const findings = [];
+  const rules = RULES.filter((rule) => !rule.allowedIn || !rule.allowedIn.test(file));
   text.split(/\r?\n/).forEach((raw, index) => {
     const line = raw.replace(ALLOWED, '');
-    const matched = RULES.filter((rule) => rule.pattern.test(line));
+    const matched = rules.filter((rule) => rule.pattern.test(line));
     // The billing route also contains "billing": report it once, with the clearer name.
     const names = matched.map((rule) => rule.name);
     for (const name of names) {
@@ -80,7 +89,7 @@ export function scan(dirs) {
     }
     if (!isDir) continue;
     for (const file of walk(dir)) {
-      for (const finding of scanText(readFileSync(file, 'utf8'))) findings.push({ file, ...finding });
+      for (const finding of scanText(readFileSync(file, 'utf8'), file)) findings.push({ file, ...finding });
     }
   }
   return findings;

@@ -27,6 +27,8 @@ export { createAuthApi } from './auth.api.js';
 export type { AuthApi } from './auth.api.js';
 export { createAccountApi } from './account.api.js';
 export type { AccountApi } from './account.api.js';
+export { createDevicesApi } from './devices.api.js';
+export type { DevicesApi } from './devices.api.js';
 export { createAppConfigApi } from './app-config.api.js';
 export type { AppConfigApi } from './app-config.api.js';
 export { createInboxApi, toQueryString, CONVERSATIONS_PAGE_SIZE, MESSAGES_PAGE_SIZE } from './inbox.api.js';

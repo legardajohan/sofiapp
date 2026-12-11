@@ -448,6 +448,18 @@ export async function replyAudioMessage(
   );
 }
 
+/**
+ * Conversations assigned to `userId` with unread messages (MOB-08): the badge of the mobile app icon.
+ * Same exclusions as the inbox list (demo and sandbox clients never count).
+ */
+export async function countAssignedUnread(tenantId: string, userId: string): Promise<number> {
+  return countScoped(Cliente, tenantId, {
+    asesorId: new Types.ObjectId(userId),
+    noLeidos: { $gt: 0 },
+    ...filtroClientesReales(),
+  });
+}
+
 /** Límite de grabación del tenant, para que el navegador corte a tiempo (HU-OMNI-07). */
 export async function getConfigAudio(tenantId: string): Promise<IConfigAudioResponse> {
   return obtenerConfigAudio(tenantId);

@@ -5,6 +5,8 @@ export {
   APP_VERSION_PATTERN,
   aiConsentBodySchema,
   DELETION_REQUEST_STATUSES,
+  EXPO_PUSH_TOKEN_PATTERN,
+  registerDeviceBodySchema,
 } from './account.schemas.js';
 export type {
   AiConsentRequest,
@@ -13,5 +15,6 @@ export type {
   IDeletionRequest,
   IDeletionRequestListItem,
   IAppConfig,
+  RegisterDeviceBody,
 } from './account.schemas.js';
-export { SESSION_REVOKED_CODE } from '../access-errors.js';
+export { SESSION_REVOKED_CODE, USAGE_LIMIT_CODE } from '../access-errors.js';

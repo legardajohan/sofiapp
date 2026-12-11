@@ -10,7 +10,9 @@
 > ajustes con borrado de cuenta. **MOB-06**: bandeja con filtros e hilo en lectura (FlashList, burbujas
 > por tipo de media), Socket.IO con renovación del token y aviso sin conexión. **MOB-07**: compositor
 > (texto, adjuntos, notas de voz, plantillas), cola de envíos sin red, acciones de la conversación y
-> reporte de respuestas de la IA.
+> reporte de respuestas de la IA. **MOB-08**: push de extremo a extremo (permiso con contexto, canales,
+> intención pendiente, franja en primer plano, badge), `mobileErrorMessage` y Sentry sin datos
+> personales.
 
 ## 1. Qué es y para quién
 
@@ -191,7 +193,25 @@ ventana de gracia) y reintenta cada petición una vez.
 - Payload solo con tipo de evento e IDs; sin texto del mensaje ni datos del contacto (ADR 0006,
   Ley 1581).
 - Ningún push habla de pagos, planes o renovación, ni abre rutas de billing.
-- El permiso de notificaciones se pide con contexto, no en el primer arranque.
+- El permiso de notificaciones se pide con contexto, no en el primer arranque: tras el primer envío
+  confirmado o desde Ajustes › Notificaciones (`requestPushPermission`, `enablePush`). La campana
+  de MOB-10 reutiliza `enablePush`.
+- **Un push nunca navega solo.** Su `data` pasa por `targetForPush` (lista blanca:
+  `/conversations/[id]` o la bandeja) y espera en `usePendingIntent` hasta que la sesión está
+  `signed-in`. No agregues destinos sin ampliar esa lista y sus tests.
+- Con la app abierta, el aviso es la franja de `ForegroundBanner`, con los textos fijos de
+  `PUSH_TEXTS`, nunca el texto que trae el push.
+- Cerrar sesión deja el badge en 0 y descarta los avisos mostrados (`clearNotifications`).
+- Detalle completo: `docs/integrations/push.md` («Cliente móvil»).
+
+**Errores del API en pantalla (MOB-08 D7).** Siempre con `mobileErrorMessage(error, fallback)` de
+`src/lib/errors.ts`, nunca `apiErrorMessage` directo (el control anti-billing lo prohíbe fuera de ese
+archivo): traduce el `429 USAGE_LIMIT`, cuyo texto habla del plan, a «Tu empresa alcanzó el límite de
+uso. Contacta al administrador.».
+
+**Sentry (MOB-08 D8).** `src/observability/sentry.ts` arranca solo con `EXPO_PUBLIC_SENTRY_DSN`, sin
+PII, capturas ni replay; `scrub.ts` limpia cada evento y breadcrumb (correos, teléfonos, tokens,
+cuerpos y query strings). Nunca pases datos de un contacto a `Sentry.*` ni a `console.*`.
 
 ## 8. Idioma
 
@@ -211,7 +231,7 @@ español, de «tú».
 | `pnpm --filter @sofiapp/mobile brand` | Regenera `src/brand/lockup-art.generated.ts` desde el lockup de la web |
 
 Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E): `apps/mobile/.maestro/` (MOB-05:
-`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
+`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
 
 **Dev build, no Expo Go.** Hace falta Android Studio con un emulador (o un teléfono con depuración
 USB) y JDK 17 para `android`; iOS se compila en la nube con

@@ -1,10 +1,12 @@
-import { apiErrorMessage, isApiError, onMessageSent } from '@sofiapp/api-client';
+import { isApiError, onMessageSent } from '@sofiapp/api-client';
 import type { MessageDTO } from '@sofiapp/shared/inbox';
 import { onlineManager } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { conversationActionsApi } from '@/lib/api';
 import { queryClient } from '@/lib/query-client';
 import { useSendQueue, type PendingPayload, type PendingSend } from './send-queue.store';
+import { mobileErrorMessage } from '@/lib/errors';
+import { askAfterFirstSend } from '@/notifications/push-registration';
 
 // MOB-07: runs the queue. One send at a time per item; offline sends wait for the network; a
 // network failure mid-send goes back to the queue with the same key (the API answers a repeat with
@@ -65,6 +67,8 @@ export async function runSend(localId: string): Promise<void> {
     const message = await send(item);
     useSendQueue.getState().remove(localId);
     onMessageSent(queryClient, item.conversationId, message);
+    // MOB-08 D1: the permission is asked with context, after the first confirmed send.
+    void askAfterFirstSend();
   } catch (error) {
     if (isNetworkFailure(error)) {
       useSendQueue.getState().update(localId, { status: 'queued', progress: null });
@@ -75,7 +79,7 @@ export async function runSend(localId: string): Promise<void> {
       useSendQueue.getState().update(localId, {
         status: 'failed',
         progress: null,
-        error: apiErrorMessage(error, 'No se pudo enviar. Inténtalo de nuevo.'),
+        error: mobileErrorMessage(error, 'No se pudo enviar. Inténtalo de nuevo.'),
       });
     }
   } finally {

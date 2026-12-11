@@ -145,6 +145,13 @@ export const replyAudioSchema = z.object({
 });
 
 /** Límite de grabación del tenant del token (HU-OMNI-07). Sin entrada: el tenant sale del JWT. */
+/** `GET /api/conversations/unread-count` (MOB-08): no input; user and tenant come from the token. */
+export const unreadCountSchema = z.object({
+  body: empty,
+  params: empty,
+  query: empty,
+});
+
 export const configAudioSchema = z.object({
   body: empty,
   params: empty,

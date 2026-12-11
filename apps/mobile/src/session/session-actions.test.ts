@@ -4,6 +4,8 @@ import type { ISessionProfile } from '@sofiapp/shared/auth';
 import { accountApi, appConfigApi, authApi } from '@/lib/api';
 import { secureTokenStore } from '@/session/secure-token-store';
 import { useSessionStore } from '@/session/session.store';
+import * as Notifications from 'expo-notifications';
+import { usePendingIntent } from '@/notifications/pending-intent.store';
 import { acceptAiDisclosure, bootstrap, signIn, signOut } from './session-actions';
 
 // MOB-05: restore (criterion 2), superadmin (3), access (4), consent (6), minimum version (10),
@@ -142,6 +144,15 @@ describe('signOut (criterion 11)', () => {
     expect(await secureTokenStore.getRefreshToken()).toBeNull();
     expect(status()).toBe('signed-out');
     expect(useSessionStore.getState().user).toBeNull();
+  });
+
+  it('leaves no badge, shown notification or waiting push of that user (MOB-08 criterion 7)', async () => {
+    await storedSession();
+    usePendingIntent.getState().set({ kind: 'conversation', conversationId: '64b7f0c2a1b2c3d4e5f60718' });
+    await signOut();
+    expect(Notifications.setBadgeCountAsync).toHaveBeenCalledWith(0);
+    expect(Notifications.dismissAllNotificationsAsync).toHaveBeenCalled();
+    expect(usePendingIntent.getState().target).toBeNull();
   });
 
   it('without network still ends the session on the phone', async () => {
