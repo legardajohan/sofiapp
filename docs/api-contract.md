@@ -63,6 +63,9 @@ cobro automático: ADR 0026 §10) y `/api/health`. Superadmin, webhooks y
 // Sesión revocada a propósito o usuario ya no activo (MOB-05) → 401
 { "code": "SESSION_REVOKED", "message": "Sesión revocada." }
 
+// Límite de uso del plan alcanzado (MOB-08) → 429
+{ "code": "USAGE_LIMIT", "metric": "mensajesMes", "message": "Límite del plan alcanzado para \"mensajesMes\"." }
+
 // No controlado → 500
 { "message": "Error interno del servidor." }
 ```
@@ -90,6 +93,13 @@ principal, `GET /api/billing/subscription`; no es un cierre de sesión.
 estaba revocado sin haberse usado. Un refresh vencido, desconocido, mal firmado o reusado responde
 `401` **sin** código. El móvil muestra la pantalla de acceso no disponible con el código y el login
 sin él. Solo se agregó `code`: el `message` no cambió.
+
+**`429 USAGE_LIMIT` (MOB-08 D7).** Lo lanza `assertWithinQuota` cuando la empresa llegó al límite de
+una métrica de su plan (`metric`: `mensajesMes`, `campanasMes`, `usuarios`, …). Se agregaron `code` y
+`metric`: el `message` es el mismo de antes y la web lo sigue mostrando. El móvil decide por `code` y
+muestra «Tu empresa alcanzó el límite de uso. Contacta al administrador.», nunca el `message`, que
+habla del plan (`docs/plans/02-movil.md` M1–M3). Los otros `429` (limitadores de peticiones) no llevan
+este código.
 
 **Envíos idempotentes: `Idempotency-Key` (MOB-07, ADR 0027 D11).** Los cuatro envíos del asesor
 (`POST /api/conversations/:id/messages`, `.../messages/media`, `.../messages/audio` y
@@ -308,6 +318,7 @@ nada.
 | POST | `/api/webhooks/wompi` | público (checksum `X-Event-Checksum`) | Eventos `transaction.updated` de Wompi (HT-PAY-02). `200` evento válido y encolado · `401 { message }` checksum/cuerpo inválido (sin detalle) · `429` límite por IP · `500` si la cola falla (Wompi reintenta). Ver `integrations/wompi.md` §4. |
 | POST | `/api/conversations/:id/messages/media` | admin | **multipart/form-data** (`archivo` + `texto` opcional, máx. 1024). Sube el archivo, lo manda por WhatsApp y devuelve `201` con el `IMessageResponse`. `415` mime no admitido, `413` tamaño excedido, `422` fuera de la ventana de 24 h (HU-OMNI-06). |
 | POST | `/api/conversations/:id/messages/audio` | admin | **multipart/form-data** (`audio` + `duracionSegundos` opcional, solo pista). Nota de voz grabada en el navegador: el servidor la transcodifica a `ogg/opus` mono, mide su duración, la envía con `voice: true` y devuelve `201` con el `IMessageResponse` (`media.esNotaDeVoz: true`, `media.duracionSegundos`). `400` sin grabación, `404` conversación de otro tenant o inexistente, `413` supera el tamaño del tenant, `415` no es audio, `422` duración mayor que la del tenant, audio ilegible o fuera de la ventana de 24 h (HU-OMNI-07). |
+| GET | `/api/conversations/unread-count` | admin | MOB-08 D6: `{ assignedUnread }`, el número de conversaciones **asignadas al usuario del token** con mensajes sin leer (`noLeidos > 0`), sin las de prueba ni demo, solo de su empresa. Es el badge del ícono de la app. Se registra antes de `/:id`. |
 | GET | `/api/conversations/config/audio` | admin | Límite de grabación del tenant del token: `{ maxDuracionSegundos, maxBytes }`, ya con defaults y topes aplicados (HU-OMNI-07). |
 | POST | `/api/messages/:id/report` | admin | Reporta una respuesta de Sofi (MOB-07, Google Play). Body `{ reason: 'offensive' \| 'incorrect', comment? }` (`comment` ≤ 500). `201` con el `MessageReportDTO`; si la misma persona ya lo había reportado, `200` con el reporte existente. Mensaje de otro tenant o inexistente → `404`; mensaje que no escribió la IA (`sender !== 'bot'`) → `422`. |
 | GET | `/api/message-reports` | admin | Reportes del tenant, del más nuevo al más viejo: `?status=open\|reviewed&page&limit` (máx. 100) → `Paginated<MessageReportDTO>` con el texto del mensaje, el nombre del contacto, quién reportó y quién revisó. Los tres roles de empresa (ADR 0018). |
