@@ -15,6 +15,7 @@ import {
   listConversations,
   markRead,
   getConfigAudio,
+  countAssignedUnread,
   replyAudioMessage,
   replyMediaMessage,
   replyMessage,
@@ -130,6 +131,12 @@ export const replyAudioController: RequestHandler = async (req, res) => {
 export const getConfigAudioController: RequestHandler = async (req, res) => {
   const tenantId = req.user!.tenantId!.toString();
   res.json(await getConfigAudio(tenantId));
+};
+
+/** MOB-08: badge of the mobile app icon, for the token's user. */
+export const unreadCountController: RequestHandler = async (req, res) => {
+  const tenantId = req.user!.tenantId!.toString();
+  res.json({ assignedUnread: await countAssignedUnread(tenantId, req.user!.sub) });
 };
 
 export const markReadController: RequestHandler = async (req, res) => {

@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { describe, it, expect, vi } from 'vitest';
 import { Types } from 'mongoose';
 import { Tenant } from '../features/tenant/tenant.model.js';
+import { Cliente } from '../features/cliente/cliente.model.js';
 import { enableTenantForTest } from '../features/billing/billing.test-helpers.js';
 import { listUserTokens, registerDevice } from '../features/devices/device.service.js';
 import type { IPushProvider, IPushSendResult } from '../integrations/push/push-provider.interface.js';
@@ -52,7 +53,38 @@ describe('processPushSendJob', () => {
     expect(provider.send).toHaveBeenCalledTimes(1);
     const [tokens, payload] = provider.send.mock.calls[0] as [string[], Record<string, unknown>];
     expect([...tokens].sort()).toEqual([t1, t2].sort());
-    expect(payload).toEqual({ type: 'message.new', conversationId });
+    expect(payload).toEqual({ type: 'message.new', conversationId, badge: 0 });
+  });
+
+  it('sends the badge: conversations assigned to the user with unread messages, in the job tenant only (MOB-08)', async () => {
+    const tenantId = await tenant();
+    const otherTenant = await tenant();
+    const userId = new Types.ObjectId();
+    await device(tenantId, userId.toString());
+    const cliente = (tid: string, telefono: string, noLeidos: number): Record<string, unknown> => ({
+      tenantId: tid,
+      asesorId: userId,
+      canalOrigen: 'whatsapp',
+      metaUserId: telefono,
+      telefono,
+      noLeidos,
+    });
+    await Cliente.create([
+      cliente(tenantId, '573000000001', 2),
+      cliente(tenantId, '573000000002', 1),
+      cliente(tenantId, '573000000003', 0),
+      cliente(otherTenant, '573000000004', 5),
+    ]);
+    const provider = fakeProvider();
+
+    await processPushSendJob(
+      { tenantId, userId: userId.toString(), payload: { type: 'conversation.assigned', conversationId } },
+      provider,
+      vi.fn(),
+    );
+
+    const [, payload] = provider.send.mock.calls[0] as [string[], Record<string, unknown>];
+    expect(payload).toEqual({ type: 'conversation.assigned', conversationId, badge: 2 });
   });
 
   it('deletes tokens reported as unregistered and schedules the receipts of the accepted ones', async () => {

@@ -1,6 +1,7 @@
 import { PUSH_JOB_OPTS, PUSH_RECEIPTS_DELAY_MS, PUSH_RECEIPTS_JOB, pushQueue } from '../config/queues.js';
 import { listUserTokens, removeTokens } from '../features/devices/device.service.js';
 import { isTenantEnabled } from '../features/billing/tenant-enablement.service.js';
+import { countAssignedUnread } from '../features/conversation/conversation.service.js';
 import type { IPushProvider } from '../integrations/push/push-provider.interface.js';
 import type { PushReceiptsJobData, PushSendJobData } from '../services/push/push.enqueue.js';
 import { logger } from '../utils/logger.js';
@@ -31,7 +32,9 @@ export async function processPushSendJob(
   const tokens = await listUserTokens(tenantId, userId);
   if (tokens.length === 0) return;
 
-  const result = await provider.send(tokens, payload);
+  // MOB-08 D6: the badge travels with the push, counted for this user inside the job's tenant.
+  const badge = await countAssignedUnread(tenantId, userId);
+  const result = await provider.send(tokens, { ...payload, badge });
   await removeTokens(tenantId, result.invalidTokens);
   if (result.invalidTokens.length > 0) {
     logger.info('Push: tokens no registrados eliminados', { count: result.invalidTokens.length });

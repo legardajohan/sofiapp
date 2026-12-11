@@ -1,5 +1,5 @@
 import { env } from '../../config/env.js';
-import { PUSH_MESSAGES, PUSH_TITLE } from './push.messages.js';
+import { PUSH_CHANNEL_OF, PUSH_MESSAGES, PUSH_TITLE } from './push.messages.js';
 import type {
   IPushPayload,
   IPushProvider,
@@ -75,6 +75,8 @@ export function createExpoPushProvider(fetchFn: FetchFn = fetch): IPushProvider 
           title: PUSH_TITLE,
           body: PUSH_MESSAGES[payload.type],
           data: { type: payload.type, conversationId: payload.conversationId },
+          channelId: PUSH_CHANNEL_OF[payload.type],
+          ...(payload.badge === undefined ? {} : { badge: payload.badge }),
           sound: 'default',
           priority: 'high',
         }));

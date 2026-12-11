@@ -26,6 +26,7 @@ import {
   summarySchema,
   tagsSchema,
   threadSchema,
+  unreadCountSchema,
 } from './conversation.validation.js';
 import {
   aplicarSemaforoController,
@@ -43,6 +44,7 @@ import {
   replyMediaController,
   setIaController,
   setTagsController,
+  unreadCountController,
 } from './conversation.controller.js';
 
 const router = Router();
@@ -57,6 +59,20 @@ router.get(
   bandejaRoles,
   validate(listConversationsSchema),
   asyncHandler(listConversationsController),
+);
+
+/**
+ * Conversations assigned to the caller with unread messages: the mobile app badge (MOB-08). Before
+ * any `/:id`, so `unread-count` is never read as a conversation id.
+ */
+router.get(
+  '/unread-count',
+  authenticateJWT,
+  requireTenant,
+  requireCurrentSubscription,
+  bandejaRoles,
+  validate(unreadCountSchema),
+  asyncHandler(unreadCountController),
 );
 
 /**

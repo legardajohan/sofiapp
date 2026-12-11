@@ -14,6 +14,11 @@ export type PushEventType = (typeof PUSH_EVENT_TYPES)[number];
 export interface IPushPayload {
   type: PushEventType;
   conversationId: string;
+  /**
+   * App icon badge (MOB-08): conversations assigned to the recipient with unread messages. A number,
+   * not personal data. Set by the worker right before sending, never stored in the job.
+   */
+  badge?: number;
 }
 
 export interface IPushTicket {
