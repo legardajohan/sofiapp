@@ -30,6 +30,7 @@ export type {
   InboxEventName,
   InboxRealtimeEvent,
   AudioConfigDTO,
+  UnreadCountDTO,
   TemplateHeaderFormat,
   ApprovedTemplateDTO,
   TemplatePage,

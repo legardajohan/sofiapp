@@ -301,3 +301,11 @@ export interface MessageReportDTO {
   reviewedAt: string | null;
   createdAt: string;
 }
+
+/**
+ * `GET /api/conversations/unread-count` (MOB-08): conversations assigned to the token's user with
+ * unread messages. Drives the badge of the mobile app icon.
+ */
+export interface UnreadCountDTO {
+  assignedUnread: number;
+}
