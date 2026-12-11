@@ -25,6 +25,16 @@ export interface BearerTransportOptions extends BaseTransportOptions {
   tokenStore: TokenStore;
 }
 
+/** The mobile transport, plus a way to renew the access token outside a request (MOB-06 D7). */
+export interface BearerTransport extends HttpTransport {
+  /**
+   * Renews the session now, sharing the single in-flight refresh with any failing request. Returns
+   * the new access token, or `null` when the API refused the refresh: the session is over and the
+   * `session-ended` event was already emitted. Network trouble or a 5xx rejects and keeps the tokens.
+   */
+  refreshAccessToken(): Promise<string | null>;
+}
+
 const REFRESH_PATH = '/auth/mobile/refresh';
 
 type RefreshOutcome = { ok: true } | { ok: false; status: number; data: unknown };
@@ -34,7 +44,7 @@ type RefreshOutcome = { ok: true } | { ok: false; status: number; data: unknown 
  * for every request that failed at the same time (MOB-01 has no grace window: two refreshes with the
  * same token revoke the whole family), stores the new pair and retries each request once.
  */
-export function createBearerTransport(options: BearerTransportOptions): HttpTransport {
+export function createBearerTransport(options: BearerTransportOptions): BearerTransport {
   const { tokenStore } = options;
   let refreshing: Promise<RefreshOutcome> | null = null;
 
@@ -77,6 +87,16 @@ export function createBearerTransport(options: BearerTransportOptions): HttpTran
   }
 
   return {
+    async refreshAccessToken(): Promise<string | null> {
+      const outcome = await refreshOnce();
+      if (outcome.ok) return tokenStore.getAccessToken();
+      if (outcome.status === 401 || outcome.status === 400) {
+        await endSession(outcome.data);
+        return null;
+      }
+      throw createApiError(outcome.status, outcome.data);
+    },
+
     async request<T>(req: HttpRequest): Promise<T> {
       if (req.authenticated === false) return settle<T>(options, await send(req));
 

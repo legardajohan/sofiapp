@@ -200,3 +200,40 @@ describe('BearerTransport', () => {
     expect(events).toEqual([{ type: 'access-unavailable', code: 'SUBSCRIPTION_REQUIRED' }]);
   });
 });
+
+describe('BearerTransport.refreshAccessToken (MOB-06 D7)', () => {
+  it('renews once for simultaneous callers and returns the new access token', async () => {
+    const { fetch, calls } = api();
+    const store = memoryStore('access-1', 'refresh-1');
+    const { transport } = transportFor(fetch, store);
+
+    const tokens = await Promise.all([
+      transport.refreshAccessToken(),
+      transport.refreshAccessToken(),
+      transport.request({ method: 'GET', path: '/a' }).then(() => 'request'),
+    ]);
+
+    expect(tokens).toEqual(['access-2', 'access-2', 'request']);
+    expect(calls.filter(isRefresh)).toHaveLength(1);
+  });
+
+  it('a refused refresh ends the session and returns null', async () => {
+    const { fetch } = api(401);
+    const store = memoryStore('access-1', 'refresh-1');
+    const { transport, events } = transportFor(fetch, store);
+
+    expect(await transport.refreshAccessToken()).toBeNull();
+    expect(store.cleared).toBe(1);
+    expect(events).toEqual([{ type: 'session-ended', reason: 'expired' }]);
+  });
+
+  it('a 5xx on the refresh rejects and keeps the tokens', async () => {
+    const { fetch } = api(503);
+    const store = memoryStore('access-1', 'refresh-1');
+    const { transport, events } = transportFor(fetch, store);
+
+    await expect(transport.refreshAccessToken()).rejects.toSatisfy(isApiError);
+    expect(store.cleared).toBe(0);
+    expect(events).toEqual([]);
+  });
+});

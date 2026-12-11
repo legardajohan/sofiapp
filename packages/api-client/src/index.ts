@@ -1,5 +1,6 @@
 // `@sofiapp/api-client` (MOB-03, ADR 0027 D2-D3): API functions over an injectable transport.
-// No DOM, no React Native, no billing.
+// No DOM, no React Native, no billing. The inbox hooks (MOB-06) need `react` and
+// `@tanstack/react-query` as peers.
 export type {
   HttpTransport,
   HttpRequest,
@@ -14,7 +15,7 @@ export { DEFAULT_TIMEOUT_MS } from './transport.js';
 export { createCookieCsrfTransport } from './cookie-csrf.transport.js';
 export type { CookieCsrfTransportOptions } from './cookie-csrf.transport.js';
 export { createBearerTransport } from './bearer.transport.js';
-export type { BearerTransportOptions, TokenStore } from './bearer.transport.js';
+export type { BearerTransport, BearerTransportOptions, TokenStore } from './bearer.transport.js';
 export type { AccessEvent, AccessEventListener } from './access-events.js';
 export { isApiError, apiErrorMessage, createApiError } from './errors.js';
 export type { ApiError } from './errors.js';
@@ -24,3 +25,17 @@ export { createAccountApi } from './account.api.js';
 export type { AccountApi } from './account.api.js';
 export { createAppConfigApi } from './app-config.api.js';
 export type { AppConfigApi } from './app-config.api.js';
+export { createInboxApi, toQueryString, CONVERSATIONS_PAGE_SIZE, MESSAGES_PAGE_SIZE } from './inbox.api.js';
+export type { InboxApi } from './inbox.api.js';
+export { inboxKeys } from './inbox.keys.js';
+export {
+  createInboxHooks,
+  conversationsQueryOptions,
+  messagesQueryOptions,
+  threadMessages,
+  loadedConversations,
+} from './inbox.hooks.js';
+export type { InboxHooks, ConversationsData, TenantUsersResult } from './inbox.hooks.js';
+export { applyInboxEvent, replaceMessage } from './inbox.realtime.js';
+export type { ThreadData } from './inbox.realtime.js';
+export { resolveMediaUrl } from './media-url.js';
