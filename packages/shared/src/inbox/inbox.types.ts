@@ -220,3 +220,84 @@ export const INBOX_EVENT_NAMES: readonly InboxEventName[] = [
 export type InboxRealtimeEvent = {
   [K in InboxEventName]: { type: K; payload: InboxEventMap[K] };
 }[InboxEventName];
+
+// ─── Sends and conversation actions (MOB-07) ─────────────────────────────────────────────────────
+
+/** Voice note limits of the tenant (`GET /conversations/config/audio`). */
+export interface AudioConfigDTO {
+  maxDuracionSegundos: number;
+  maxBytes: number;
+}
+
+/** Header format of a WhatsApp template; only `NINGUNA`, `TEXT` and `IMAGE` can be sent today. */
+export type TemplateHeaderFormat = 'NINGUNA' | 'TEXT' | 'IMAGE' | 'VIDEO' | 'DOCUMENT';
+
+/** What a client needs to send an approved template (`GET /templates?status=APPROVED`). */
+export interface ApprovedTemplateDTO {
+  id: string;
+  name: string;
+  language: string;
+  /** Body with `{{1}}`, `{{2}}`… placeholders; `null` if Meta did not return it. */
+  cuerpo: string | null;
+  /** How many `{{n}}` the body has: one value each, in order. */
+  parametrosBody: number;
+  cabecera: TemplateHeaderFormat;
+  /** Default header image, relative to the API (`/templates/…`). */
+  imagen: { url: string } | null;
+  obsoleta: boolean;
+}
+
+/** Template list page. */
+export interface TemplatePage {
+  data: ApprovedTemplateDTO[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+/** A stage of the tenant's pipeline catalog (`GET /estados`). `key` is what `Lead.estado` stores. */
+export interface StageDTO {
+  id: string;
+  key: string;
+  label: string;
+  /** `#RRGGBB` chosen by the company: data, not a design token. */
+  color: string;
+  orden: number;
+  activo: boolean;
+}
+
+/** The part of a lead the conversation actions need. */
+export interface LeadSummaryDTO {
+  id: string;
+  nombre: string;
+  telefono: string;
+  /** `key` of a stage of the catalog. */
+  estado: string;
+}
+
+export interface CreateLeadBody {
+  clienteId: string;
+  nombre: string;
+  telefono: string;
+}
+
+export type MessageReportReasonDTO = 'offensive' | 'incorrect';
+export type MessageReportStatusDTO = 'open' | 'reviewed';
+
+/** A report of an AI message, as the administrator reviews it (MOB-07). */
+export interface MessageReportDTO {
+  id: string;
+  messageId: string;
+  /** Conversation (`Cliente`) the message belongs to, to open it from the list. */
+  clienteId: string;
+  contactName: string | null;
+  /** Text of the reported message; `null` if it no longer exists. */
+  messageText: string | null;
+  reason: MessageReportReasonDTO;
+  comment: string | null;
+  status: MessageReportStatusDTO;
+  reportedBy: { id: string; nombre: string | null };
+  reviewedBy: { id: string; nombre: string | null } | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}

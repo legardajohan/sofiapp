@@ -29,6 +29,39 @@ export type {
   InboxEventMap,
   InboxEventName,
   InboxRealtimeEvent,
+  AudioConfigDTO,
+  TemplateHeaderFormat,
+  ApprovedTemplateDTO,
+  TemplatePage,
+  StageDTO,
+  LeadSummaryDTO,
+  CreateLeadBody,
+  MessageReportReasonDTO,
+  MessageReportStatusDTO,
+  MessageReportDTO,
 } from './inbox.types.js';
-export { conversationListQuerySchema, threadQuerySchema } from './inbox.schemas.js';
-export type { ConversationListQuery, ThreadQueryParams } from './inbox.schemas.js';
+export {
+  conversationListQuerySchema,
+  threadQuerySchema,
+  replyBodySchema,
+  tagsBodySchema,
+  assignBodySchema,
+  templateSendBodySchema,
+  MESSAGE_REPORT_REASONS,
+  MESSAGE_REPORT_STATUSES,
+  messageReportBodySchema,
+  idempotencyKeySchema,
+} from './inbox.schemas.js';
+export type {
+  ConversationListQuery,
+  ThreadQueryParams,
+  ReplyBody,
+  TagsBody,
+  AssignBody,
+  TemplateSendBody,
+  MessageReportBody,
+  MessageReportReason,
+  MessageReportStatus,
+} from './inbox.schemas.js';
+export { ATTACHMENT_KINDS, ACCEPTED_MIMES, MEDIA_LIMITS, VOICE_NOTE_MIME } from './media-limits.js';
+export type { AttachmentKind } from './media-limits.js';

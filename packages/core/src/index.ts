@@ -31,3 +31,5 @@ export type { IGroupableUser, UserSection, GroupOption, UserRoleFilter } from '.
 export { compareVersions, isBelowMinimum } from './version.js';
 export { formatFileSize, formatDuration, fileFormatLabel, hasFile, linkDomain } from './media.js';
 export { COMMERCIAL_STATUS_LABEL } from './commercial-status.js';
+export { classifyFile, validateFile } from './file-validation.js';
+export type { FileLike, FileValidation } from './file-validation.js';
