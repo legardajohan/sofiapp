@@ -18,7 +18,7 @@ function toNotificationResponse(doc: INotificationDocument): INotificationRespon
   return {
     id: doc._id.toString(),
     tipo: doc.tipo,
-    conversacionId: doc.conversacionId.toString(),
+    conversacionId: doc.conversacionId?.toString() ?? null,
     clienteResumen: doc.clienteResumen,
     actorId: doc.actorId?.toString() ?? null,
     actorNombre: doc.actorNombre,

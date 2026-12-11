@@ -20,6 +20,7 @@ import type {
   SetUserEstadoBody,
   UpdateUserBody,
 } from './user.validation.js';
+import { dismissDeletionRequest, listPendingDeletionRequests } from './user.deletion-requests.js';
 
 function actorDe(req: Parameters<RequestHandler>[0]): UserActor {
   const { sub, rol, rolEmpresa } = req.user!;
@@ -96,4 +97,15 @@ export const deleteUserController: RequestHandler = async (req, res) => {
 export const cupoUsuariosController: RequestHandler = async (req, res) => {
   const tenantId = req.user!.tenantId!.toString();
   res.status(200).json(await getCupoUsuarios(tenantId));
+};
+
+// MOB-05 D2: deletion requests made from the mobile app.
+export const listDeletionRequestsController: RequestHandler = async (req, res) => {
+  const tenantId = req.user!.tenantId!.toString();
+  res.status(200).json(await listPendingDeletionRequests(tenantId));
+};
+
+export const dismissDeletionRequestController: RequestHandler = async (req, res) => {
+  const tenantId = req.user!.tenantId!.toString();
+  res.status(200).json(await dismissDeletionRequest(tenantId, req.user!.sub, req.params['id'] as string));
 };

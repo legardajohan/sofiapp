@@ -64,6 +64,8 @@ import campaignRoutes from './features/campaign/campaign.routes.js';
 import mediaRoutes from './features/media/media.routes.js';
 import notificationRoutes from './features/notification/notification.routes.js';
 import deviceRoutes from './features/devices/device.routes.js';
+import appConfigRoutes from './features/app-config/app-config.routes.js';
+import accountRoutes from './features/account/account.routes.js';
 import sendWindowRoutes from './features/send-window/send-window.routes.js';
 import { suscribirInvalidacionVentana } from './features/send-window/send-window.service.js';
 
@@ -156,6 +158,9 @@ app.use('/api/sandbox', sandboxRoutes);
 app.use('/api/campaigns', campaignRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/devices', deviceRoutes);
+// MOB-05: public config of the mobile app and the caller's own account.
+app.use('/api/app', appConfigRoutes);
+app.use('/api/account', accountRoutes);
 app.use('/api/reports', reportsRoutes);
 app.use('/api/send-window', sendWindowRoutes);
 app.use('/api/activity', activityRoutes);

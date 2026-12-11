@@ -29,6 +29,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import {
+  isAdministrator,
   isCoordinator,
   canGrantAdminPermission,
   COMPANY_ROLE_LABEL,
@@ -41,6 +42,7 @@ import { ChangeOwnPasswordDialog } from '../components/ChangeOwnPasswordDialog.j
 import { ChangeRoleDialog, type CambioRolPendiente } from '../components/ChangeRoleDialog.js';
 import { CupoUsuarios } from '../components/CupoUsuarios.js';
 import { DeactivateUserDialog } from '../components/DeactivateUserDialog.js';
+import { DeletionRequestsCard } from '../components/DeletionRequestsCard.js';
 import { ResetPasswordDialog } from '../components/ResetPasswordDialog.js';
 import { UserFormSheet } from '../components/UserFormSheet.js';
 import {
@@ -48,6 +50,8 @@ import {
   useCreateUser,
   useCupoUsuarios,
   useDeleteUser,
+  useDeletionRequests,
+  useDismissDeletionRequest,
   useManageUsers,
   useResetUserPassword,
   useSetUserEstado,
@@ -139,6 +143,9 @@ export function UsersPage(): React.ReactElement {
   );
 
   const { data: cupo } = useCupoUsuarios();
+  // MOB-05: only administrators see and resolve deletion requests made from the app.
+  const { data: deletionRequests } = useDeletionRequests(isAdministrator(yo));
+  const dismissRequest = useDismissDeletionRequest();
 
   const crear = useCreateUser();
   const actualizar = useUpdateUser();
@@ -303,6 +310,17 @@ export function UsersPage(): React.ReactElement {
           {etiquetaCrear}
         </Button>
       </header>
+
+      <DeletionRequestsCard
+        requests={deletionRequests ?? []}
+        canDelete={(userId) => (activos ?? []).some((u) => u.id === userId)}
+        onDelete={(userId) => {
+          const user = (activos ?? []).find((u) => u.id === userId);
+          if (user) pedirEliminar(user);
+        }}
+        onDismiss={(id) => dismissRequest.mutate(id)}
+        dismissing={dismissRequest.isPending}
+      />
 
       <CupoUsuarios cupo={cupo} />
 

@@ -1,0 +1,41 @@
+import {
+  createAccountApi,
+  createAppConfigApi,
+  createAuthApi,
+  createBearerTransport,
+  type AccessEvent,
+  type FetchLike,
+} from '@sofiapp/api-client';
+import { getApiUrl } from '@/config/env';
+import { queryClient } from '@/lib/query-client';
+import { secureTokenStore } from '@/session/secure-token-store';
+import { useSessionStore } from '@/session/session.store';
+
+// The single HTTP client of the app (apps/mobile/CLAUDE.md §5.1): no loose `fetch` in screens.
+
+/**
+ * What the transport reports about access (ADR 0027 D7, MOB-05 D6). A revoked session, a deactivated
+ * user and a company that is not enabled all look the same: the access-unavailable screen. Only a
+ * plain expired session goes back to the login.
+ */
+export function handleAccessEvent(event: AccessEvent): void {
+  const session = useSessionStore.getState();
+  if (event.type === 'access-unavailable' || event.reason === 'revoked') {
+    session.setStatus('access-unavailable');
+    return;
+  }
+  queryClient.clear();
+  session.signedOut();
+}
+
+const transport = createBearerTransport({
+  baseUrl: getApiUrl(),
+  // The transport passes a real `AbortController.signal`; `FetchLike` only types the part it uses.
+  fetch: fetch as unknown as FetchLike,
+  tokenStore: secureTokenStore,
+  onAccessEvent: handleAccessEvent,
+});
+
+export const authApi = createAuthApi(transport);
+export const accountApi = createAccountApi(transport);
+export const appConfigApi = createAppConfigApi(transport);

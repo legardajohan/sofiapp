@@ -1,5 +1,6 @@
 import { authApi } from '../../api/auth-client.js';
 import { apiClient } from '@/api/apiClient';
+import type { IDeletionRequest, IDeletionRequestListItem } from '@sofiapp/shared/account';
 import type {
   CupoUsuarios,
   DeleteUserPayload,
@@ -68,4 +69,16 @@ export async function fetchCupoUsuarios(): Promise<CupoUsuarios> {
 export function changeOwnPassword(actual: string, nueva: string): Promise<void> {
   // MOB-03: auth and session go through `@sofiapp/api-client`.
   return authApi.changeOwnPassword({ actual, nueva });
+}
+
+// ── MOB-05: account deletion requests made from the mobile app (administrators only) ───────────
+
+export async function fetchDeletionRequests(): Promise<IDeletionRequestListItem[]> {
+  const { data } = await apiClient.get<IDeletionRequestListItem[]>('/users/deletion-requests');
+  return data;
+}
+
+export async function dismissDeletionRequest(id: string): Promise<IDeletionRequest> {
+  const { data } = await apiClient.patch<IDeletionRequest>(`/users/deletion-requests/${id}/dismiss`);
+  return data;
 }

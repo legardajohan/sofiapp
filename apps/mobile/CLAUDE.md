@@ -5,8 +5,9 @@
 > idioma). Decisión de arquitectura: `docs/adr/0027-estrategia-movil.md`. Ruta de specs:
 > `docs/plans/07-app-movil.md`. Reglas de tiendas: `docs/plans/02-movil.md`.
 >
-> Estado: base creada en **MOB-04** (Expo SDK 58, expo-router, NativeWind, pantalla de muestra). El
-> login llega en MOB-05.
+> Estado: base creada en **MOB-04** (Expo SDK 58, expo-router, NativeWind). **MOB-05**: login,
+> restauración de sesión, rutas protegidas, acceso no disponible, versión mínima, aviso de IA y
+> ajustes con borrado de cuenta. La bandeja real llega en MOB-06.
 
 ## 1. Qué es y para quién
 
@@ -48,13 +49,22 @@ CI de MOB-04 falla si aparece. Los avisos de pago viven en la web (banner de HU-
 
 Ante empresa no habilitada (402 `SUBSCRIPTION_REQUIRED`, constante `SUBSCRIPTION_REQUIRED_CODE` de
 `@sofiapp/shared/auth`, o `subscriptionRequired: true` en `/auth/me`; ADR 0025), usuario desactivado
-o sesión revocada, se muestra **siempre** la misma pantalla:
+o sesión revocada (`401` con `code: 'SESSION_REVOKED'`, `SESSION_REVOKED_CODE`, MOB-05), se muestra
+**siempre** la misma pantalla:
 
 > «Tu acceso no está disponible. Contacta al administrador de tu empresa.»
 
 Con un único botón, «Cerrar sesión». Sin enlaces, sin precios, sin mencionar la web. **Nunca** se
 muestra el `message` del 402: habla del plan. Sin plan, plan vencido y empresa suspendida se ven
-igual en el móvil.
+igual en el móvil. Una sesión solo **vencida** (refresh sin código) no es esto: vuelve al login.
+
+**Rutas (MOB-05).** `app/_layout.tsx` decide qué pantallas son alcanzables con `Stack.Protected`
+según `status` de `useSessionStore` (`src/session/session.store.ts`): `booting`/`offline` →
+`starting`, `update-required`, `access-unavailable`, `signed-out` → `(auth)`, `needs-ai-consent` y
+`signed-in` → `(app)`. Ninguna pantalla navega por su cuenta para cambiar de estado: llama a las
+acciones de `src/session/session-actions.ts` (`bootstrap`, `signIn`, `signOut`,
+`acceptAiDisclosure`) y el layout redirige. Si cambias el texto del aviso de IA, sube
+`AI_DISCLOSURE_VERSION` en `@sofiapp/shared/account`.
 
 ## 5. Datos y API
 
@@ -127,8 +137,8 @@ español, de «tú».
 | `pnpm --filter @sofiapp/mobile test` | Jest (`jest-expo` + React Native Testing Library) y los tests de los dos scripts |
 | `pnpm --filter @sofiapp/mobile tokens` | Regenera `global.css` y `tokens.generated.ts` desde la web |
 
-Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E) llega con las pantallas
-reales. En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
+Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E): `apps/mobile/.maestro/` (MOB-05:
+`login-logout.yaml`, se corre a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
 
 **Dev build, no Expo Go.** Hace falta Android Studio con un emulador (o un teléfono con depuración
 USB) y JDK 17 para `android`; iOS se compila en la nube con
