@@ -89,7 +89,7 @@ visuales. Una sola app pública y gratuita para todas las empresas: el token dec
 | 6 | **MOB-06** | `/sdd-spec-quick` | Bandeja e hilo en lectura con tiempo real | MOB-02, MOB-05 |
 | 7 | **MOB-07** | `/sdd-spec` | Envío de mensajes, archivos, voz y plantillas; acciones de la conversación (implementado, `docs/specs/MOB-07-envio-acciones-movil/`) | MOB-06 |
 | 8 | **MOB-08** | `/sdd-spec` | Notificaciones push de extremo a extremo y observabilidad (implementado, `docs/specs/MOB-08-push-observabilidad/`) | MOB-02, MOB-07 |
-| 9 | **MOB-10** | `/sdd-spec` | Navegación por pestañas y roles, campana de notificaciones, latido de actividad y Ajustes | MOB-08 |
+| 9 | **MOB-10** | `/sdd-spec` | Navegación por pestañas y roles, campana de notificaciones, latido de actividad y Ajustes (implementado, `docs/specs/MOB-10-navegacion-campana-ajustes/`) | MOB-08 |
 | 10 | **MOB-11** | `/sdd-spec` | Conversación completa: Sofi on/off, intención y semáforo, banners, reintentar media | MOB-10 |
 | 11 | **MOB-12** | `/sdd-spec` | Ficha de contacto: datos, datos sensibles, extracción y resumen con IA, notas-pendiente, historial | MOB-11 |
 | 12 | **MOB-13** | `/sdd-spec` | Organizador y recordatorios (con push de vencimiento) | MOB-12 |
@@ -605,8 +605,13 @@ MOB-08 y MOB-10 a MOB-19 (la primera versión sale con todo, §5.2).
 filtra sus entradas con las constantes de `@sofiapp/core/roles`, como `nav-config.ts` de la web.
 Campana con lista, no leídas, marcar una o todas, tiempo real y toque que abre la conversación (o
 Usuarios para una solicitud de borrado). Latido mientras la app está en primer plano. «Cambiar mi
-contraseña» en Ajustes. Instala los módulos nativos de la ola (`@react-native-community/datetimepicker`,
-`expo-linear-gradient`) para recompilar una sola vez.
+contraseña» en Ajustes. Instala los módulos nativos de la ola (`@expo/ui` y `expo-linear-gradient`)
+para recompilar una sola vez.
+Lo que decidió la spec: pestañas de JavaScript (no nativas), pantallas provisionales para los
+módulos sin historia (cada historia reemplaza la suya y MOB-09 verifica que no quede ninguna) y un
+endpoint móvil para la contraseña (`POST /api/auth/mobile/password`), que deja el teléfono con
+sesión. La fecha y la hora de MOB-12 y MOB-13 van con `@expo/ui` en vez de
+`@react-native-community/datetimepicker` (§2 de `apps/mobile/CLAUDE.md`).
 
 **MOB-11 — Conversación completa.** Toggle de Sofi en la cabecera del hilo y filtro «Sofi activa»;
 franja de intención con «Aplicar semáforo»; avisos de traspaso y de horario de envío; «Reintentar» en
@@ -653,8 +658,8 @@ revisado».
 - **Sin conexión:** las lecturas muestran la última caché; solo los envíos de mensajes se encolan
   (MOB-07); las demás acciones se deshabilitan sin red.
 - **Código nativo nuevo:** `expo-notifications` y `@sentry/react-native` (MOB-08);
-  `@react-native-community/datetimepicker` y `expo-linear-gradient` (MOB-10). Dos recompilaciones del
-  dev build.
+  `@expo/ui` (fecha y hora, en lugar de `@react-native-community/datetimepicker`) y
+  `expo-linear-gradient` (MOB-10). Dos recompilaciones del dev build.
 - **Configuración externa:** Firebase (FCM v1), clave APNs, `projectId` de EAS y Sentry (DSN y token
   para source maps); la política de privacidad debe nombrar a Expo y Sentry como encargados.
 
