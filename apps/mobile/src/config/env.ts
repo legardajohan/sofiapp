@@ -9,3 +9,11 @@ export function getApiUrl(): string {
   }
   return url;
 }
+
+/**
+ * Origin of the Socket.IO gateway (MOB-06): the API URL without its `/api` prefix. The gateway lives
+ * at the server root, next to the REST API.
+ */
+export function getSocketOrigin(): string {
+  return getApiUrl().replace(/\/+$/, '').replace(/\/api$/, '');
+}

@@ -436,7 +436,9 @@ ellos; pantallas con FlashList; Socket.IO con token y reconexión; `focusManager
 `onlineManager` ↔ NetInfo.
 
 ### Criterios de aceptación
-- La bandeja muestra solo lo que el rol puede ver (reglas del backend), con filtros y paginación.
+- La bandeja muestra lo que el backend devuelve al usuario, con filtros y paginación. Hoy todo
+  usuario de empresa ve todo el tenant (la visibilidad por equipo se canceló en AUTH-06); el móvil
+  solo cambia la vista inicial: «Mías» para el asesor, «Todas» para los demás (spec MOB-06 D1).
 - El hilo muestra texto, imagen, video, documento y nota de voz con URL firmadas.
 - Un mensaje nuevo aparece en vivo; al volver a primer plano se refresca todo.
 - Sin red se muestra un estado offline claro.

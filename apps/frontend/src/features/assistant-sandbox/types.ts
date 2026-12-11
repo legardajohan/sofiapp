@@ -1,4 +1,4 @@
-import type { MessageDTO } from '../inbox/types.js';
+import type { MessageDTO } from '@sofiapp/shared/inbox';
 
 /** Lo que el sistema hizo durante la prueba. Espejo de `SandboxEfecto` del backend (HU-IA-08). */
 export type SandboxEfecto =

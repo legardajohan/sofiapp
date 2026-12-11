@@ -134,6 +134,12 @@ cerrado.
   `SUBSCRIPTION_REQUIRED` (`notifySubscriptionRequired()`, nunca cierra la sesión). La convivencia
   es temporal y por feature: un feature usa uno u otro, nunca ambos. Los errores de los extraídos
   son `ApiError` (`isApiError`, `apiErrorMessage` de `@sofiapp/api-client`), no `AxiosError`.
+- **Bandeja (MOB-06):** la lectura (lista, hilo, marcar leída, `fetchTags`, `fetchTenantUsers*`) va
+  por `src/api/inbox-client.ts` (`inboxApi`, `inboxHooks` de `@sofiapp/api-client`, el mismo código
+  que el móvil); el envío y las acciones de la conversación siguen en axios hasta MOB-07. Las claves
+  siguen siendo `['conversations', …]` y `['thread', id]`, pero ahora son **`InfiniteData`**: quien
+  escriba en esa caché con `setQueryData` debe recorrer `pages` (ver `applyInboxEvent`).
+  `useInboxRealtime` delega en `applyInboxEvent`.
 - La lógica compartida con el móvil (roles, formato, moneda, agenda, grupos de usuarios) se importa
   de `@sofiapp/core`, no de `src/lib/`. Guía de extracción: `apps/mobile/CLAUDE.md` §6.
 - **El JWT viaja en una cookie `httpOnly`** que el navegador envía solo (`withCredentials: true`).

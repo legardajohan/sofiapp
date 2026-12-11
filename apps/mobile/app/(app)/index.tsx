@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
-import { InboxPlaceholderScreen } from '@/screens/inbox-placeholder-screen';
+import { InboxScreen } from '@/inbox/inbox-screen';
 
 export default function Inbox(): ReactElement {
-  return <InboxPlaceholderScreen />;
+  return <InboxScreen />;
 }

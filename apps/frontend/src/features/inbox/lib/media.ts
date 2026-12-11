@@ -1,3 +1,4 @@
+import { fileFormatLabel, formatFileSize, hasFile } from '@sofiapp/core';
 import { apiUrl } from '@/api/apiClient';
 import type { TipoMensaje } from '../types.js';
 
@@ -85,39 +86,12 @@ export function validarArchivo(file: File): ResultadoValidacion {
   return { ok: true, tipo };
 }
 
-const UNIDADES = ['B', 'KB', 'MB', 'GB'] as const;
-
-export function formatearTamano(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-
-  let valor = bytes;
-  let i = 0;
-  while (valor >= 1024 && i < UNIDADES.length - 1) {
-    valor /= 1024;
-    i += 1;
-  }
-  // Un decimal solo por debajo de 10: "1.4 MB" informa, "13.7 MB" es ruido.
-  return `${valor < 10 ? valor.toFixed(1) : Math.round(valor)} ${UNIDADES[i]}`;
-}
+// MOB-06: size and format label are shared with the mobile app (`@sofiapp/core`); the web keeps
+// its names so the components do not change.
+export const formatearTamano: (bytes: number) => string = formatFileSize;
 
 /** Etiqueta corta del formato, para la tarjeta de documento. Lo que el asesor reconoce de un vistazo. */
-export function etiquetaFormato(mimeType: string, nombreArchivo: string | null): string {
-  const porExtension = nombreArchivo?.split('.').pop()?.toUpperCase();
-  if (porExtension && porExtension.length <= 4 && porExtension !== nombreArchivo?.toUpperCase()) {
-    return porExtension;
-  }
-
-  const mapa: Record<string, string> = {
-    'application/pdf': 'PDF',
-    'application/msword': 'DOC',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'DOCX',
-    'application/vnd.ms-excel': 'XLS',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'XLSX',
-    'text/plain': 'TXT',
-    'text/csv': 'CSV',
-  };
-  return mapa[mimeType] ?? 'Archivo';
-}
+export const etiquetaFormato: (mimeType: string, nombreArchivo: string | null) => string = fileFormatLabel;
 
 /** Dominio legible de una URL, sin `www.`. Devuelve `null` si la URL no se puede interpretar. */
 export function dominioDe(url: string): string | null {
@@ -130,7 +104,7 @@ export function dominioDe(url: string): string | null {
 
 /** Tipos de mensaje que se renderizan con un archivo en el hilo. */
 export function llevaArchivo(tipo: TipoMensaje): boolean {
-  return tipo === 'imagen' || tipo === 'video' || tipo === 'audio' || tipo === 'documento' || tipo === 'sticker';
+  return hasFile(tipo);
 }
 
 /**

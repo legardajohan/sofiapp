@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { threadMessages } from '@sofiapp/api-client';
+import { inboxHooks } from '@/api/inbox-client';
 import { toast } from 'sonner';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   fetchConfigAudio,
-  fetchThread,
   markConversationRead,
   reintentarMedia,
   sendAudioReply,
@@ -16,12 +17,32 @@ import { STATUS_KEY } from '@/features/send-window/hooks/useSendWindowStatus.js'
 import { aperturaDeVentanaCerrada, textoReapertura } from '@/features/send-window/lib/ventana-cerrada.js';
 import type { ConfigAudioDTO, MessageDTO, Paginated } from '../types.js';
 
-export function useThread(conversationId: string | null) {
-  return useQuery<Paginated<MessageDTO>>({
-    queryKey: ['thread', conversationId],
-    queryFn: () => fetchThread(conversationId as string),
-    enabled: !!conversationId,
-  });
+export interface ThreadQueryResult {
+  /** The loaded messages, oldest to newest, in the `Paginated` shape the thread view reads. */
+  data: Paginated<MessageDTO> | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  error: unknown;
+  refetch: () => Promise<unknown>;
+}
+
+/**
+ * The thread (MOB-06: the shared hook from `@sofiapp/api-client`, paged backwards with `before`).
+ * The web still loads only the newest page, so nothing changes on screen.
+ */
+export function useThread(conversationId: string | null): ThreadQueryResult {
+  const query = inboxHooks.useMessages(conversationId);
+  const data = useMemo<Paginated<MessageDTO> | undefined>(() => {
+    const newest = query.data?.pages[0];
+    return newest ? { ...newest, data: threadMessages(query.data) } : undefined;
+  }, [query.data]);
+  return {
+    data,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    error: query.error,
+    refetch: query.refetch,
+  };
 }
 
 /**

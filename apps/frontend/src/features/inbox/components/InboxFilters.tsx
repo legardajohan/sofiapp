@@ -1,3 +1,4 @@
+import { COMMERCIAL_STATUS_LABEL } from '@sofiapp/core';
 import { cn } from '@/lib/utils';
 import {
   Select,
@@ -18,13 +19,8 @@ const FILTERS: { key: FiltroBandeja; label: string }[] = [
   { key: 'sofi', label: 'Sofi activa' },
 ];
 
-const ESTADO_LABEL: Record<EstadoComercial, string> = {
-  nuevo: 'Nuevo',
-  en_gestion: 'En gestión',
-  pago_pendiente: 'Pago pendiente',
-  pagado: 'Pagado',
-  perdido: 'Perdido',
-};
+// MOB-06: same labels as the mobile filters.
+const ESTADO_LABEL: Readonly<Record<EstadoComercial, string>> = COMMERCIAL_STATUS_LABEL;
 
 const TODOS = '__todos__';
 // Coincide con el literal que espera el backend (`?asignadoA=sin_asignar`) — no es un sentinel de UI.

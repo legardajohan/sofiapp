@@ -1,5 +1,6 @@
 import type { Server as HttpServer } from 'http';
 import { Server, type Socket } from 'socket.io';
+import { SOCKET_ERROR_CODES, type SocketErrorCode } from '@sofiapp/shared/auth';
 import { env } from '../config/env.js';
 import { isTokenRevoked } from '../features/auth/session.service.js';
 import { verifyAccessToken } from '../features/auth/access-token.js';
@@ -45,6 +46,14 @@ export function readHandshakeToken(socket: Pick<Socket, 'handshake'>): string | 
 }
 
 /**
+ * A handshake rejection: the Spanish message as before plus `data.code` (MOB-06 D7), which Socket.IO
+ * forwards to the client's `connect_error`. The mobile app decides by the code, never by the text.
+ */
+export function rejection(message: string, code: SocketErrorCode): Error {
+  return Object.assign(new Error(message), { data: { code } });
+}
+
+/**
  * Crea el gateway Socket.IO sobre el servidor HTTP del proceso web. Autentica cada conexión
  * con el mismo JWT que las rutas REST (`auth.token` del móvil o cookie `token` de la web) y une el socket **solo** a los rooms
  * de su propio `tenantId` y `asesorId`. Un socket nunca recibe eventos de otro tenant.
@@ -57,16 +66,16 @@ export function createSocketGateway(server: HttpServer): Server {
   io.use((socket, next) => {
     const token = readHandshakeToken(socket);
     if (!token) {
-      next(new Error('No autenticado.'));
+      next(rejection('No autenticado.', SOCKET_ERROR_CODES.unauthenticated));
       return;
     }
     const claims = verifyAccessToken(token);
     if (!claims) {
-      next(new Error('Token inválido o expirado.'));
+      next(rejection('Token inválido o expirado.', SOCKET_ERROR_CODES.tokenInvalid));
       return;
     }
     if (!claims.tenantId) {
-      next(new Error('Token sin tenant.'));
+      next(rejection('Token sin tenant.', SOCKET_ERROR_CODES.unauthenticated));
       return;
     }
     const auth: SocketAuth = {
@@ -80,7 +89,7 @@ export function createSocketGateway(server: HttpServer): Server {
     isTokenRevoked(auth.tenantId, auth.sub, claims.iat)
       .then((revocado) => {
         if (revocado) {
-          next(new Error('Sesión revocada.'));
+          next(rejection('Sesión revocada.', SOCKET_ERROR_CODES.sessionRevoked));
           return;
         }
         socket.data.auth = auth;
@@ -88,7 +97,7 @@ export function createSocketGateway(server: HttpServer): Server {
       })
       .catch((err: unknown) => {
         logger.error('No se pudo comprobar la revocación del socket', { error: String(err) });
-        next(new Error('No autenticado.'));
+        next(rejection('No autenticado.', SOCKET_ERROR_CODES.unauthenticated));
       });
   });
 

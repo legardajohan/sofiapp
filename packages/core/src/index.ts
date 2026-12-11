@@ -29,3 +29,5 @@ export { deviceTimeZone, toCivilDay, fromCivilDay, isOverdue, dayLabel, schedule
 export { groupByRole, describeAssignmentTarget, groupOptions, membersOf, groupForBackend } from './user-groups.js';
 export type { IGroupableUser, UserSection, GroupOption, UserRoleFilter } from './user-groups.js';
 export { compareVersions, isBelowMinimum } from './version.js';
+export { formatFileSize, formatDuration, fileFormatLabel, hasFile, linkDomain } from './media.js';
+export { COMMERCIAL_STATUS_LABEL } from './commercial-status.js';

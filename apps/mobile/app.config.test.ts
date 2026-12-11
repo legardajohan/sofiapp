@@ -38,6 +38,16 @@ describe('app.config', () => {
     expect(configFor(undefined).ios?.bundleIdentifier).toBe('co.sofiapp.app.dev');
   });
 
+  it('ships the brand icon, adaptive icon and splash in every variant', () => {
+    for (const variant of Object.keys(VARIANTS)) {
+      const config = configFor(variant);
+      expect(config.icon).toBe('./assets/images/icon.png');
+      expect(config.android?.adaptiveIcon?.foregroundImage).toBe('./assets/images/adaptive-icon.png');
+      const splash = config.plugins?.find((p) => Array.isArray(p) && p[0] === 'expo-splash-screen');
+      expect(splash).toBeDefined();
+    }
+  });
+
   it('throws on an unknown variant', () => {
     expect(() => resolveVariant('prod')).toThrow(/Unknown APP_VARIANT "prod"/);
     expect(() => resolveVariant('toString')).toThrow(/Unknown APP_VARIANT/);

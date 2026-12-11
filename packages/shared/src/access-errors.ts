@@ -20,3 +20,16 @@ export type AccessErrorCode = typeof SUBSCRIPTION_REQUIRED_CODE;
  * the login for an expired session (ADR 0027 D7).
  */
 export const SESSION_REVOKED_CODE = 'SESSION_REVOKED' as const;
+
+/**
+ * Socket.IO handshake rejections (MOB-06 D7). The gateway sets them in `connect_error`'s `data.code`
+ * and keeps its Spanish message as is. `TOKEN_INVALID` (expired or invalid access token) tells the
+ * mobile app to refresh and reconnect; `SESSION_REVOKED` sends it to the access-unavailable screen.
+ */
+export const SOCKET_ERROR_CODES = {
+  tokenInvalid: 'TOKEN_INVALID',
+  sessionRevoked: SESSION_REVOKED_CODE,
+  unauthenticated: 'UNAUTHENTICATED',
+} as const;
+
+export type SocketErrorCode = (typeof SOCKET_ERROR_CODES)[keyof typeof SOCKET_ERROR_CODES];

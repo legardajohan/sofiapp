@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'rea
 import { Eye, EyeOff } from 'lucide-react-native';
 import { isApiError } from '@sofiapp/api-client';
 import { mobileLoginBodySchema } from '@sofiapp/shared/auth';
+import { BrandLockup } from '@/brand/brand-lockup';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -67,11 +68,17 @@ export function LoginScreen(): ReactElement {
     <Screen>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
         <ScrollView contentContainerClassName="flex-grow justify-center gap-10 py-10" keyboardShouldPersistTaps="handled">
-          <View className="gap-2">
-            <Text accessibilityRole="header" className="text-5xl font-bold tracking-tight text-primary">
-              SofiApp
+          {/* Brand block of the web login: lockup and tagline, centered. */}
+          <View className="items-center gap-3">
+            <BrandLockup width={220} />
+            <Text className="text-center text-base font-medium text-secondary-foreground">Compra fácil, vende más.</Text>
+          </View>
+
+          <View className="gap-1">
+            <Text accessibilityRole="header" className="text-xl font-semibold">
+              Iniciar sesión
             </Text>
-            <Text className="text-lg text-muted-foreground">
+            <Text className="text-base text-muted-foreground">
               Entra con el correo y la contraseña que te dio tu empresa.
             </Text>
           </View>

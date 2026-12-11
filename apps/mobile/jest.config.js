@@ -6,6 +6,7 @@ module.exports = {
   // need more than Jest's 5 s default.
   testTimeout: 20000,
   setupFiles: ['<rootDir>/jest.setup.js'],
+  setupFilesAfterEnv: ['<rootDir>/jest.after-env.js'],
   testPathIgnorePatterns: ['/node_modules/', '/.expo/'],
   transformIgnorePatterns: [
     'node_modules/(?!(\\.pnpm|((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|expo-router|nativewind|react-native-css-interop|@rn-primitives/.*|@tanstack/.*|zustand|standard-navigation))',

@@ -7,7 +7,8 @@
 >
 > Estado: base creada en **MOB-04** (Expo SDK 58, expo-router, NativeWind). **MOB-05**: login,
 > restauración de sesión, rutas protegidas, acceso no disponible, versión mínima, aviso de IA y
-> ajustes con borrado de cuenta. La bandeja real llega en MOB-06.
+> ajustes con borrado de cuenta. **MOB-06**: bandeja con filtros e hilo en lectura (FlashList, burbujas
+> por tipo de media), Socket.IO con renovación del token y aviso sin conexión. El envío llega en MOB-07.
 
 ## 1. Qué es y para quién
 
@@ -37,6 +38,18 @@ completos quedan solo en la web.
 6. **Criterio de diseño:** al crear o modificar pantallas, aplicar los criterios de las skills de
    diseño del proyecto (`emil-design-eng`, `impeccable:impeccable`, `frontend-design:frontend-design`)
    adaptados a nativo.
+7. **Marca.** El logo sale de los SVG de la web (`apps/frontend/src/assets/`), nunca de una copia
+   a mano:
+   - `src/brand/lockup-art.generated.ts` (trazos y degradados del lockup `sofiapp-lockup.svg`) se
+     **genera** con `pnpm --filter @sofiapp/mobile brand` (`scripts/sync-mobile-brand.mjs`); el
+     `lint` falla si queda desactualizado. `BrandLockup` (`src/brand/brand-lockup.tsx`) lo dibuja
+     con las mismas capas del login web: en light los colores del SVG con su sombra morada; en dark
+     el arcoíris animado de `rainbow-fill.css` con su halo difuso; el barrido de luz en ambos temas.
+     Con «reducir movimiento» nada se anima. Esos colores son del logo, no tokens de UI.
+   - Ícono, ícono adaptativo de Android y splash (`assets/images/`) son `sofiapp-v1.svg` rasterizado
+     a 1024×1024 (ícono opaco sobre blanco; los otros dos con transparencia). Si cambia el logo, se
+     vuelven a exportar y hace falta un build nativo nuevo para verlos. El fondo del splash es el
+     token `background` de cada tema, en hex en `app.config.ts`.
 
 ## 3. Cero billing
 
@@ -87,7 +100,27 @@ acciones de `src/session/session-actions.ts` (`bootstrap`, `signIn`, `signOut`,
 4. Nada de billing en `core` ni en `api-client`.
 5. Tipos y esquemas de peticiones/respuestas van a `@sofiapp/shared`; los DTOs se derivan de Zod.
 
-Hoy (MOB-03) ya están extraídos auth, sesión, roles, formato, moneda, agenda y grupos de usuarios.
+Hoy ya están extraídos auth, sesión, roles, formato, moneda, agenda y grupos de usuarios (MOB-03), y
+la lectura de la bandeja (MOB-06):
+
+- `@sofiapp/shared/inbox`: DTOs, filtros, eventos de tiempo real (`INBOX_EVENT_NAMES`) y los esquemas
+  de la query de lista y de hilo.
+- `@sofiapp/core`: `formatFileSize`, `formatDuration`, `fileFormatLabel`, `hasFile`, `linkDomain` y
+  `COMMERCIAL_STATUS_LABEL`.
+- `@sofiapp/api-client`: `createInboxApi` (lista, hilo con `before`, marcar leída, etiquetas,
+  usuarios), `createInboxHooks` (TanStack Query; `react` y `@tanstack/react-query` son
+  `peerDependencies`), `inboxKeys`, `applyInboxEvent` (qué refresca cada evento, igual en las dos
+  apps), `resolveMediaUrl` y `refreshAccessToken()` del transporte Bearer.
+
+**Tiempo real (MOB-06).** `src/realtime/socket.ts` abre el socket con `auth` como función (lee el
+token en memoria en cada reconexión). Ante `TOKEN_INVALID` renueva una vez y reconecta; ante
+`SESSION_REVOKED` o una desconexión del servidor, pantalla de acceso no disponible. `useRealtime`
+vive en `app/(app)/_layout.tsx` y solo con la sesión `signed-in`. Al reconectar o volver a primer
+plano se invalidan la bandeja y el hilo abierto.
+
+**Media.** Las URL firmadas caducan a la hora y no hay endpoint para volver a firmarlas: una imagen que
+no carga vuelve a pedir la página del hilo (como mucho una vez por minuto). El video se reproduce en
+el visor a pantalla completa, nunca dentro de la lista.
 Para extraer un feature nuevo, en este orden y en un solo cambio:
 
 1. **`@sofiapp/shared/<feature>`.** Los esquemas Zod del cuerpo de cada petición y los tipos de
@@ -133,9 +166,10 @@ español, de «tú».
 | `pnpm dev:mobile` (raíz) | Compila `shared`, `core` y `api-client` y arranca Metro para el dev build |
 | `pnpm --filter @sofiapp/mobile android` / `ios` | Compila e instala el dev build local (`expo run:*`) |
 | `pnpm --filter @sofiapp/mobile typecheck` | `tsc --noEmit` (strict) |
-| `pnpm --filter @sofiapp/mobile lint` | ESLint (`@sofiapp/eslint-config/base` + `eslint-config-expo`), tokens al día (`--check`) y control anti-billing (`scripts/check-mobile-billing.mjs`) |
-| `pnpm --filter @sofiapp/mobile test` | Jest (`jest-expo` + React Native Testing Library) y los tests de los dos scripts |
+| `pnpm --filter @sofiapp/mobile lint` | ESLint (`@sofiapp/eslint-config/base` + `eslint-config-expo`), tokens y logo al día (`--check`) y control anti-billing (`scripts/check-mobile-billing.mjs`) |
+| `pnpm --filter @sofiapp/mobile test` | Jest (`jest-expo` + React Native Testing Library) y los tests de los tres scripts |
 | `pnpm --filter @sofiapp/mobile tokens` | Regenera `global.css` y `tokens.generated.ts` desde la web |
+| `pnpm --filter @sofiapp/mobile brand` | Regenera `src/brand/lockup-art.generated.ts` desde el lockup de la web |
 
 Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E): `apps/mobile/.maestro/` (MOB-05:
 `login-logout.yaml`, se corre a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.

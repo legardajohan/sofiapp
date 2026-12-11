@@ -116,6 +116,22 @@ describe('rejected handshakes (CA-2)', () => {
     await expect(client({ auth: { token: old } })).rejects.toThrow('Sesión revocada.');
   });
 
+  it('carries a machine-readable code in data.code (MOB-06 D7)', async () => {
+    const codeOf = async (opts: IConnectOptions): Promise<unknown> => {
+      const err = await client(opts).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      return (err as { data?: { code?: string } } | null)?.data?.code;
+    };
+    const u = await user();
+    expect(await codeOf({})).toBe('UNAUTHENTICATED');
+    expect(await codeOf({ auth: { token: 'nope' } })).toBe('TOKEN_INVALID');
+    const old = tokenDe(u, -10);
+    await revokeUserSessions(u.tenantId, u.id);
+    expect(await codeOf({ auth: { token: old } })).toBe('SESSION_REVOKED');
+  });
+
   it('an invalid auth.token never falls back to a valid cookie', async () => {
     const u = await user();
     await expect(client({ auth: { token: 'nope' }, cookie: `token=${tokenDe(u)}` })).rejects.toThrow(
