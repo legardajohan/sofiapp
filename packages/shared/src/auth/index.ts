@@ -7,12 +7,15 @@ export {
   mobileLoginBodySchema,
   refreshTokenBodySchema,
   changeOwnPasswordBodySchema,
+  mobileChangePasswordBodySchema,
+  PASSWORD_MIN_LENGTH,
 } from './auth.schemas.js';
 export type {
   LoginRequest,
   MobileLoginRequest,
   RefreshTokenRequest,
   ChangeOwnPasswordRequest,
+  MobileChangePasswordRequest,
   ISessionUser,
   ISessionProfile,
   IMobileTokens,

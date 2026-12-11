@@ -45,6 +45,13 @@ export type { InboxHooks, ConversationsData, TenantUsersResult } from './inbox.h
 export { applyInboxEvent, replaceMessage, appendMessage } from './inbox.realtime.js';
 export type { ThreadData } from './inbox.realtime.js';
 export { resolveMediaUrl } from './media-url.js';
+export { createNotificationsApi, NOTIFICATIONS_PAGE_SIZE } from './notifications.api.js';
+export type { NotificationsApi } from './notifications.api.js';
+export { notificationsKeys } from './notifications.keys.js';
+export { createNotificationsHooks, invalidateNotifications, loadedNotifications } from './notifications.hooks.js';
+export type { NotificationsHooks, NotificationsData } from './notifications.hooks.js';
+export { createActivityApi } from './activity.api.js';
+export type { ActivityApi } from './activity.api.js';
 export { createConversationActionsApi, UPLOAD_TIMEOUT_MS } from './conversation-actions.api.js';
 export type { ConversationActionsApi, UploadFile, SendOptions, TemplateSendResult } from './conversation-actions.api.js';
 export { createConversationActionsHooks, onMessageSent } from './conversation-actions.hooks.js';

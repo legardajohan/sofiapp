@@ -24,6 +24,11 @@
       "import": "./dist/inbox/index.js",
       "default": "./dist/inbox/index.js"
     },
+    "./notifications": {
+      "types": "./dist/notifications/index.d.ts",
+      "import": "./dist/notifications/index.js",
+      "default": "./dist/notifications/index.js"
+    },
     "./groups": {
       "types": "./dist/destino-usuarios.d.ts",
       "import": "./dist/destino-usuarios.js",

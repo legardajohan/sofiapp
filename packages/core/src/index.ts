@@ -33,3 +33,7 @@ export { formatFileSize, formatDuration, fileFormatLabel, hasFile, linkDomain } 
 export { COMMERCIAL_STATUS_LABEL } from './commercial-status.js';
 export { classifyFile, validateFile } from './file-validation.js';
 export type { FileLike, FileValidation } from './file-validation.js';
+export { formatRelativeTime } from './relative-time.js';
+export { validatePasswordChange, isPasswordChangeValid } from './password.js';
+export type { PasswordChangeInput, PasswordChangeErrors } from './password.js';
+export { ACTIVITY_HEARTBEAT_MS, ACTIVITY_IDLE_MS } from './activity.js';
