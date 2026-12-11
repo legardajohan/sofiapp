@@ -6,6 +6,8 @@ import { AI_DISCLOSURE_VERSION, type IAppConfig } from '@sofiapp/shared/account'
 import type { MobilePlatform } from '@sofiapp/shared/auth';
 import { accountApi, appConfigApi, authApi } from '@/lib/api';
 import { queryClient } from '@/lib/query-client';
+import { clearNotifications } from '@/notifications/badge';
+import { usePendingIntent } from '@/notifications/pending-intent.store';
 import { getDeviceId } from '@/session/device-id';
 import { secureTokenStore } from '@/session/secure-token-store';
 import { useSessionStore } from '@/session/session.store';
@@ -92,6 +94,9 @@ export async function signOut(): Promise<void> {
       // Offline or API down: the session still ends on this phone.
     }
   }
+  // MOB-08 criterion 7: the API dropped this device's token above; nothing of this user stays shown.
+  await clearNotifications();
+  usePendingIntent.getState().clear();
   await secureTokenStore.clear();
   queryClient.clear();
   useSessionStore.getState().signedOut();

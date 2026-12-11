@@ -44,6 +44,19 @@ describe('check-mobile-billing', () => {
     });
   }
 
+  it('fails on apiErrorMessage outside src/lib/errors.ts (MOB-08)', () => {
+    const result = runOn('screen.tsx', "import { apiErrorMessage } from '@sofiapp/api-client';\n");
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stderr, /raw API error text/);
+  });
+
+  it('allows apiErrorMessage only inside src/lib/errors.ts (MOB-08)', () => {
+    const line = "import { apiErrorMessage } from '@sofiapp/api-client';";
+    assert.deepEqual(scanText(line, '/app/src/lib/errors.ts'), []);
+    assert.deepEqual(scanText(line, 'C:\\app\\src\\lib\\errors.ts'), []);
+    assert.equal(scanText(line, '/app/src/inbox/errors.ts').length, 1);
+  });
+
   it('fails on a comment too', () => {
     assert.equal(runOn('a.ts', '// TODO: link to billing\n').status, 1);
   });

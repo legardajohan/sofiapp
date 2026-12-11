@@ -1,4 +1,3 @@
-import { apiErrorMessage } from '@sofiapp/api-client';
 import type { ApprovedTemplateDTO } from '@sofiapp/shared/inbox';
 import { ChevronLeft, FileText, ImageIcon } from 'lucide-react-native';
 import { useState, type ReactElement } from 'react';
@@ -10,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { useThemeColors } from '@/theme/use-theme-colors';
 import { actionsHooks } from '../hooks';
+import { mobileErrorMessage } from '@/lib/errors';
 
 // MOB-07: approved WhatsApp templates, the only way to write with the 24 h window closed. Each
 // `{{n}}` of the body gets a field; an image header goes with the template's default image.
@@ -127,7 +127,7 @@ export function TemplatePicker({
     body = (
       <View className="gap-3 py-4">
         <Text className="text-muted-foreground">
-          {apiErrorMessage(templates.error, 'No se pudieron cargar las plantillas.')}
+          {mobileErrorMessage(templates.error, 'No se pudieron cargar las plantillas.')}
         </Text>
         <Button variant="outline" onPress={() => void templates.refetch()}>
           <Text>Reintentar</Text>

@@ -1,6 +1,6 @@
 import {
-  apiErrorMessage,
   inboxKeys,
+  isApiError,
   loadedConversations,
   resolveMediaUrl,
   threadMessages,
@@ -29,6 +29,9 @@ import { Composer } from './composer/composer';
 import { PendingBubble } from './composer/pending-bubble';
 import { usePendingSends } from './composer/send-queue.store';
 import { visualType } from './message-kind';
+import { mobileErrorMessage } from '@/lib/errors';
+import { syncBadge } from '@/notifications/badge';
+import { useForeground } from '@/notifications/foreground.store';
 
 /** At most one thread refetch per minute for failed media: a burst of expired photos is one fix. */
 const MEDIA_REFRESH_INTERVAL_MS = 60_000;
@@ -65,8 +68,15 @@ export function ThreadScreen({ conversationId }: { conversationId: string }): Re
   // Opening the conversation reads it.
   const { mutate: markAsRead } = markRead;
   useEffect(() => {
-    markAsRead(conversationId);
+    // MOB-08 D6: reading it may lower the icon badge.
+    markAsRead(conversationId, { onSettled: () => void syncBadge() });
   }, [conversationId, markAsRead]);
+
+  // MOB-08 D5: a push about this conversation shows no banner while it is on screen.
+  useEffect(() => {
+    useForeground.getState().setActiveConversation(conversationId);
+    return () => useForeground.getState().setActiveConversation(null);
+  }, [conversationId]);
 
   const media = useMemo<ThreadMedia>(
     () => ({
@@ -92,11 +102,20 @@ export function ThreadScreen({ conversationId }: { conversationId: string }): Re
   let body: ReactElement;
   if (query.isPending) {
     body = <SkeletonRows label="Cargando mensajes" />;
+  } else if (query.isError && isApiError(query.error) && query.error.status === 404) {
+    // MOB-08 D4: a push may point to a conversation that was deleted, or that the user can no longer see.
+    body = (
+      <StateMessage
+        title="Esta conversación ya no está disponible"
+        description="Puede que la hayan eliminado o que ya no tengas acceso a ella."
+        action={{ label: 'Ir a la bandeja', onPress: () => router.replace('/') }}
+      />
+    );
   } else if (query.isError && messages.length === 0) {
     body = (
       <StateMessage
         title="No se pudieron cargar los mensajes"
-        description={apiErrorMessage(query.error, 'Revisa tu conexión e inténtalo de nuevo.')}
+        description={mobileErrorMessage(query.error, 'Revisa tu conexión e inténtalo de nuevo.')}
         action={{ label: 'Reintentar', onPress: () => void query.refetch() }}
       />
     );

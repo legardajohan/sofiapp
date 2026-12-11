@@ -1,0 +1,39 @@
+# MOB-08 E2E: what a tapped push opens, with the app closed. A real push cannot be triggered from
+# Maestro, so the flow opens the same route the push leads to (`/conversations/<id>`) as a deep link:
+# 1. signed in, a known conversation opens straight in its thread;
+# 2. an id that does not exist (or belongs to another company) shows «Esta conversación ya no está
+#    disponible» and goes back to the inbox.
+# The push → route part (whitelist, waiting for the session) is covered by the unit tests of
+# `src/notifications/`; on real iOS and Android devices it is checked by hand (tasks.md §9).
+# Run: maestro test apps/mobile/.maestro/push-deep-link.yaml -e EMAIL=<user> -e PASSWORD=<password> \
+#        -e CONVERSATION_ID=<24-hex id the user can see>
+# Use a company user of a test tenant (never real data).
+appId: co.sofiapp.app.dev
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Correo'
+- inputText: ${EMAIL}
+- tapOn: 'Contraseña'
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: 'Entrar'
+- runFlow:
+    when:
+      visible: 'Cómo usamos la inteligencia artificial'
+    commands:
+      - tapOn: 'Aceptar y continuar'
+- assertVisible: 'Bandeja'
+
+# 1. App closed → open the conversation of the "push".
+- stopApp
+- openLink: sofiapp-dev://conversations/${CONVERSATION_ID}
+- assertVisible: 'Volver a la bandeja'
+- assertNotVisible: 'Esta conversación ya no está disponible'
+
+# 2. App closed → a conversation that is not there.
+- stopApp
+- openLink: sofiapp-dev://conversations/000000000000000000000000
+- assertVisible: 'Esta conversación ya no está disponible'
+- tapOn: 'Ir a la bandeja'
+- assertVisible: 'Bandeja'

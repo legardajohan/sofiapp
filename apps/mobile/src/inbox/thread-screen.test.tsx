@@ -1,3 +1,4 @@
+import { createApiError } from '@sofiapp/api-client';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { inboxApi } from '@/lib/api';
 import { TestProviders, testQueryClient } from '@/test-utils';
@@ -6,12 +7,14 @@ import { ThreadScreen } from './thread-screen';
 
 // MOB-06 criteria 2 and 8: one bubble per type, read on open, expired media refreshes once.
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn() }) }));
+const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn() };
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 jest.mock('@/lib/api', () => ({
   inboxApi: {
     listConversations: jest.fn(),
     listMessages: jest.fn(),
     markConversationRead: jest.fn(),
+    unreadCount: jest.fn(async () => ({ assignedUnread: 0 })),
     listTags: jest.fn(),
     listTenantUsers: jest.fn(),
   },
@@ -116,6 +119,22 @@ describe('ThreadScreen', () => {
     expect(await screen.findByText('No se pudieron cargar los mensajes')).toBeTruthy();
     await fireEvent.press(screen.getByText('Reintentar'));
     expect(await screen.findByText('Aún no hay mensajes')).toBeTruthy();
+  });
+
+  it('a conversation that is gone (404, e.g. from a push) says so and goes back to the inbox (MOB-08)', async () => {
+    api.listMessages.mockRejectedValue(createApiError(404, { message: 'Conversación no encontrada.' }));
+    await renderThread();
+    expect(await screen.findByText('Esta conversación ya no está disponible')).toBeTruthy();
+    expect(screen.queryByText('Conversación no encontrada.')).toBeNull();
+    await fireEvent.press(screen.getByText('Ir a la bandeja'));
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+  });
+
+  it('reading the conversation syncs the icon badge (MOB-08)', async () => {
+    api.listMessages.mockResolvedValue(page([], 0, 50));
+    await renderThread();
+    await screen.findByText('Aún no hay mensajes');
+    expect(api.unreadCount).toHaveBeenCalled();
   });
 
   it('a long press on one of Sofi’s answers opens the report sheet (MOB-07)', async () => {

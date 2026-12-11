@@ -16,6 +16,7 @@ import {
 import { Text } from '@/components/ui/text';
 import { Screen } from '@/components/screen';
 import { useDeletionRequest, useRequestDeletion } from '@/account/use-deletion-request';
+import { usePushPermission } from '@/notifications/use-push-permission';
 import { signOut } from '@/session/session-actions';
 import { useSessionStore } from '@/session/session.store';
 import { useMe } from '@/session/use-me';
@@ -46,6 +47,41 @@ function LinkRow({ label, url }: { label: string; url: string }): ReactElement {
     <Button variant="ghost" className="justify-start px-0" accessibilityRole="link" onPress={() => void Linking.openURL(url)}>
       <Text className="text-primary">{label}</Text>
     </Button>
+  );
+}
+
+/** MOB-08 D1: the second place where the permission is asked, always by the user's choice. */
+function Notifications(): ReactElement | null {
+  const { permission, enabling, enable } = usePushPermission();
+  if (permission === null) return null;
+  if (permission === 'granted') {
+    return (
+      <Text className="text-muted-foreground">
+        Activadas. Te avisamos cuando te llega un mensaje o te asignan una conversación.
+      </Text>
+    );
+  }
+  if (permission === 'denied') {
+    return (
+      <View className="gap-3">
+        <Text className="text-muted-foreground">
+          Están desactivadas en tu teléfono. Actívalas en los ajustes del sistema para enterarte de los mensajes nuevos.
+        </Text>
+        <Button variant="outline" onPress={() => void Linking.openSettings()}>
+          <Text>Abrir ajustes del teléfono</Text>
+        </Button>
+      </View>
+    );
+  }
+  return (
+    <View className="gap-3">
+      <Text className="text-muted-foreground">
+        Recibe un aviso cuando te llega un mensaje o te asignan una conversación, aunque la app esté cerrada.
+      </Text>
+      <Button variant="outline" disabled={enabling} onPress={() => void enable()}>
+        <Text>Activar notificaciones</Text>
+      </Button>
+    </View>
   );
 }
 
@@ -126,6 +162,10 @@ export function SettingsScreen(): ReactElement {
           <Text className="text-muted-foreground">{user.email}</Text>
           <Text className="text-muted-foreground">{roleLabel(user)}</Text>
         </View>
+
+        <Section title="Notificaciones">
+          <Notifications />
+        </Section>
 
         {config && (config.privacyPolicyUrl || config.accountDeletionUrl) ? (
           <Section title="Privacidad">
