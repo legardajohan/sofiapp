@@ -19,6 +19,11 @@
       "import": "./dist/account/index.js",
       "default": "./dist/account/index.js"
     },
+    "./inbox": {
+      "types": "./dist/inbox/index.d.ts",
+      "import": "./dist/inbox/index.js",
+      "default": "./dist/inbox/index.js"
+    },
     "./groups": {
       "types": "./dist/destino-usuarios.d.ts",
       "import": "./dist/destino-usuarios.js",

@@ -18,5 +18,5 @@ export type {
   IMobileTokens,
   IMobileLoginResponse,
 } from './auth.schemas.js';
-export { SUBSCRIPTION_REQUIRED_CODE, SESSION_REVOKED_CODE } from '../access-errors.js';
-export type { AccessErrorCode } from '../access-errors.js';
+export { SUBSCRIPTION_REQUIRED_CODE, SESSION_REVOKED_CODE, SOCKET_ERROR_CODES } from '../access-errors.js';
+export type { AccessErrorCode, SocketErrorCode } from '../access-errors.js';
