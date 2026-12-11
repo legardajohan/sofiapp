@@ -43,6 +43,7 @@ import reportsRoutes from './features/reports/reports.routes.js';
 import activityRoutes from './features/activity/activity.routes.js';
 import channelRoutes from './features/channel/channel.routes.js';
 import messageRoutes from './features/message/message.routes.js';
+import messageReportRoutes from './features/message-report/message-report.routes.js';
 import webhookRoutes from './features/webhook/webhook.routes.js';
 import wompiWebhookRoutes from './features/billing/wompi-webhook.routes.js';
 import clienteRoutes from './features/cliente/cliente.routes.js';
@@ -120,6 +121,7 @@ app.use('/api/admin/invoices', invoiceAdminRoutes);
 // Rutas tenant-aware (fase 2+)
 app.use('/api/channels/whatsapp', channelRoutes);
 app.use('/api/messages', messageRoutes);
+app.use('/api/message-reports', messageReportRoutes);
 app.use('/api/templates', whatsappTemplateRoutes);
 // `/api/webhooks/whatsapp` NO va aquí: necesita el cuerpo crudo y se monta arriba, antes de
 // `express.json()`.
