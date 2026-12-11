@@ -13,9 +13,13 @@ import { bootstrap } from '@/session/session-actions';
 import { useSessionStore } from '@/session/session.store';
 import { useAppColorScheme } from '@/theme/color-scheme';
 import { NAV_THEME } from '@/theme/nav-theme';
+import { loadThemePreference } from '@/theme/theme-preference';
 
 // MOB-08: crash reports from the first line (no-op without a DSN).
 initSentry();
+
+// MOB-10: the theme chosen in Ajustes, read while the splash is still up.
+void loadThemePreference();
 
 // Keep the splash until the first session check answers.
 void SplashScreen.preventAutoHideAsync();

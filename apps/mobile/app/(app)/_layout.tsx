@@ -1,33 +1,57 @@
 import { Stack } from 'expo-router';
 import { useEffect, type ReactElement } from 'react';
+import { View } from 'react-native';
+import { useActivityHeartbeat } from '@/activity/use-activity-heartbeat';
 import { startSendQueue } from '@/inbox/composer/send-runner';
 import { ForegroundBanner } from '@/notifications/foreground-banner';
 import { usePushSession } from '@/notifications/use-push-handlers';
 import { useRealtime } from '@/realtime/use-realtime';
 import { useSessionStore } from '@/session/session.store';
 
-/** Until the AI disclosure is accepted, it is the only reachable screen (MOB-05 D4). */
+/** Screens pushed above the tabs that show the native header (title and back). */
+const HEADER = { headerShown: true, headerBackTitle: 'Atrás' } as const;
+
+/**
+ * Until the AI disclosure is accepted, it is the only reachable screen (MOB-05 D4). Signed in, the
+ * tabs are the first screen (MOB-10 D1) and everything else pushes above them, so the push and deep
+ * link routes (`/`, `/conversations/[id]`) did not change.
+ */
 export default function AppLayout(): ReactElement {
   const status = useSessionStore((s) => s.status);
-  // MOB-06: the live inbox, only once the session is fully in (closes on logout).
-  useRealtime(status === 'signed-in');
+  const rotating = useSessionStore((s) => s.rotatingSession);
+  const signedIn = status === 'signed-in';
+  // MOB-06: the live inbox, only once the session is fully in (closes on logout). MOB-10 D8: paused
+  // while the password change swaps the tokens, then it reconnects with the new ones.
+  useRealtime(signedIn && !rotating);
   // MOB-07: queued sends leave when the network comes back.
   useEffect(() => startSendQueue(), []);
   // MOB-08: token, badge, foreground banner and the tapped push, only signed in.
-  usePushSession(status === 'signed-in');
+  usePushSession(signedIn);
+  // MOB-10 D7: active time counts in Productividad, like the web tab.
+  const onTouch = useActivityHeartbeat(signedIn);
+
   return (
-    <>
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={status === 'needs-ai-consent'}>
-        <Stack.Screen name="ai-consent" />
-      </Stack.Protected>
-      <Stack.Protected guard={status === 'signed-in'}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="conversations/[id]" />
-        <Stack.Screen name="settings" options={{ headerShown: true, title: 'Ajustes', headerBackTitle: 'Bandeja' }} />
-      </Stack.Protected>
-    </Stack>
-    {status === 'signed-in' ? <ForegroundBanner /> : null}
-    </>
+    <View style={{ flex: 1 }} onTouchStart={onTouch}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Protected guard={status === 'needs-ai-consent'}>
+          <Stack.Screen name="ai-consent" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="conversations/[id]" />
+          <Stack.Screen name="notifications" options={{ ...HEADER, title: 'Notificaciones' }} />
+          <Stack.Screen name="settings/index" options={{ ...HEADER, title: 'Ajustes' }} />
+          <Stack.Screen name="settings/password" options={{ ...HEADER, title: 'Cambiar mi contraseña' }} />
+          <Stack.Screen name="pipeline" options={{ ...HEADER, title: 'Embudo' }} />
+          <Stack.Screen name="stages" options={{ ...HEADER, title: 'Etapas' }} />
+          <Stack.Screen name="tags" options={{ ...HEADER, title: 'Etiquetas' }} />
+          <Stack.Screen name="campaigns" options={{ ...HEADER, title: 'Campañas' }} />
+          <Stack.Screen name="reports" options={{ ...HEADER, title: 'Reportes' }} />
+          <Stack.Screen name="users" options={{ ...HEADER, title: 'Usuarios' }} />
+          <Stack.Screen name="assistant-reports" options={{ ...HEADER, title: 'Reportes del asistente' }} />
+        </Stack.Protected>
+      </Stack>
+      {signedIn ? <ForegroundBanner /> : null}
+    </View>
   );
 }

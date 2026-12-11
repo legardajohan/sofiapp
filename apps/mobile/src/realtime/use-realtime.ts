@@ -1,4 +1,4 @@
-import { applyInboxEvent, inboxKeys } from '@sofiapp/api-client';
+import { applyInboxEvent, inboxKeys, invalidateNotifications } from '@sofiapp/api-client';
 import { INBOX_EVENT_NAMES, type InboxEventMap, type InboxRealtimeEvent } from '@sofiapp/shared/inbox';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -47,9 +47,15 @@ export function useRealtime(enabled: boolean, options: () => RealtimeOptions = d
         scheduleBadgeSync();
       });
     }
+    // MOB-10 D6: an assignment or a bell notification (both only to this user's room) refresh the bell.
+    socket.on('conversation:assigned', () => invalidateNotifications(queryClient));
+    socket.on('notification:new', () => invalidateNotifications(queryClient));
     // The first connection follows the initial fetch; only a REconnection may have missed events.
     socket.on('connect', () => {
-      if (connectedBefore) refreshInbox(queryClient);
+      if (connectedBefore) {
+        refreshInbox(queryClient);
+        invalidateNotifications(queryClient);
+      }
       connectedBefore = true;
     });
     const appState = AppState.addEventListener('change', (status) => {

@@ -1,15 +1,15 @@
 import { loadedConversations } from '@sofiapp/api-client';
 import { FlashList } from '@shopify/flash-list';
-import { Link, useRouter } from 'expo-router';
-import { ChevronDown, Settings, SlidersHorizontal } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react-native';
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SkeletonRows, StateMessage } from '@/components/list-states';
 import { OfflineBanner } from '@/components/offline-banner';
-import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { useSessionStore } from '@/session/session.store';
+import { NotificationBell } from '@/notifications/notification-bell';
 import { useThemeColors } from '@/theme/use-theme-colors';
 import { ConversationRow } from './conversation-row';
 import { inboxHooks } from './hooks';
@@ -89,11 +89,7 @@ export function InboxScreen(): ReactElement {
         <Text accessibilityRole="header" className="text-2xl font-semibold">
           Bandeja
         </Text>
-        <Link href="/settings" asChild>
-          <Button variant="ghost" className="w-11 px-0" accessibilityLabel="Abrir ajustes">
-            <Settings size={22} color={colors.foreground} />
-          </Button>
-        </Link>
+        <NotificationBell />
       </View>
 
       <View className="flex-row px-6 pb-3">

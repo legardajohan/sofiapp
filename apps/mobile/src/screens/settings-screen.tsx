@@ -1,7 +1,9 @@
+import { useRouter } from 'expo-router';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Linking, ScrollView, View } from 'react-native';
 import { roleLabel } from '@sofiapp/core';
 import { Button } from '@/components/ui/button';
+import { RadioGroup, RadioGroupOption } from '@/components/ui/radio-group';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +22,13 @@ import { usePushPermission } from '@/notifications/use-push-permission';
 import { signOut } from '@/session/session-actions';
 import { useSessionStore } from '@/session/session.store';
 import { useMe } from '@/session/use-me';
+import {
+  THEME_PREFERENCES,
+  THEME_PREFERENCE_LABEL,
+  setThemePreference,
+  useThemePreference,
+  type ThemePreference,
+} from '@/theme/theme-preference';
 
 /** Same text the API answers to the principal user (AUTH-05: never deleted this way). */
 export function principalDeletionText(supportEmail: string | null): string {
@@ -82,6 +91,28 @@ function Notifications(): ReactElement | null {
         <Text>Activar notificaciones</Text>
       </Button>
     </View>
+  );
+}
+
+/** MOB-10: light, dark or the phone's theme (the default). */
+function Appearance(): ReactElement {
+  const preference = useThemePreference((s) => s.preference);
+  return (
+    <RadioGroup
+      value={preference}
+      onValueChange={(value) => void setThemePreference(value as ThemePreference)}
+      accessibilityLabel="Tema de la app"
+    >
+      {THEME_PREFERENCES.map((option) => (
+        <RadioGroupOption
+          key={option}
+          value={option}
+          testID={`theme-${option}`}
+          label={THEME_PREFERENCE_LABEL[option]}
+          description={option === 'system' ? 'Cambia solo cuando cambias el tema del teléfono.' : undefined}
+        />
+      ))}
+    </RadioGroup>
   );
 }
 
@@ -151,6 +182,7 @@ export function SettingsScreen(): ReactElement {
   const { data: me } = useMe();
   const user = me ?? storedUser;
   const [leaving, setLeaving] = useState(false);
+  const router = useRouter();
 
   if (!user) return <Screen edges={['bottom']}>{null}</Screen>;
 
@@ -165,6 +197,17 @@ export function SettingsScreen(): ReactElement {
 
         <Section title="Notificaciones">
           <Notifications />
+        </Section>
+
+        <Section title="Apariencia">
+          <Appearance />
+        </Section>
+
+        <Section title="Contraseña">
+          <Text className="text-muted-foreground">Cámbiala con la actual. Se cierran tus otras sesiones.</Text>
+          <Button variant="outline" testID="change-password" onPress={() => router.push('/settings/password')}>
+            <Text>Cambiar mi contraseña</Text>
+          </Button>
         </Section>
 
         {config && (config.privacyPolicyUrl || config.accountDeletionUrl) ? (

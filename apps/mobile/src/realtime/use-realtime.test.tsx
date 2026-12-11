@@ -49,6 +49,28 @@ function invalidated(client: QueryClient, key: unknown[]): boolean {
 }
 
 describe('useRealtime', () => {
+  it('MOB-10: an assignment or a bell notification refreshes the bell', async () => {
+    const { client, fake } = await setup();
+    for (const event of ['conversation:assigned', 'notification:new'] as const) {
+      client.setQueryData(['notifications', 'unread-count'], 1);
+      client.setQueryData(['notifications', 'list', 'infinite', 20], { pages: [], pageParams: [] });
+      await act(async () =>
+        fake.emitFromServer(event, {
+          type: event,
+          tenantId: 't',
+          targetUserId: 'u1',
+          notificationType: 'account_deletion_request',
+          message: 'm',
+          conversationId: 'c1',
+          conversation: {},
+          actor: { id: null, nombre: null },
+        }),
+      );
+      expect(invalidated(client, ['notifications', 'unread-count'])).toBe(true);
+      expect(invalidated(client, ['notifications', 'list', 'infinite', 20])).toBe(true);
+    }
+  });
+
   it('message:new refreshes the list and that thread', async () => {
     const { client, fake } = await setup();
     await act(async () => fake.emitFromServer('message:new', { tenantId: 't', conversationId: 'c1', message: {}, conversation: {} }));
