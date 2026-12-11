@@ -28,7 +28,7 @@ import { useSandboxStore } from '../useSandboxStore.js';
 import { SandboxComposer } from './SandboxComposer.js';
 import { SandboxEffectCard } from './SandboxEffectCard.js';
 import { SandboxFlowSelect } from './SandboxFlowSelect.js';
-import type { MessageDTO } from '../../inbox/types.js';
+import type { MessageDTO } from '@sofiapp/shared/inbox';
 
 /** Primeros mensajes que un cliente suele mandar: ahorran pensar qué escribir la primera vez. */
 const SUGERENCIAS = ['Hola', '¿Qué precios manejan?', 'Quiero hablar con un asesor'] as const;

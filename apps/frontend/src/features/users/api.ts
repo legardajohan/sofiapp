@@ -1,5 +1,6 @@
 import { authApi } from '../../api/auth-client.js';
 import { apiClient } from '@/api/apiClient';
+import { inboxApi } from '@/api/inbox-client';
 import type { IDeletionRequest, IDeletionRequestListItem } from '@sofiapp/shared/account';
 import type {
   CupoUsuarios,
@@ -12,15 +13,13 @@ import type {
 } from './types.js';
 
 /** Administradores activos del propio tenant (alimenta el selector de asignación de HU-OMNI-02). */
-export async function fetchTenantUsers(): Promise<UserDTO[]> {
-  const { data } = await apiClient.get<UserDTO[]>('/users');
-  return data;
+export function fetchTenantUsers(): Promise<UserDTO[]> {
+  return inboxApi.listTenantUsers<UserDTO>();
 }
 
 /** AUTH-06: los desactivados, solo para filtros (no se puede asignar a ellos). */
-export async function fetchTenantUsersInactivos(): Promise<UserDTO[]> {
-  const { data } = await apiClient.get<UserDTO[]>('/users', { params: { activo: 'false' } });
-  return data;
+export function fetchTenantUsersInactivos(): Promise<UserDTO[]> {
+  return inboxApi.listTenantUsers<UserDTO>({ active: false });
 }
 
 // ── Gestión (AUTH-03/AUTH-04). Administrador, y coordinador sobre su equipo; el backend lo exige.

@@ -1,5 +1,6 @@
 import { uploadHeaderImage } from '../../api/whatsapp-templates.js';
 import { apiClient } from '../../api/apiClient.js';
+import { inboxApi } from '../../api/inbox-client.js';
 import type {
   CampoExtraido,
   ConfigAudioDTO,
@@ -14,14 +15,9 @@ import type {
   ResumenDTO,
 } from './types.js';
 
-export async function fetchConversations(
-  filtros: InboxFiltros,
-  page = 1,
-): Promise<Paginated<ConversationDTO>> {
-  const { data } = await apiClient.get<Paginated<ConversationDTO>>('/conversations', {
-    params: { ...filtros, page },
-  });
-  return data;
+/** First page of the inbox (MOB-06: through `@sofiapp/api-client`, same as the mobile app). */
+export function fetchConversations(filtros: InboxFiltros, page = 1): Promise<Paginated<ConversationDTO>> {
+  return inboxApi.listConversations(filtros, page);
 }
 
 /** Reemplaza el conjunto de etiquetas: aplicar y quitar varias es una sola llamada. */
@@ -73,15 +69,9 @@ export async function aplicarSemaforo(conversationId: string): Promise<Conversat
   return data;
 }
 
-export async function fetchThread(
-  conversationId: string,
-  page = 1,
-): Promise<Paginated<MessageDTO>> {
-  const { data } = await apiClient.get<Paginated<MessageDTO>>(
-    `/conversations/${conversationId}/messages`,
-    { params: { page } },
-  );
-  return data;
+/** Newest page of the thread (MOB-06: through `@sofiapp/api-client`). */
+export function fetchThread(conversationId: string): Promise<Paginated<MessageDTO>> {
+  return inboxApi.listMessages(conversationId);
 }
 
 export async function sendReply(conversationId: string, texto: string): Promise<MessageDTO> {
@@ -163,11 +153,8 @@ export async function reintentarMedia(messageId: string): Promise<void> {
   await apiClient.post(`/media/${messageId}/reintentar`);
 }
 
-export async function markConversationRead(conversationId: string): Promise<ConversationDTO> {
-  const { data } = await apiClient.patch<ConversationDTO>(
-    `/conversations/${conversationId}/read`,
-  );
-  return data;
+export function markConversationRead(conversationId: string): Promise<ConversationDTO> {
+  return inboxApi.markConversationRead(conversationId);
 }
 
 export async function setSofiEnabled(

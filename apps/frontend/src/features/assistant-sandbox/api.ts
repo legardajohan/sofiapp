@@ -1,5 +1,5 @@
 import { apiClient } from '../../api/apiClient.js';
-import type { MessageDTO } from '../inbox/types.js';
+import type { MessageDTO } from '@sofiapp/shared/inbox';
 import type { SandboxSession } from './types.js';
 
 // Las rutas NO llevan el prefijo `/api`: lo aporta el baseURL del apiClient.

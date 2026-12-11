@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { MessageDTO } from '../../inbox/types.js';
+import type { MessageDTO } from '@sofiapp/shared/inbox';
 import {
   advanceSandboxWait,
   fetchSandboxSession,
