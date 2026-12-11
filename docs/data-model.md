@@ -1243,6 +1243,28 @@ activo**. Una rama sin destino en un flujo en borrador (chat de prueba) termina 
 > transacción. Se borran el acceso, el nombre en uso y el email; conversaciones, leads, notas y
 > auditoría se quedan porque son datos de la empresa. El usuario principal no puede pedirla (`403`).
 
+## message_reports  (reportes de respuestas de la IA — MOB-07)
+```js
+{
+  _id: ObjectId,
+  tenantId: ObjectId,
+  messageId: ObjectId,            // ref Message — siempre con sender "bot"
+  clienteId: ObjectId,            // ref Cliente — para abrir la conversación desde la lista
+  reportedBy: ObjectId,           // ref User — quien reporta (del token)
+  reason: "offensive" | "incorrect",
+  comment: String,                // opcional, ≤ 500
+  status: "open" | "reviewed",    // default "open"
+  reviewedBy: ObjectId,           // ref User — opcional
+  reviewedAt: Date,               // opcional
+  createdAt: Date,
+  updatedAt: Date
+}
+// Índices: { tenantId: 1, status: 1, createdAt: -1 } · { tenantId: 1, messageId: 1, reportedBy: 1 } único
+```
+> Política de Google Play para contenido generado por IA: el móvil permite reportar una respuesta de
+> Sofi como ofensiva o incorrecta y la empresa la revisa en la web (Asistente IA › Reportes). Un
+> reporte por persona y mensaje; el segundo devuelve el primero.
+
 ## actividad_asesores  (tiempo activo del asesor por hora — HU-REP-06)
 ```js
 {

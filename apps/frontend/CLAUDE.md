@@ -136,10 +136,18 @@ cerrado.
   son `ApiError` (`isApiError`, `apiErrorMessage` de `@sofiapp/api-client`), no `AxiosError`.
 - **Bandeja (MOB-06):** la lectura (lista, hilo, marcar leída, `fetchTags`, `fetchTenantUsers*`) va
   por `src/api/inbox-client.ts` (`inboxApi`, `inboxHooks` de `@sofiapp/api-client`, el mismo código
-  que el móvil); el envío y las acciones de la conversación siguen en axios hasta MOB-07. Las claves
-  siguen siendo `['conversations', …]` y `['thread', id]`, pero ahora son **`InfiniteData`**: quien
-  escriba en esa caché con `setQueryData` debe recorrer `pages` (ver `applyInboxEvent`).
-  `useInboxRealtime` delega en `applyInboxEvent`.
+  que el móvil). Desde **MOB-07** también el envío (texto, archivo, nota de voz, plantilla), la
+  asignación, las etiquetas y el límite de audio (`conversationActionsApi`). Las subidas reportan su
+  progreso por `XMLHttpRequest` (`upload` del `webTransport`). `features/inbox/lib/media.ts` toma
+  tipos y topes de `@sofiapp/shared/inbox` y la validación de `@sofiapp/core`. `aperturaDeVentanaCerrada`
+  reconoce el 423 tanto de axios como de `ApiError`. La subida de la imagen de cabecera
+  (`uploadHeaderImage`) sigue en axios.
+  Las claves siguen siendo `['conversations', …]` y `['thread', id]`, pero ahora son
+  **`InfiniteData`**: quien escriba en esa caché con `setQueryData` debe recorrer `pages` (ver
+  `applyInboxEvent`). `useInboxRealtime` delega en `applyInboxEvent`.
+- **Reportes de la IA (MOB-07):** `/settings/assistant/reports` (Asistente IA › Reportes,
+  `features/message-reports/`) lista lo que el equipo reportó desde el móvil, con pestañas Pendientes
+  y Revisados, «Abrir conversación» y «Marcar como revisado». Va solo por `webTransport`.
 - La lógica compartida con el móvil (roles, formato, moneda, agenda, grupos de usuarios) se importa
   de `@sofiapp/core`, no de `src/lib/`. Guía de extracción: `apps/mobile/CLAUDE.md` §6.
 - **El JWT viaja en una cookie `httpOnly`** que el navegador envía solo (`withCredentials: true`).
