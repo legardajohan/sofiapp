@@ -4,6 +4,7 @@ import {
   countScoped,
   findByIdScoped,
   findOneAndUpdateScoped,
+  findOneScoped,
   findScoped,
 } from '../../repositories/base.repository.js';
 import { AppError } from '../../utils/AppError.js';
@@ -256,6 +257,33 @@ export async function listConversations(
   return { data, page, limit, total };
 }
 
+/**
+ * Messages strictly before the anchor in `(createdAt, _id)` order (MOB-06 D2). The anchor is looked up
+ * inside the same conversation and tenant: an id from another conversation or tenant is a 404, so the
+ * cursor can never reveal anything outside the caller's conversation.
+ */
+async function beforeCursorFilter(
+  tenantId: string,
+  clienteId: string,
+  before: string,
+): Promise<FilterQuery<IMessageDocument>> {
+  const clienteObjectId = new Types.ObjectId(clienteId);
+  const anchor = await findOneScoped(Message, tenantId, {
+    _id: new Types.ObjectId(before),
+    clienteId: clienteObjectId,
+  })
+    .select('_id createdAt')
+    .lean<{ _id: Types.ObjectId; createdAt: Date }>();
+  if (!anchor) throw new AppError('Mensaje no encontrado.', 404);
+  return {
+    clienteId: clienteObjectId,
+    $or: [
+      { createdAt: { $lt: anchor.createdAt } },
+      { createdAt: anchor.createdAt, _id: { $lt: anchor._id } },
+    ],
+  };
+}
+
 export async function getThread(
   tenantId: string,
   clienteId: string,
@@ -264,17 +292,22 @@ export async function getThread(
   const cliente = await findByIdScoped(Cliente, tenantId, clienteId).lean();
   if (!cliente) throw new AppError('Conversación no encontrada.', 404);
 
-  const { page, limit } = query;
-  const filter: FilterQuery<IMessageDocument> = { clienteId: new Types.ObjectId(clienteId) };
-  const total = await countScoped(Message, tenantId, filter);
+  const { page, limit, before } = query;
+  const conversationFilter: FilterQuery<IMessageDocument> = { clienteId: new Types.ObjectId(clienteId) };
+  const total = await countScoped(Message, tenantId, conversationFilter);
 
-  // Traemos la página de los mensajes más recientes (desc) y la invertimos a ascendente
-  // para pintar el hilo de arriba (viejo) a abajo (nuevo).
-  const docs = await findScoped(Message, tenantId, filter)
-    .sort({ createdAt: -1 })
-    .skip((page - 1) * limit)
-    .limit(limit)
-    .lean();
+  // Newest first, then reversed to paint old → new. `_id` breaks `createdAt` ties so every message
+  // lands in exactly one page (MOB-06 D2).
+  const docs = before
+    ? await findScoped(Message, tenantId, await beforeCursorFilter(tenantId, clienteId, before))
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(limit)
+        .lean()
+    : await findScoped(Message, tenantId, conversationFilter)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean();
 
   // Una sola consulta para todos los nombres de campaña de la página (HU-MARK-05).
   const campanas = await getNombresCampanas(
@@ -286,7 +319,7 @@ export async function getThread(
     .reverse()
     .map((m) => toMessageResponse(m as unknown as IMessageSource, String(tenantId), campanas));
 
-  return { data, page, limit, total };
+  return { data, page: before ? 1 : page, limit, total };
 }
 
 /**
