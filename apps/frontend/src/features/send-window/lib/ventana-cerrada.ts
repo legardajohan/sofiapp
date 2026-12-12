@@ -1,31 +1,26 @@
 import axios from 'axios';
-import { isApiError } from '@sofiapp/api-client';
-import { cuandoAbre } from './formato.js';
+import { reopeningFromError } from '@sofiapp/api-client';
+import { formatReopening } from '@sofiapp/core';
+import { SEND_WINDOW_CLOSED_STATUS } from '@sofiapp/shared/send-window';
 
 /** Status con el que el backend bloquea un envío fuera de franja (HU-CONF-01). */
-export const STATUS_VENTANA_CERRADA = 423;
+export const STATUS_VENTANA_CERRADA = SEND_WINDOW_CLOSED_STATUS;
 
 /**
  * Si el error es el 423 de la ventana de envío, devuelve la siguiente apertura (`null` si no hay
  * una en el horizonte). Si es cualquier otro error, `undefined`.
  */
 export function aperturaDeVentanaCerrada(error: unknown): string | null | undefined {
-  // MOB-07: sends go through `@sofiapp/api-client` (its `ApiError`); other callers still use axios.
-  const body = axios.isAxiosError(error)
-    ? error.response?.status === STATUS_VENTANA_CERRADA
-      ? error.response.data
-      : undefined
-    : isApiError(error) && error.status === STATUS_VENTANA_CERRADA
-      ? (error.data ?? {})
-      : undefined;
-  if (body === undefined) return undefined;
-  const valor: unknown = (body as { siguienteApertura?: unknown } | null)?.siguienteApertura;
+  // MOB-07: sends go through `@sofiapp/api-client` (its `ApiError`, read by the shared helper since
+  // MOB-11); other callers still use axios.
+  if (!axios.isAxiosError(error)) return reopeningFromError(error);
+  if (error.response?.status !== STATUS_VENTANA_CERRADA) return undefined;
+  const valor: unknown = (error.response.data as { siguienteApertura?: unknown } | null)?.siguienteApertura;
   return typeof valor === 'string' ? valor : null;
 }
 
 /** «Podrás enviar mañana a las 8:00.» — la misma frase en el banner, el toast y el diálogo. */
 export function textoReapertura(apertura: string | null, zonaHoraria?: string): string {
-  if (!apertura) return 'No hay un horario de envío abierto en las próximas dos semanas.';
-  const zona = zonaHoraria ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return `Podrás enviar ${cuandoAbre(apertura, zona)}.`;
+  // MOB-11: the same sentence the mobile app shows (`@sofiapp/core`).
+  return formatReopening(apertura, zonaHoraria ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
 }

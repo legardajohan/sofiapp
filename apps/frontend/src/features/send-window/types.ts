@@ -2,15 +2,15 @@
  * Ventanas horarias de envío (HU-CONF-01). Espejo de `send-window.types.ts` del backend.
  */
 
-export const CATEGORIAS_ENVIO = [
-  'asesor',
-  'plantilla_manual',
-  'ia',
-  'flujo',
-  'recordatorio',
-  'campana',
-] as const;
-export type CategoriaEnvio = (typeof CATEGORIAS_ENVIO)[number];
+// MOB-11: the categories and the status live in `@sofiapp/shared/send-window` (the mobile app reads
+// the same status); legacy names kept for the web.
+export { SEND_CATEGORIES as CATEGORIAS_ENVIO } from '@sofiapp/shared/send-window';
+export type {
+  SendCategory as CategoriaEnvio,
+  SendCategoryStatusDTO as EstadoCategoria,
+  SendWindowStatusDTO as SendWindowStatus,
+} from '@sofiapp/shared/send-window';
+import type { SendCategory as CategoriaEnvio } from '@sofiapp/shared/send-window';
 
 export type ModoRegla = 'libre' | 'restringido';
 export type TipoExcepcion = 'cerrado' | 'franjas';
@@ -50,19 +50,6 @@ export interface SendWindowConfig extends PoliticaVentana {
   configurado: boolean;
   version: number;
   updatedAt: string | null;
-}
-
-export interface EstadoCategoria {
-  permitido: boolean;
-  siguienteApertura: string | null;
-  siguienteCierre: string | null;
-}
-
-export interface SendWindowStatus {
-  activo: boolean;
-  zonaHoraria: string;
-  ahora: string;
-  categorias: Record<CategoriaEnvio, EstadoCategoria>;
 }
 
 export interface Festivo {
