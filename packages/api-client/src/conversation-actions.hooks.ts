@@ -1,4 +1,6 @@
 import {
+  type InfiniteData,
+  type QueryKey,
   useMutation,
   useQuery,
   useQueryClient,
@@ -10,11 +12,13 @@ import type {
   ApprovedTemplateDTO,
   AudioConfigDTO,
   ConversationDTO,
+  ConversationOverviewDTO,
   CreateLeadBody,
   LeadSummaryDTO,
   MessageDTO,
   MessageReportBody,
   MessageReportDTO,
+  Paginated,
   StageDTO,
 } from '@sofiapp/shared/inbox';
 import type { ConversationActionsApi } from './conversation-actions.api.js';
@@ -67,6 +71,65 @@ export interface ReportVariables extends MessageReportBody {
   messageId: string;
 }
 
+export interface SetAiEnabledVariables {
+  conversationId: string;
+  habilitada: boolean;
+}
+
+/** What `useSetAiEnabled` saved before writing, to put back if the API says no. */
+export interface ConversationSnapshot {
+  entries: Array<[QueryKey, unknown]>;
+}
+
+type ConversationPages = InfiniteData<Paginated<ConversationDTO>>;
+
+function isConversationPages(data: unknown): data is ConversationPages {
+  return typeof data === 'object' && data !== null && Array.isArray((data as Partial<ConversationPages>).pages);
+}
+
+function isOverview(data: unknown): data is ConversationOverviewDTO {
+  return typeof data === 'object' && data !== null && 'conversation' in data && 'permisos' in data;
+}
+
+/**
+ * Writes `patch` into every cached copy of one conversation (the overview and each inbox list) and
+ * returns what was there, so an optimistic change can be undone (MOB-11 D4).
+ */
+export function patchCachedConversation(
+  queryClient: QueryClient,
+  conversationId: string,
+  patch: (conversation: ConversationDTO) => ConversationDTO,
+): ConversationSnapshot {
+  const entries: Array<[QueryKey, unknown]> = [
+    ...queryClient.getQueriesData({ queryKey: inboxKeys.conversationsRoot }),
+    ...queryClient.getQueriesData({ queryKey: inboxKeys.overview(conversationId) }),
+  ];
+  for (const [key, data] of entries) {
+    if (isConversationPages(data)) {
+      if (!data.pages.some((page) => page.data.some((c) => c.id === conversationId))) continue;
+      queryClient.setQueryData<ConversationPages>(key, {
+        ...data,
+        pages: data.pages.map((page) => ({
+          ...page,
+          data: page.data.map((c) => (c.id === conversationId ? patch(c) : c)),
+        })),
+      });
+    } else if (isOverview(data)) {
+      queryClient.setQueryData<ConversationOverviewDTO>(key, { ...data, conversation: patch(data.conversation) });
+    }
+  }
+  return { entries };
+}
+
+export function restoreSnapshot(queryClient: QueryClient, snapshot: ConversationSnapshot | undefined): void {
+  for (const [key, data] of snapshot?.entries ?? []) queryClient.setQueryData(key, data);
+}
+
+/** Turning Sofi on closes the handoff, as the API does (HU-IA-03); turning it off does not mark one. */
+export function withAiEnabled(conversation: ConversationDTO, habilitada: boolean): ConversationDTO {
+  return { ...conversation, iaHabilitada: habilitada, ...(habilitada ? { handoff: null } : {}) };
+}
+
 export interface ConversationActionsHooks {
   useAssign(): UseMutationResult<ConversationDTO, unknown, AssignVariables>;
   useSetTags(): UseMutationResult<ConversationDTO, unknown, SetTagsVariables>;
@@ -77,6 +140,13 @@ export interface ConversationActionsHooks {
   useUpdateLeadStage(): UseMutationResult<LeadSummaryDTO, unknown, StageVariables>;
   useReportMessage(): UseMutationResult<MessageReportDTO, unknown, ReportVariables>;
   useAudioConfig(): UseQueryResult<AudioConfigDTO>;
+  /** MOB-11. Same key the web's overview strip uses, so `conversation:updated` refreshes it. */
+  useOverview(conversationId: string): UseQueryResult<ConversationOverviewDTO>;
+  /** MOB-11 D4: optimistic, rolled back if the API rejects it. */
+  useSetAiEnabled(): UseMutationResult<ConversationDTO, unknown, SetAiEnabledVariables, ConversationSnapshot>;
+  useApplyTrafficLight(): UseMutationResult<ConversationOverviewDTO, unknown, string>;
+  /** Variables: the message id. Does not refetch the thread: `message:updated` brings the result. */
+  useRetryMedia(): UseMutationResult<void, unknown, string>;
 }
 
 /** Conversation actions over a given API (MOB-07), built once per app like the inbox hooks. */
@@ -148,6 +218,41 @@ export function createConversationActionsHooks(api: ConversationActionsApi): Con
     },
     useAudioConfig() {
       return useQuery({ queryKey: inboxKeys.audioConfig, queryFn: () => api.getAudioConfig(), staleTime: CATALOG_STALE_MS });
+    },
+    useOverview(conversationId) {
+      return useQuery({
+        queryKey: inboxKeys.overview(conversationId),
+        queryFn: () => api.getOverview(conversationId),
+        enabled: conversationId !== '',
+      });
+    },
+    useSetAiEnabled() {
+      const queryClient = useQueryClient();
+      return useMutation({
+        mutationFn: ({ conversationId, habilitada }: SetAiEnabledVariables) => api.setAiEnabled(conversationId, habilitada),
+        onMutate: async ({ conversationId, habilitada }) => {
+          // A refetch already on its way would land after this write and put the old value back.
+          await queryClient.cancelQueries({ queryKey: inboxKeys.conversationsRoot });
+          await queryClient.cancelQueries({ queryKey: inboxKeys.overview(conversationId) });
+          return patchCachedConversation(queryClient, conversationId, (c) => withAiEnabled(c, habilitada));
+        },
+        onError: (_error, _variables, snapshot) => restoreSnapshot(queryClient, snapshot),
+        onSettled: (_data, _error, { conversationId }) => invalidateConversation(queryClient, conversationId),
+      });
+    },
+    useApplyTrafficLight() {
+      const queryClient = useQueryClient();
+      return useMutation({
+        mutationFn: (conversationId: string) => api.applyTrafficLight(conversationId),
+        onSuccess: (overview, conversationId) => {
+          // The answer is the recalculated overview: the strip turns "applied" without a round trip.
+          queryClient.setQueryData(inboxKeys.overview(conversationId), overview);
+          void queryClient.invalidateQueries({ queryKey: inboxKeys.conversationsRoot });
+        },
+      });
+    },
+    useRetryMedia() {
+      return useMutation({ mutationFn: (messageId: string) => api.retryMedia(messageId) });
     },
   };
 }

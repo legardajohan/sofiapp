@@ -37,3 +37,5 @@ export { formatRelativeTime } from './relative-time.js';
 export { validatePasswordChange, isPasswordChangeValid } from './password.js';
 export type { PasswordChangeInput, PasswordChangeErrors } from './password.js';
 export { ACTIVITY_HEARTBEAT_MS, ACTIVITY_IDLE_MS } from './activity.js';
+export { formatOpeningTime, formatReopening } from './send-window-format.js';
+export { HANDOFF_REASON_LABEL } from './handoff.js';

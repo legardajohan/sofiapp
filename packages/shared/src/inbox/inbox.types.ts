@@ -309,3 +309,53 @@ export interface MessageReportDTO {
 export interface UnreadCountDTO {
   assignedUnread: number;
 }
+
+// ─── Conversation overview (HU-IA-04, HU-IA-05; shared since MOB-11) ─────────────
+
+/** Scale the model uses to classify purchase intent (HU-IA-05). Legacy values. */
+export type AiInterestLevel = 'frio' | 'tibio' | 'caliente';
+
+/** AI summary of the conversation (HU-OMNI-03). */
+export interface SummaryDTO {
+  texto: string;
+  generadoAt: string;
+  desactualizado: boolean;
+}
+
+/** Latest purchase-intent classification of the conversation (HU-IA-05). */
+export interface AiTrafficLightDTO {
+  slug: TagTrafficLight;
+  /** `[0, 1]`. Never rendered as a percentage: it does not tell the advisor what to do. */
+  confianza: number;
+  /** One-sentence justification; what the strip shows next to the chip. */
+  motivo: string;
+  nivelInteres: AiInterestLevel;
+  objecion: string | null;
+  at: string;
+  /** `null` = the AI only suggested it. */
+  aplicado: TagTrafficLight | null;
+  /** The tenant's tag, hydrated; `null` if the admin deleted it. */
+  tag: TagDTO | null;
+  /** There is an unapplied suggestion and its tag still exists. Decided by the server. */
+  pendiente: boolean;
+}
+
+/**
+ * What the requesting user may do, resolved on the server (HU-IA-04). The UI hides what the
+ * backend decides.
+ */
+export interface ConversationPermissionsDTO {
+  verResumen: boolean;
+  generarResumen: boolean;
+  verSensibles: boolean;
+}
+
+/** `GET /api/conversations/:id/overview`: header, tags, summary and permissions. Not the thread. */
+export interface ConversationOverviewDTO {
+  conversation: ConversationDTO;
+  /** `null` if never generated **or** not visible (see `permisos.verResumen`). */
+  resumen: SummaryDTO | null;
+  /** `null` if the AI never classified this conversation. */
+  semaforoIA: AiTrafficLightDTO | null;
+  permisos: ConversationPermissionsDTO;
+}
