@@ -1,11 +1,12 @@
 import { formatShortTime } from '@sofiapp/core';
-import type { ConversationDTO, TagDTO } from '@sofiapp/shared/inbox';
+import type { ConversationDTO } from '@sofiapp/shared/inbox';
 import { ArrowRightLeft, Sparkles } from 'lucide-react-native';
 import { memo, type ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { useThemeColors } from '@/theme/use-theme-colors';
+import { TagChip } from './tag-chip';
 
 /** Tags shown inline; the rest collapse into "+N" so the row keeps one line of chips. */
 const VISIBLE_TAGS = 2;
@@ -31,18 +32,6 @@ export function rowAccessibilityLabel(c: ConversationDTO): string {
   else if (c.iaHabilitada) parts.push('Sofi activa');
   if (c.tags.length > 0) parts.push(`Etiquetas: ${c.tags.map((t) => t.nombre).join(', ')}`);
   return parts.join('. ');
-}
-
-function TagChip({ tag }: { tag: TagDTO }): ReactElement {
-  return (
-    <View className="flex-row items-center gap-1.5 rounded-full bg-muted px-2 py-0.5">
-      {/* The tag color is data chosen by the administrator, not a design token. */}
-      <View className="h-2 w-2 rounded-full" style={{ backgroundColor: tag.color }} />
-      <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-        {tag.nombre}
-      </Text>
-    </View>
-  );
 }
 
 interface ConversationRowProps {

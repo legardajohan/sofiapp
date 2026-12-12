@@ -19,17 +19,22 @@ import { OfflineBanner } from '@/components/offline-banner';
 import { Text } from '@/components/ui/text';
 import { getApiUrl } from '@/config/env';
 import { useThemeColors } from '@/theme/use-theme-colors';
-import { inboxHooks } from './hooks';
+import { actionsHooks, inboxHooks, sendWindowHooks } from './hooks';
 import { MediaViewer } from './media-viewer';
 import { ThreadMediaContext, type ThreadMedia, type ViewerItem } from './media-context';
 import { MessageBubble } from './message-bubble';
 import { ConversationActionsSheet, useConversationActions } from './actions/conversation-actions-sheet';
 import { ReportSheet } from './actions/report-sheet';
-import { Composer } from './composer/composer';
+import { Composer, type ComposerBlock } from './composer/composer';
+import { HandoffNotice } from './thread/handoff-notice';
+import { IntentStrip } from './thread/intent-strip';
+import { SendWindowNotice } from './thread/send-window-notice';
+import { SofiToggle } from './thread/sofi-toggle';
 import { PendingBubble } from './composer/pending-bubble';
 import { usePendingSends } from './composer/send-queue.store';
 import { visualType } from './message-kind';
 import { mobileErrorMessage } from '@/lib/errors';
+import { showActionError } from './actions/use-action-feedback';
 import { syncBadge } from '@/notifications/badge';
 import { useForeground } from '@/notifications/foreground.store';
 
@@ -57,7 +62,14 @@ export function ThreadScreen({ conversationId }: { conversationId: string }): Re
   const query = inboxHooks.useMessages(conversationId);
   const markRead = inboxHooks.useMarkConversationRead();
   const messages = useMemo(() => threadMessages(query.data), [query.data]);
-  const conversation = findCachedConversation(queryClient, conversationId);
+  // MOB-11 D6: the header comes from the overview, so it also works when the thread opens from a
+  // push or the conversation is not in the loaded inbox pages; the cached row covers the first frame.
+  const overview = actionsHooks.useOverview(conversationId);
+  const conversation = overview.data?.conversation ?? findCachedConversation(queryClient, conversationId);
+  const sendWindow = sendWindowHooks.useSendWindowClosed('asesor');
+  const retryMedia = actionsHooks.useRetryMedia();
+  const { mutate: retry } = retryMedia;
+  const retryingId = retryMedia.isPending ? (retryMedia.variables ?? null) : null;
   const [viewer, setViewer] = useState<ViewerItem | null>(null);
   const [reporting, setReporting] = useState<MessageDTO | null>(null);
   const actions = useConversationActions();
@@ -89,9 +101,18 @@ export function ThreadScreen({ conversationId }: { conversationId: string }): Re
         void queryClient.invalidateQueries({ queryKey: inboxKeys.thread(conversationId) });
       },
       openViewer: setViewer,
+      retry: (messageId) =>
+        retry(messageId, { onError: (error) => showActionError('No se pudo reintentar la descarga', error) }),
+      retryingId,
     }),
-    [conversationId, queryClient],
+    [conversationId, queryClient, retry, retryingId],
   );
+
+  const blocked: ComposerBlock = sendWindow.closed
+    ? 'sendWindow'
+    : conversation && !conversation.ventana24hAbierta
+      ? 'window24h'
+      : null;
 
   const loadOlder = useCallback(() => {
     if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
@@ -153,7 +174,7 @@ export function ThreadScreen({ conversationId }: { conversationId: string }): Re
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: colors.background }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <View className="min-h-14 flex-row items-center gap-1 border-b border-border pr-6">
+      <View className="min-h-14 flex-row items-center gap-1 border-b border-border pr-1">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Volver a la bandeja"
@@ -172,6 +193,7 @@ export function ThreadScreen({ conversationId }: { conversationId: string }): Re
             </Text>
           ) : null}
         </View>
+        {conversation ? <SofiToggle conversation={conversation} /> : null}
         {conversation ? (
           <Pressable
             accessibilityRole="button"
@@ -184,6 +206,7 @@ export function ThreadScreen({ conversationId }: { conversationId: string }): Re
         ) : null}
       </View>
       <OfflineBanner />
+      <IntentStrip conversationId={conversationId} trafficLight={overview.data?.semaforoIA ?? null} />
       {unsent > 0 ? (
         <View className="border-b border-border bg-warning-subtle px-4 py-2" accessibilityLiveRegion="polite">
           <Text className="text-sm text-foreground">
@@ -196,7 +219,9 @@ export function ThreadScreen({ conversationId }: { conversationId: string }): Re
       <ThreadMediaContext.Provider value={media}>
         <View className="flex-1">{body}</View>
       </ThreadMediaContext.Provider>
-      <Composer conversationId={conversationId} windowOpen={conversation?.ventana24hAbierta ?? true} />
+      {conversation?.handoff ? <HandoffNotice handoff={conversation.handoff} /> : null}
+      {sendWindow.closed ? <SendWindowNotice opening={sendWindow.opening} timeZone={sendWindow.timeZone} /> : null}
+      <Composer conversationId={conversationId} blocked={blocked} />
       <MediaViewer item={viewer} onClose={() => setViewer(null)} />
       <ReportSheet message={reporting} onClose={() => setReporting(null)} />
       {conversation ? <ConversationActionsSheet conversation={conversation} panel={actions.panel} show={actions.show} /> : null}

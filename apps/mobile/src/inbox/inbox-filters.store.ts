@@ -10,7 +10,7 @@ export const VIEW_LABEL: Readonly<Record<FiltroBandeja, string>> = {
   todos: 'Todas',
   mios: 'Mías',
   sin_asignar: 'Sin asignar',
-  sofi: 'Con Sofi activa',
+  sofi: 'Sofi activa',
 };
 
 /** Lead status labels: the same as the web's (`@sofiapp/core`). */
