@@ -1,5 +1,5 @@
 import { apiClient } from '../../api/apiClient.js';
-import { deviceTimeZone } from '@sofiapp/core';
+import { contactsApi } from '../../api/inbox-client.js';
 import type { ContactCardDTO } from '@/features/inbox/types';
 import type {
   BorradoOpcionDTO,
@@ -17,49 +17,33 @@ import type {
 
 // Rutas SIN el prefijo `/api`: lo aporta el `baseURL` del apiClient (regla del CLAUDE.md frontend).
 
-export async function updateContact(
-  id: string,
-  payload: ContactPatchPayload,
-): Promise<ContactCardDTO> {
-  const { data } = await apiClient.patch<ContactCardDTO>(`/clientes/${id}`, payload);
-  return data;
+// MOB-12: the card, the notes and the catalogs' reads delegate to `@sofiapp/api-client`, the same
+// functions the mobile app uses. The catalogs' CRUD stays on axios (out of MOB-12's scope).
+
+export function updateContact(id: string, payload: ContactPatchPayload): Promise<ContactCardDTO> {
+  return contactsApi.update(id, payload);
 }
 
-export async function fetchNotas(clienteId: string, page = 1): Promise<NotasPage> {
-  const { data } = await apiClient.get<NotasPage>(`/clientes/${clienteId}/notas`, {
-    params: { page, limit: 20 },
-  });
-  return data;
+export function fetchNotas(clienteId: string, page = 1): Promise<NotasPage> {
+  return contactsApi.listNotes(clienteId, page);
 }
 
 /**
  * Crea una nota. La zona del navegador viaja siempre: con ella el backend decide qué día es «hoy»
  * para un pendiente sin fecha elegida (HU-PDF-01 A1).
  */
-export async function createNota(clienteId: string, nota: NuevaNota): Promise<NotaDTO> {
-  const { data } = await apiClient.post<NotaDTO>(`/clientes/${clienteId}/notas`, {
-    ...nota,
-    tz: deviceTimeZone(),
-  });
-  return data;
+export function createNota(clienteId: string, nota: NuevaNota): Promise<NotaDTO> {
+  return contactsApi.createNote(clienteId, nota);
 }
 
 /** Edita el texto y/o el pendiente de una nota (HU-PDF-01). */
-export async function updateNota(
-  clienteId: string,
-  notaId: string,
-  cambios: CambiosNota,
-): Promise<NotaDTO> {
-  const { data } = await apiClient.patch<NotaDTO>(
-    `/clientes/${clienteId}/notas/${notaId}`,
-    { ...cambios, tz: deviceTimeZone() },
-  );
-  return data;
+export function updateNota(clienteId: string, notaId: string, cambios: CambiosNota): Promise<NotaDTO> {
+  return contactsApi.updateNote(clienteId, notaId, cambios);
 }
 
 /** Borra la nota y, con ella, su pendiente. */
-export async function deleteNota(clienteId: string, notaId: string): Promise<void> {
-  await apiClient.delete(`/clientes/${clienteId}/notas/${notaId}`);
+export function deleteNota(clienteId: string, notaId: string): Promise<void> {
+  return contactsApi.deleteNote(clienteId, notaId);
 }
 
 // ─── Catálogos de interés / objeción / rol (HU-CRM-02) ──────────────────────────
@@ -68,9 +52,8 @@ export async function deleteNota(clienteId: string, notaId: string): Promise<voi
  * Los tres catálogos de una sola petición, **incluidas las opciones archivadas**: son las que
  * permiten seguir mostrando la etiqueta de un contacto cuya opción ya se retiró del desplegable.
  */
-export async function fetchContactOptions(): Promise<OpcionesPorTipo> {
-  const { data } = await apiClient.get<OpcionesPorTipo>('/opciones-contacto');
-  return data;
+export function fetchContactOptions(): Promise<OpcionesPorTipo> {
+  return contactsApi.getOptions();
 }
 
 export async function createContactOption(
@@ -98,11 +81,8 @@ export async function deleteContactOption(id: string): Promise<BorradoOpcionDTO>
 // ─── Campos personalizados por empresa (HU-FLOW-05) ─────────────────────────────
 
 /** Catálogo de campos del tenant. Con `incluirArchivados` trae también los retirados (el gestor). */
-export async function fetchContactFields(incluirArchivados = false): Promise<CampoContactoDTO[]> {
-  const { data } = await apiClient.get<CampoContactoDTO[]>('/campos-contacto', {
-    params: incluirArchivados ? { incluirArchivados: 'true' } : undefined,
-  });
-  return data;
+export function fetchContactFields(incluirArchivados = false): Promise<CampoContactoDTO[]> {
+  return contactsApi.getFields(incluirArchivados);
 }
 
 export async function createContactField(payload: CrearCampoPayload): Promise<CampoContactoDTO> {

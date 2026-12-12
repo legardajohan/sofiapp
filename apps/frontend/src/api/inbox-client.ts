@@ -1,15 +1,18 @@
 import {
   createConversationActionsApi,
   createConversationActionsHooks,
+  createContactsApi,
   createInboxApi,
   createInboxHooks,
   createSendWindowApi,
   type ConversationActionsApi,
+  type ContactsApi,
   type ConversationActionsHooks,
   type InboxApi,
   type InboxHooks,
   type SendWindowApi,
 } from '@sofiapp/api-client';
+import { deviceTimeZone } from '@sofiapp/core';
 import { webTransport } from './auth-client.js';
 
 // MOB-06: inbox and thread reads (list, thread, mark as read, tags and users for the filters) go
@@ -21,3 +24,5 @@ export const conversationActionsApi: ConversationActionsApi = createConversation
 /** MOB-11: the send-window status, read the same way by the mobile app. */
 export const sendWindowApi: SendWindowApi = createSendWindowApi(webTransport);
 export const conversationActionsHooks: ConversationActionsHooks = createConversationActionsHooks(conversationActionsApi);
+/** MOB-12: contact card, AI extraction and summary, notes and the catalogs' reads. */
+export const contactsApi: ContactsApi = createContactsApi(webTransport, { timeZone: deviceTimeZone });

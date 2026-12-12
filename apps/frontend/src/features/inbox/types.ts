@@ -1,5 +1,3 @@
-import type { MessageDTO, Paginated, SummaryDTO as ResumenDTO } from '@sofiapp/shared/inbox';
-import type { TagDTO } from '@/features/tags/types';
 
 // MOB-06: the inbox and thread contracts live in `@sofiapp/shared/inbox` (the mobile app uses the
 // same ones). Re-exported here so the web keeps importing them from the feature.
@@ -38,85 +36,17 @@ export interface ConfigAudioDTO {
 /** Legacy alias of `SummaryDTO` (MOB-11: shared with the mobile app). */
 export type { SummaryDTO as ResumenDTO } from '@sofiapp/shared/inbox';
 
-export interface ContactCardDTO {
-  id: string;
-  nombre: string | null;
-  telefono: string;
-  canalOrigen: string;
-  estadoComercial: string;
-  nivelInteres: string | null;
-  objecionPrincipal: string | null;
-  rolContacto: string | null;
-  /**
-   * Etiquetas ya hidratadas por el backend (`cliente.service.ts` las resuelve desde `tagIds`).
-   * Eran `string[]` cuando `Cliente.tags` era texto libre; HU-OMNI-04 las convirtió en objetos y
-   * este tipo se quedó atrás. Mientras mintió, `tsc` daba por bueno pintar `{tag}` como hijo de
-   * React y el fallo solo aparecía en runtime.
-   */
-  tags: TagDTO[];
-  asesorId: string | null;
-  ultimoMensajeAt: string | null;
-  createdAt: string;
-  /** Lead al que ya se convirtió este contacto, o `null` (HU-CRM-01). */
-  leadId: string | null;
-  // ─── Datos sensibles (HU-CRM-02) ─────────────────────────────────────────────
-  /** En claro o enmascarado (`d••••@dominio.com`) según el rol. Lo decide el backend. */
-  correo: string | null;
-  /** En claro o enmascarado (`••••1234`). */
-  documento: string | null;
-  atributos: AtributoDTO[];
-  /**
-   * Si el usuario ve los sensibles en claro. Viene del backend porque la UI no puede deducirlo del
-   * formato: un correo enmascarado y uno real son ambos cadenas.
-   */
-  puedeVerSensibles: boolean;
-  /** Pidió no recibir campañas (HU-MARK-01). Opcional: backend anterior. */
-  marketingOptOut?: boolean;
-  /** Bloqueado o inactivo: fuera de toda campaña (HU-MARK-07). Opcional: backend anterior. */
-  bloqueado?: boolean;
-}
-
-/** Atributo personalizado del contacto. `oculto` marca los que llegaron enmascarados. */
-export interface AtributoDTO {
-  key: string;
-  label: string;
-  valor: string;
-  sensible: boolean;
-  oculto: boolean;
-}
-
-/** `conversacion` = el cliente lo dictó en un mensaje; `whatsapp` = es el número desde el que escribe. */
-export type TelefonoOrigen = 'conversacion' | 'whatsapp';
-
-/** Los cuatro campos que la IA extrae (HU-IA-06). El orden es el de la tarjeta. */
-export const CAMPOS_EXTRAIDOS = ['nombreCompleto', 'correo', 'telefono', 'interes'] as const;
-
-export type CampoExtraido = (typeof CAMPOS_EXTRAIDOS)[number];
-
-/**
- * Datos de contacto extraídos por IA. `nombreCompleto`, `correo` e `interes` son `null` si la
- * conversación no los menciona; `telefono` siempre trae valor (cae al número de WhatsApp del
- * contacto).
- */
-export interface DatosExtraidosDTO {
-  nombreCompleto: string | null;
-  correo: string | null;
-  telefono: string;
-  telefonoOrigen: TelefonoOrigen;
-  /** Qué pide el cliente, con sus palabras. NO es el nivel de interés: eso es `semaforoIA`. */
-  interes: string | null;
-  /** Campos ya aplicados a la ficha. Lo que tiene valor y no está aquí, está solo sugerido. */
-  confirmados: CampoExtraido[];
-  extraidoAt: string;
-}
-
-/** Respuesta de confirmar: qué entró en la ficha y qué se dejó como estaba (HU-IA-06). */
-export interface ConfirmarExtraccionDTO {
-  contacto: ContactCardDTO;
-  datosExtraidos: DatosExtraidosDTO;
-  aplicados: CampoExtraido[];
-  omitidos: CampoExtraido[];
-}
+// MOB-12: the contact card contracts live in `@sofiapp/shared/contacts`; legacy names kept for the web.
+export type {
+  ContactCardDTO,
+  ContactAttributeDTO as AtributoDTO,
+  PhoneSource as TelefonoOrigen,
+  ExtractedField as CampoExtraido,
+  ExtractedDataDTO as DatosExtraidosDTO,
+  ConfirmExtractionResultDTO as ConfirmarExtraccionDTO,
+  ContactHistoryDTO,
+} from '@sofiapp/shared/contacts';
+export { EXTRACTED_FIELDS as CAMPOS_EXTRAIDOS } from '@sofiapp/shared/contacts';
 
 // MOB-11: the overview contracts live in `@sofiapp/shared/inbox`; legacy names kept for the web.
 export type {
@@ -126,10 +56,4 @@ export type {
   ConversationOverviewDTO,
 } from '@sofiapp/shared/inbox';
 
-export interface ContactHistoryDTO {
-  contacto: ContactCardDTO;
-  resumen: ResumenDTO | null;
-  datosExtraidos: DatosExtraidosDTO | null;
-  mensajes: Paginated<MessageDTO>;
-}
 
