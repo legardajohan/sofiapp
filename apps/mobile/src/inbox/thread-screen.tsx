@@ -183,7 +183,13 @@ export function ThreadScreen({ conversationId }: { conversationId: string }): Re
         >
           <ChevronLeft size={26} color={colors.foreground} />
         </Pressable>
-        <View className="flex-1">
+        {/* MOB-12: the contact's name opens their card. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Ver ficha del contacto ${title}`}
+          onPress={() => router.push(`/contacts/${conversationId}`)}
+          className="min-h-11 flex-1 justify-center rounded-lg active:bg-accent"
+        >
           <Text accessibilityRole="header" numberOfLines={1} className="text-lg font-semibold">
             {title}
           </Text>
@@ -192,7 +198,7 @@ export function ThreadScreen({ conversationId }: { conversationId: string }): Re
               {conversation.telefono}
             </Text>
           ) : null}
-        </View>
+        </Pressable>
         {conversation ? <SofiToggle conversation={conversation} /> : null}
         {conversation ? (
           <Pressable

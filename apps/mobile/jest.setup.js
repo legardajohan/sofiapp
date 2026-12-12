@@ -164,3 +164,10 @@ jest.mock('@sentry/react-native', () => ({
   setUser: jest.fn(),
   wrap: (Component) => Component,
 }));
+// MOB-12: the native date and time picker of `@expo/ui`. A plain view that keeps `onValueChange`
+// reachable from tests: `fireEvent(picker, 'valueChange', {}, date)`.
+jest.mock('@expo/ui/community/datetime-picker', () => {
+  const { View } = require('react-native');
+  const DateTimePicker = (props) => <View testID={props.testID ?? 'datetime-picker'} {...props} />;
+  return { __esModule: true, default: DateTimePicker };
+});

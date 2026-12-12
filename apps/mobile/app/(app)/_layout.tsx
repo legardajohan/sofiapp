@@ -39,6 +39,9 @@ export default function AppLayout(): ReactElement {
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="conversations/[id]" />
+          {/* MOB-12: the contact card and its edit form, above the thread. */}
+          <Stack.Screen name="contacts/[id]/index" options={{ ...HEADER, title: 'Ficha del contacto' }} />
+          <Stack.Screen name="contacts/[id]/edit" options={{ ...HEADER, title: 'Editar datos' }} />
           <Stack.Screen name="notifications" options={{ ...HEADER, title: 'Notificaciones' }} />
           <Stack.Screen name="settings/index" options={{ ...HEADER, title: 'Ajustes' }} />
           <Stack.Screen name="settings/password" options={{ ...HEADER, title: 'Cambiar mi contraseña' }} />

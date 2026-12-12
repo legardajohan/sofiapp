@@ -4,6 +4,7 @@ import {
   createAppConfigApi,
   createAuthApi,
   createBearerTransport,
+  createContactsApi,
   createConversationActionsApi,
   createDevicesApi,
   createInboxApi,
@@ -15,6 +16,7 @@ import {
   type FetchLike,
   type XhrLike,
 } from '@sofiapp/api-client';
+import { deviceTimeZone } from '@sofiapp/core';
 import { getApiUrl } from '@/config/env';
 import { queryClient } from '@/lib/query-client';
 import { secureTokenStore } from '@/session/secure-token-store';
@@ -59,3 +61,5 @@ export const devicesApi = createDevicesApi(transport);
 export const notificationsApi = createNotificationsApi(transport);
 export const activityApi = createActivityApi(transport);
 export const sendWindowApi = createSendWindowApi(transport);
+/** MOB-12: contact card, AI extraction and summary, notes and the catalogs. */
+export const contactsApi = createContactsApi(transport, { timeZone: deviceTimeZone });
