@@ -14,7 +14,9 @@
 > intención pendiente, franja en primer plano, badge), `mobileErrorMessage` y Sentry sin datos
 > personales. **MOB-10**: pestañas y «Más» por rol, campana de notificaciones, latido de actividad y
 > «Cambiar mi contraseña». **MOB-11**: Sofi activa o apagada en el hilo, franja de intención y
-> semáforo, avisos de traspaso y de horario de envío, y «Reintentar» en la media fallida.
+> semáforo, avisos de traspaso y de horario de envío, y «Reintentar» en la media fallida. **MOB-12**:
+ficha del contacto (datos, dato sensible en tres estados, lead, historial), edición a pantalla
+completa, extracción y resumen con IA, y notas que pueden ser pendientes con fecha, hora y aviso.
 
 ## 1. Qué es y para quién
 
@@ -249,6 +251,27 @@ módulos de «Más») se apila encima desde la pila de `app/(app)/_layout.tsx`, 
 - **Media fallida:** `MediaFailed` ofrece «Reintentar» por `ThreadMediaContext.retry`; la burbuja se
   repinta con `message:updated`.
 
+**Ficha de contacto (MOB-12).**
+
+- **Lo compartido:** la subruta `@sofiapp/shared/contacts` trae `ContactCardDTO`, `ContactHistoryDTO`,
+  `ExtractedDataDTO`, `NoteDTO`, los catálogos (`ContactOptionDTO`, `ContactFieldDTO`) y los bodies.
+  `@sofiapp/core` suma `contact-form` (`validateContactForm`, `contactFormFromCard`,
+  `buildContactPatch`) y `contact-extraction` (`confirmationNotice` y las etiquetas). En
+  `@sofiapp/api-client`, `createContactsApi` (las llamadas de IA con 60 s de timeout) y
+  `createContactsHooks`; guardar la ficha actualiza la caché del historial y refresca bandeja y overview.
+- **Rutas:** `app/(app)/contacts/[id]/index.tsx` (ficha) y `.../edit.tsx` (edición), con cabecera
+  nativa. Se entra tocando el nombre en la cabecera del hilo.
+- **Pantallas** en `src/contacts/`: `contact-screen.tsx` (orden de la web: identidad, «Editar datos»,
+  datos, lead, notas, extracción, resumen, historial), `sensitive-value.tsx` (en claro, oculto con
+  candado y motivo, «Sin registrar»; pinta lo que manda el backend, nunca desenmascara),
+  `edit/contact-edit-screen.tsx` (se siembra una sola vez; `usePreventRemove` pide confirmación al
+  salir con cambios; vuelve atrás solo cuando el API confirma) y `notes/` (`PendingSchedule` con el
+  `DateTimePicker` de `@expo/ui` en diálogo, montado solo mientras está abierto).
+- **Permisos:** sin `puedeVerSensibles` el resumen queda con candado, la tarjeta de notas no existe (ni
+  se piden) y correo y documento no se editan. Un 403 de notas también oculta la tarjeta.
+- **Tests:** en Jest, `@expo/ui/community/datetime-picker` está simulado en `jest.setup.js` como una
+  vista; se elige una fecha con `fireEvent(picker, 'valueChange', {}, date)`.
+
 **Media.** Las URL firmadas caducan a la hora y no hay endpoint para volver a firmarlas: una imagen que
 no carga vuelve a pedir la página del hilo (como mucho una vez por minuto). El video se reproduce en
 el visor a pantalla completa, nunca dentro de la lista.
@@ -320,7 +343,7 @@ español, de «tú».
 | `pnpm --filter @sofiapp/mobile brand` | Regenera `src/brand/lockup-art.generated.ts` desde el lockup de la web |
 
 Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E): `apps/mobile/.maestro/` (MOB-05:
-`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
+`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
 
 **Dev build, no Expo Go.** Hace falta Android Studio con un emulador (o un teléfono con depuración
 USB) y JDK 17 para `android`; iOS se compila en la nube con
