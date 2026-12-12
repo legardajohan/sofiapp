@@ -1,11 +1,13 @@
 import {
   createAccountApi,
+  createActivityApi,
   createAppConfigApi,
   createAuthApi,
   createBearerTransport,
   createConversationActionsApi,
   createDevicesApi,
   createInboxApi,
+  createNotificationsApi,
   createXhrUpload,
   type AccessEvent,
   type BearerTransport,
@@ -26,6 +28,9 @@ import { useSessionStore } from '@/session/session.store';
  */
 export function handleAccessEvent(event: AccessEvent): void {
   const session = useSessionStore.getState();
+  // MOB-10 D8: while the password change swaps the tokens, a 401 of a request that left with the old
+  // token is expected; the new session is already on its way.
+  if (session.rotatingSession) return;
   if (event.type === 'access-unavailable' || event.reason === 'revoked') {
     session.setStatus('access-unavailable');
     return;
@@ -50,3 +55,5 @@ export const appConfigApi = createAppConfigApi(transport);
 export const inboxApi = createInboxApi(transport);
 export const conversationActionsApi = createConversationActionsApi(transport);
 export const devicesApi = createDevicesApi(transport);
+export const notificationsApi = createNotificationsApi(transport);
+export const activityApi = createActivityApi(transport);

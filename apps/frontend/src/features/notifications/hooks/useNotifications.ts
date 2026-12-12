@@ -1,9 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
-import { fetchNotifications } from '../api.js';
+import type { UseQueryResult } from '@tanstack/react-query';
+import type { Paginated } from '@sofiapp/shared/inbox';
+import type { NotificationDTO } from '@sofiapp/shared/notifications';
+import { notificationsHooks } from '@/api/notifications-client';
 
-export function useNotifications(page = 1, limit = 20) {
-  return useQuery({
-    queryKey: ['notifications', 'list', page, limit],
-    queryFn: () => fetchNotifications(page, limit),
-  });
+export function useNotifications(page = 1, limit = 20): UseQueryResult<Paginated<NotificationDTO>> {
+  return notificationsHooks.useNotifications(page, limit);
 }

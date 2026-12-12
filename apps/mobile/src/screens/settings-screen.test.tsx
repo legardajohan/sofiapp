@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { PortalHost } from '@rn-primitives/portal';
 import type { ISessionProfile } from '@sofiapp/shared/auth';
@@ -7,6 +7,7 @@ import { accountApi, authApi } from '@/lib/api';
 import { signOut } from '@/session/session-actions';
 import { useSessionStore } from '@/session/session.store';
 import { SettingsScreen } from './settings-screen';
+import { useThemePreference } from '@/theme/theme-preference';
 import { enablePush } from '@/notifications/push-registration';
 import * as Notifications from 'expo-notifications';
 import { Linking } from 'react-native';
@@ -155,5 +156,18 @@ describe('SettingsScreen', () => {
     await renderScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Cerrar sesión' }));
     expect(signOut).toHaveBeenCalled();
+  });
+
+  it('MOB-10: offers «Cambiar mi contraseña»', async () => {
+    await renderScreen();
+    expect(await screen.findByTestId('change-password')).toBeOnTheScreen();
+  });
+
+  it('MOB-10: picks the theme in Apariencia', async () => {
+    await renderScreen();
+    await fireEvent.press(await screen.findByTestId('theme-dark'));
+    await waitFor(() => expect(useThemePreference.getState().preference).toBe('dark'));
+    await fireEvent.press(screen.getByTestId('theme-system'));
+    await waitFor(() => expect(useThemePreference.getState().preference).toBe('system'));
   });
 });

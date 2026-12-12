@@ -1,16 +1,16 @@
 import { useEffect } from 'react';
+import { ACTIVITY_HEARTBEAT_MS, ACTIVITY_IDLE_MS } from '@sofiapp/core';
 import { useAuthStore } from '@/stores/authStore';
 import { enviarLatido } from '../api.js';
 
 /**
- * Cada cuánto late una pestaña activa. Debe coincidir con `ACTIVITY_HEARTBEAT_MS` del backend: si el
- * navegador latiera más despacio, cada latido parecería el primero tras un hueco y el tiempo saldría
- * recortado.
+ * Cadencia compartida con el móvil (MOB-10), en `@sofiapp/core`. Debe coincidir con
+ * `ACTIVITY_HEARTBEAT_MS` del backend: si el navegador latiera más despacio, cada latido parecería el
+ * primero tras un hueco y el tiempo saldría recortado. Sin interacción durante `IDLE_MS`, el asesor
+ * deja de contar como activo (spec HU-REP-06).
  */
-export const HEARTBEAT_MS = 60_000;
-
-/** Sin interacción durante este tiempo, el asesor deja de contar como activo (spec HU-REP-06). */
-export const IDLE_MS = 5 * 60_000;
+export const HEARTBEAT_MS = ACTIVITY_HEARTBEAT_MS;
+export const IDLE_MS = ACTIVITY_IDLE_MS;
 
 /** Lo que cuenta como «el asesor está usando SofiApp». `pointermove` no: un ratón que se desliza solo no es trabajo. */
 const EVENTOS_INTERACCION = ['pointerdown', 'keydown', 'scroll', 'wheel', 'touchstart', 'focus'] as const;

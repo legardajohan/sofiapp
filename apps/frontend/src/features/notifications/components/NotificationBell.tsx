@@ -11,8 +11,8 @@ import { useInboxStore } from '@/features/inbox/useInboxStore';
 import { useMarkAllNotificationsRead, useMarkNotificationRead } from '../hooks/useMarkNotificationRead.js';
 import { useNotifications } from '../hooks/useNotifications.js';
 import { useUnreadCount } from '../hooks/useUnreadCount.js';
-import { haceRelativo } from '../lib/format.js';
-import type { NotificationDTO, NotificationTipo } from '../types.js';
+import { formatRelativeTime } from '@sofiapp/core';
+import type { NotificationDTO, NotificationType } from '@sofiapp/shared/notifications';
 import {
   useAvisosActivos,
   useRecordatoriosActivos,
@@ -32,7 +32,7 @@ function useConteoRecordatorios(): number | undefined {
 
 // Mismo vocabulario de íconos que los filtros de la bandeja (nav-config.ts): Sparkles es Sofi,
 // UserCheck es "asignado a un admin".
-const ICONO_TIPO: Record<NotificationTipo, typeof Sparkles> = {
+const ICONO_TIPO: Record<NotificationType, typeof Sparkles> = {
   handoff: Sparkles,
   assignment: UserCheck,
   account_deletion_request: UserX,
@@ -202,7 +202,7 @@ export function NotificationPanel({ onNavigate }: { onNavigate: () => void }): R
                 <div className="min-w-0 flex-1">
                   <p className={cn('truncate text-sm', sinLeer && 'font-medium')}>{n.mensaje}</p>
                   <p className="truncate text-xs text-muted-foreground">{n.clienteResumen}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{haceRelativo(n.createdAt)}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{formatRelativeTime(n.createdAt)}</p>
                 </div>
                 {sinLeer && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden />}
               </button>

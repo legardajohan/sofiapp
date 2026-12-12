@@ -12,7 +12,8 @@
 > (texto, adjuntos, notas de voz, plantillas), cola de envíos sin red, acciones de la conversación y
 > reporte de respuestas de la IA. **MOB-08**: push de extremo a extremo (permiso con contexto, canales,
 > intención pendiente, franja en primer plano, badge), `mobileErrorMessage` y Sentry sin datos
-> personales.
+> personales. **MOB-10**: pestañas y «Más» por rol, campana de notificaciones, latido de actividad y
+> «Cambiar mi contraseña».
 
 ## 1. Qué es y para quién
 
@@ -33,15 +34,56 @@ completos quedan solo en la web.
    editan a mano. Si cambia un token de la web, se regenera en el mismo cambio: el `lint` del móvil
    falla si quedan desactualizados. Lo que no acepta `className` (barra de estado, navegación,
    íconos) toma los colores de `useThemeColors()`.
-3. **Light y dark:** todo componente nuevo o tocado debe quedar prolijo en ambos temas, según el tema
-   del sistema.
+3. **Light y dark:** todo componente nuevo o tocado debe quedar prolijo en ambos temas. Por defecto
+   la app sigue el tema del teléfono; desde MOB-10, Ajustes › Apariencia permite fijar claro u oscuro
+   (`src/theme/theme-preference.ts`, guardado por instalación con `expo-secure-store`, aplicado con
+   `colorScheme.set` de NativeWind). Los colores se leen siempre con `useAppColorScheme` o
+   `useThemeColors`, nunca con `useColorScheme` de React Native, que solo ve el del sistema.
 4. **Accesibilidad:** tamaño de fuente dinámico, `accessibilityLabel` en controles sin texto, áreas
    táctiles de al menos 44×44.
 5. **Rendimiento:** FlashList para listas largas (bandeja, hilo), `expo-image` para imágenes,
    Reanimated + Gesture Handler para gestos y animaciones.
-6. **Criterio de diseño:** al crear o modificar pantallas, aplicar los criterios de las skills de
-   diseño del proyecto (`emil-design-eng`, `impeccable:impeccable`, `frontend-design:frontend-design`)
-   adaptados a nativo.
+6. **Criterio de diseño y skills.** Antes de crear o modificar una pantalla o un componente se
+   invocan las skills de abajo, y se aplican **en este orden de prioridad**. Si dos chocan, gana la de
+   arriba:
+   1. El `CLAUDE.md` raíz y este archivo (cero billing, accesibilidad, light y dark).
+   2. **El sistema existente:** tokens generados (`global.css`, `tokens.generated.ts`),
+      `src/components/` (`Screen`, `Sheet`, `StateMessage`, `OfflineBanner`…),
+      react-native-reusables y lucide.
+   3. **Skills de Expo** (plugin `expo@claude-plugins-official`), entrando por `expo:expo-overview`:
+      - `expo:expo-router` para navegación, pestañas, modales y headers.
+      - `expo:expo-animation` para movimiento, gestos, transiciones y hápticos.
+      - `expo:expo-native-ui` para el comportamiento de cada plataforma, **sin** sus reglas de estilo
+        (ver la tabla de abajo).
+      - `expo:expo-design-system` en modo adopción: extiende el sistema existente, nunca crea otro.
+        Su auditoría y su lista de errores típicos («The Web Modal», «Everything's a Card»…) sirven
+        para revisar.
+      - `expo:expo-ui` solo para controles que react-native-reusables no tiene.
+   4. **Criterio visual:** `impeccable:impeccable` y `frontend-design:frontend-design`, adaptados a
+      nativo. En el móvil, `expo-animation` reemplaza a `emil-design-eng`, que está escrito para CSS.
+
+   **Decisiones fijas frente a las skills de Expo.** Lo que estas skills recomiendan por defecto y
+   aquí **no** se hace, salvo que una spec lo decida de forma explícita:
+
+   | Tema | Las skills de Expo dicen | Aquí |
+   |---|---|---|
+   | Estilos | Estilos en línea; «Tailwind no se soporta» | NativeWind con los tokens semánticos (§2.2) |
+   | Colores | API `Color` de expo-router (colores del sistema, dinámicos en Android) | Tokens de marca generados desde la web: la app se ve como la web y Android no cambia la marca según el fondo de pantalla |
+   | Íconos | SF Symbols en iOS, Material en Android | `lucide-react-native` con colores de `useThemeColors()`. Se revisa solo si una spec adopta pestañas nativas (exigen íconos del sistema) |
+   | Panel inferior | `@expo/ui` `BottomSheet` o `formSheet` | `Sheet` (`src/components/sheet.tsx`). Un sheet nativo se decide en la spec que lo necesite, nunca migrando de paso |
+   | Switch, Picker, Menu, fecha | `@expo/ui` antes que todo | react-native-reusables primero; si no tiene el control, `@expo/ui` antes que cualquier librería de la comunidad |
+   | Área segura | `contentInsetAdjustmentBehavior="automatic"` | `Screen` en lo existente; en pantallas nuevas con scroll se puede usar lo nativo si no duplica márgenes |
+   | Expo Go primero | Probar siempre en Expo Go | Dev build: push, Sentry y secure-store lo exigen |
+   | Estructura de carpetas | `expo-project-structure` | No aplica (la skill es solo para apps nuevas) |
+
+   Lo que sí se toma de las skills de Expo: `boxShadow` en vez de sombras heredadas,
+   `borderCurve: 'continuous'` en esquinas redondeadas, `selectable` en datos que se copian,
+   `tabular-nums` en contadores, hápticos en iOS, `keyboardShouldPersistTaps="handled"`, la acción
+   principal nunca bajo el teclado y los cuatro estados de cada pantalla con datos (cargando, error,
+   vacío, contenido). Antes de dar una pantalla por terminada, se recorre su tarea principal, con un
+   fallo y su recuperación.
+
+   En el prompt de cada historia basta: «Aplica §2 de `apps/mobile/CLAUDE.md`».
 7. **Marca.** El logo sale de los SVG de la web (`apps/frontend/src/assets/`), nunca de una copia
    a mano:
    - `src/brand/lockup-art.generated.ts` (trazos y degradados del lockup `sofiapp-lockup.svg`) se
@@ -111,6 +153,10 @@ la lectura de la bandeja (MOB-06):
   de la query de lista y de hilo.
 - `@sofiapp/core`: `formatFileSize`, `formatDuration`, `fileFormatLabel`, `hasFile`, `linkDomain` y
   `COMMERCIAL_STATUS_LABEL`.
+- MOB-10: `@sofiapp/shared/notifications` (DTO, tipos, evento `notification:new` y query de la
+  lista); `@sofiapp/core` suma `formatRelativeTime`, `validatePasswordChange` y las constantes del
+  latido; `@sofiapp/api-client` suma `createNotificationsApi`, `createNotificationsHooks`,
+  `notificationsKeys`, `invalidateNotifications`, `createActivityApi` y `authApi.mobileChangePassword`.
 - `@sofiapp/api-client`: `createInboxApi` (lista, hilo con `before`, marcar leída, etiquetas,
   usuarios), `createInboxHooks` (TanStack Query; `react` y `@tanstack/react-query` son
   `peerDependencies`), `inboxKeys`, `applyInboxEvent` (qué refresca cada evento, igual en las dos
@@ -159,6 +205,31 @@ plano se invalidan la bandeja y el hilo abierto.
 - **Panel inferior.** `Sheet` (`src/components/sheet.tsx`) es el `Modal` nativo con los tokens del
   proyecto, porque react-native-reusables no trae uno.
 
+**Navegación (MOB-10).** `app/(app)/(tabs)/` son las pestañas de JavaScript de expo-router
+(Bandeja, Leads, Organizador, Más) con lucide y tokens; todo lo demás (hilo, notificaciones, Ajustes,
+módulos de «Más») se apila encima desde la pila de `app/(app)/_layout.tsx`, así que `/` y
+`/conversations/[id]` (push y deep links) no cambiaron.
+
+- «Más» sale de `src/navigation/mobile-nav-config.ts`, gemelo de `nav-config.ts` de la web: cada
+  entrada declara sus `rolesEmpresa` con las constantes de `@sofiapp/core`. Una pantalla nueva de la
+  ola se agrega ahí, nunca decidiendo su propia visibilidad. Nunca hay entrada de facturación.
+- Los módulos que aún no tienen historia muestran `ComingSoon` («Muy pronto en la app»). Cada
+  historia reemplaza su pantalla; MOB-09 verifica que no quede ninguna.
+- La raíz de cada pestaña usa `TabScreen` (área segura superior y el título); las pantallas apiladas
+  usan la cabecera nativa con el título en `app/(app)/_layout.tsx`.
+- **Campana:** `NotificationBell` en la cabecera de la Bandeja y `NotificationsScreen` (FlashList,
+  cuatro estados, «Marcar todas»). Tocar marca leída y va a `notificationTarget`: la conversación, o
+  Usuarios para una solicitud de borrado solo si `canManageUsers`. `conversation:assigned` y
+  `notification:new` llaman a `invalidateNotifications` en `useRealtime`.
+- **Latido:** `useActivityHeartbeat` (`src/activity/`) con la cadencia de la web
+  (`ACTIVITY_HEARTBEAT_MS`, `ACTIVITY_IDLE_MS` de `@sofiapp/core`): en primer plano, con sesión y un
+  toque reciente (`onTouchStart` de la vista raíz de `(app)`; los toques dentro de un `Modal` no
+  cuentan).
+- **Contraseña:** `changeOwnPassword` (`src/session/change-password.ts`) llama a
+  `POST /auth/mobile/password`, que cierra las demás sesiones y devuelve tokens nuevos para este
+  teléfono. Mientras rota, `rotatingSession` pausa el socket y hace que `handleAccessEvent` ignore el
+  401 de una petición que salió con el token viejo; después vuelve a registrar el push.
+
 **Media.** Las URL firmadas caducan a la hora y no hay endpoint para volver a firmarlas: una imagen que
 no carga vuelve a pedir la página del hilo (como mucho una vez por minuto). El video se reproduce en
 el visor a pantalla completa, nunca dentro de la lista.
@@ -194,8 +265,7 @@ ventana de gracia) y reintenta cada petición una vez.
   Ley 1581).
 - Ningún push habla de pagos, planes o renovación, ni abre rutas de billing.
 - El permiso de notificaciones se pide con contexto, no en el primer arranque: tras el primer envío
-  confirmado o desde Ajustes › Notificaciones (`requestPushPermission`, `enablePush`). La campana
-  de MOB-10 reutiliza `enablePush`.
+  confirmado o desde Ajustes › Notificaciones (`requestPushPermission`, `enablePush`).
 - **Un push nunca navega solo.** Su `data` pasa por `targetForPush` (lista blanca:
   `/conversations/[id]` o la bandeja) y espera en `usePendingIntent` hasta que la sesión está
   `signed-in`. No agregues destinos sin ampliar esa lista y sus tests.
@@ -231,7 +301,7 @@ español, de «tú».
 | `pnpm --filter @sofiapp/mobile brand` | Regenera `src/brand/lockup-art.generated.ts` desde el lockup de la web |
 
 Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E): `apps/mobile/.maestro/` (MOB-05:
-`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
+`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
 
 **Dev build, no Expo Go.** Hace falta Android Studio con un emulador (o un teléfono con depuración
 USB) y JDK 17 para `android`; iOS se compila en la nube con

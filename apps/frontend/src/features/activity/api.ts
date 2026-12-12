@@ -1,6 +1,6 @@
-import { apiClient } from '../../api/apiClient.js';
+import { activityApi } from '@/api/notifications-client';
 
 /** Latido de actividad (HU-REP-06). Sin cuerpo: quién y cuándo los decide el servidor. */
-export async function enviarLatido(): Promise<void> {
-  await apiClient.post('/activity/heartbeat');
+export function enviarLatido(): Promise<void> {
+  return activityApi.heartbeat();
 }

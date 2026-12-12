@@ -15,6 +15,7 @@
     "brand": "node ../../scripts/sync-mobile-brand.mjs"
   },
   "dependencies": {
+    "@expo/ui": "~58.1.1",
     "@react-native-community/netinfo": "12.0.1",
     "@rn-primitives/alert-dialog": "^1.5.0",
     "@rn-primitives/portal": "^1.5.3",
@@ -38,6 +39,7 @@
     "expo-document-picker": "~58.0.5",
     "expo-image": "~58.0.19",
     "expo-image-picker": "~58.0.10",
+    "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
     "expo-notifications": "~58.1.11",
     "expo-router": "~58.0.34",

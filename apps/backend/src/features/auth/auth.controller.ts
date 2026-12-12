@@ -4,11 +4,12 @@ import {
   login,
   getProfile,
   changeOwnPassword,
+  changeOwnPasswordMobile,
   mobileLogin,
   mobileLogout,
   refreshMobileSession,
 } from './auth.service.js';
-import type { ChangeOwnPasswordDTO, LoginDTO, MobileLoginDTO, RefreshTokenDTO } from './auth.types.js';
+import type { ChangeOwnPasswordDTO, LoginDTO, MobileChangePasswordDTO, MobileLoginDTO, RefreshTokenDTO } from './auth.types.js';
 
 export const loginController: RequestHandler = async (req, res) => {
   const dto = req.body as LoginDTO;
@@ -52,4 +53,11 @@ export const changeOwnPasswordController: RequestHandler = async (req, res) => {
   const { token, csrfToken } = await changeOwnPassword(tenantId, req.user!.sub, dto.actual, dto.nueva);
   setAuthCookies(res, token, csrfToken);
   res.status(204).end();
+};
+
+// MOB-10 D8: tokens in the body for this device; every other session ends.
+export const mobileChangePasswordController: RequestHandler = async (req, res) => {
+  const tenantId = req.user!.tenantId!.toString();
+  const tokens = await changeOwnPasswordMobile(tenantId, req.user!.sub, req.body as MobileChangePasswordDTO);
+  res.status(200).json(tokens);
 };

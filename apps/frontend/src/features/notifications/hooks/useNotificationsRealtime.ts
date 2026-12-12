@@ -5,7 +5,8 @@ import { toast } from 'sonner';
 import { getSocket } from '../../../lib/socket.js';
 import { useInboxStore } from '../../inbox/useInboxStore.js';
 import type { RealtimeAssignedEvent } from '../../inbox/types.js';
-import type { RealtimeNotificationEvent } from '../types.js';
+import { invalidateNotifications } from '@sofiapp/api-client';
+import type { RealtimeNotificationEvent } from '@sofiapp/shared/notifications';
 
 /**
  * Dueña de la conexión Socket.IO a nivel de sesión (HU-NOTIF-01): se monta una vez en `AppLayout`,
@@ -25,8 +26,7 @@ export function useNotificationsRealtime(): void {
     const socket = getSocket();
 
     const onAssigned = (evt: RealtimeAssignedEvent): void => {
-      void qc.invalidateQueries({ queryKey: ['notifications', 'list'] });
-      void qc.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+      invalidateNotifications(qc);
 
       const nombre = evt.conversation.nombre ?? evt.conversation.telefono;
       const esSofi = evt.actor.id === null;
@@ -44,8 +44,7 @@ export function useNotificationsRealtime(): void {
 
     // MOB-05: notifications not tied to a conversation (today, account deletion requests).
     const onNotification = (evt: RealtimeNotificationEvent): void => {
-      void qc.invalidateQueries({ queryKey: ['notifications', 'list'] });
-      void qc.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+      invalidateNotifications(qc);
       if (evt.notificationType !== 'account_deletion_request') return;
       void qc.invalidateQueries({ queryKey: ['users', 'deletion-requests'] });
       toast('Solicitud de eliminación de cuenta', {
