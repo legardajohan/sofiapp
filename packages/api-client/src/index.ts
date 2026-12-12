@@ -76,3 +76,8 @@ export type { SendWindowApi } from './sending-hours.api.js';
 export { sendWindowKeys } from './sending-hours.keys.js';
 export { createSendWindowHooks, sendWindowClosed } from './sending-hours.hooks.js';
 export type { SendWindowHooks, SendWindowClosed } from './sending-hours.hooks.js';
+export { createContactsApi, AI_REQUEST_TIMEOUT_MS, NOTES_PAGE_SIZE } from './contacts.api.js';
+export type { ContactsApi, ContactsApiOptions } from './contacts.api.js';
+export { contactKeys } from './contacts.keys.js';
+export { createContactsHooks, isForbidden, onContactSaved, onNotesChanged } from './contacts.hooks.js';
+export type { ContactsHooks, UpdateNoteVariables } from './contacts.hooks.js';

@@ -39,3 +39,25 @@ export type { PasswordChangeInput, PasswordChangeErrors } from './password.js';
 export { ACTIVITY_HEARTBEAT_MS, ACTIVITY_IDLE_MS } from './activity.js';
 export { formatOpeningTime, formatReopening } from './send-window-format.js';
 export { HANDOFF_REASON_LABEL } from './handoff.js';
+export {
+  validateContactForm,
+  hasContactFormErrors,
+  isBlankAttribute,
+  contactFormFromCard,
+  buildContactPatch,
+} from './contact-form.js';
+export type {
+  ContactAttributeInput,
+  ContactFormValues,
+  ContactFormErrors,
+  ContactAttributeErrors,
+  SuggestedContactField,
+} from './contact-form.js';
+export {
+  EXTRACTED_FIELD_LABEL,
+  EXTRACTED_FIELD_PHRASE,
+  PHONE_SOURCE_LABEL,
+  extractedValue,
+  isConfirmable,
+  confirmationNotice,
+} from './contact-extraction.js';
