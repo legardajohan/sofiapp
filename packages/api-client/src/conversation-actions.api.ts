@@ -2,6 +2,7 @@ import type {
   ApprovedTemplateDTO,
   AudioConfigDTO,
   ConversationDTO,
+  ConversationOverviewDTO,
   CreateLeadBody,
   LeadSummaryDTO,
   MessageDTO,
@@ -53,6 +54,14 @@ export interface ConversationActionsApi {
   /** Reports an AI message as offensive or incorrect (MOB-07, Google Play). */
   reportMessage(messageId: string, body: MessageReportBody): Promise<MessageReportDTO>;
   getAudioConfig(): Promise<AudioConfigDTO>;
+  /** Turns Sofi (the AI) on or off for one conversation; turning it on closes the handoff (MOB-11). */
+  setAiEnabled(conversationId: string, habilitada: boolean): Promise<ConversationDTO>;
+  /** Header, tags, summary, AI classification and permissions; not the thread (HU-IA-04). */
+  getOverview(conversationId: string): Promise<ConversationOverviewDTO>;
+  /** Applies the traffic light the AI suggested; no body, the target is the stored one (HU-IA-05). */
+  applyTrafficLight(conversationId: string): Promise<ConversationOverviewDTO>;
+  /** Asks the API to download a failed media file again (HU-OMNI-06); the result comes by socket. */
+  retryMedia(messageId: string): Promise<void>;
 }
 
 function idempotencyHeaders(options: SendOptions | undefined): Record<string, string> | undefined {
@@ -159,5 +168,22 @@ export function createConversationActionsApi(transport: HttpTransport): Conversa
 
     getAudioConfig: () =>
       transport.request<AudioConfigDTO>({ method: 'GET', path: '/conversations/config/audio' }),
+
+    setAiEnabled: (conversationId, habilitada) =>
+      transport.request<ConversationDTO>({
+        method: 'PATCH',
+        path: conversationPath(conversationId, '/ia'),
+        body: { habilitada },
+      }),
+
+    getOverview: (conversationId) =>
+      transport.request<ConversationOverviewDTO>({ method: 'GET', path: conversationPath(conversationId, '/overview') }),
+
+    applyTrafficLight: (conversationId) =>
+      transport.request<ConversationOverviewDTO>({ method: 'POST', path: conversationPath(conversationId, '/semaforo') }),
+
+    retryMedia: async (messageId) => {
+      await transport.request<unknown>({ method: 'POST', path: `/media/${encodeURIComponent(messageId)}/reintentar` });
+    },
   };
 }

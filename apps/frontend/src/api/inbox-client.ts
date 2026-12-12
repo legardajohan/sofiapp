@@ -3,10 +3,12 @@ import {
   createConversationActionsHooks,
   createInboxApi,
   createInboxHooks,
+  createSendWindowApi,
   type ConversationActionsApi,
   type ConversationActionsHooks,
   type InboxApi,
   type InboxHooks,
+  type SendWindowApi,
 } from '@sofiapp/api-client';
 import { webTransport } from './auth-client.js';
 
@@ -16,4 +18,6 @@ import { webTransport } from './auth-client.js';
 export const inboxApi: InboxApi = createInboxApi(webTransport);
 export const inboxHooks: InboxHooks = createInboxHooks(inboxApi);
 export const conversationActionsApi: ConversationActionsApi = createConversationActionsApi(webTransport);
+/** MOB-11: the send-window status, read the same way by the mobile app. */
+export const sendWindowApi: SendWindowApi = createSendWindowApi(webTransport);
 export const conversationActionsHooks: ConversationActionsHooks = createConversationActionsHooks(conversationActionsApi);

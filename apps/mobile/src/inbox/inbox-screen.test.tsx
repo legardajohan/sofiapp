@@ -102,6 +102,22 @@ describe('InboxScreen', () => {
     expect(await screen.findByText('Laura Gómez')).toBeTruthy();
   });
 
+  it('«Sofi activa» lists only conversations with Sofi on (MOB-11 criterion 4)', async () => {
+    signIn('administrador');
+    api.listConversations.mockImplementation(async (filters) =>
+      filters.filtro === 'sofi' ? page([conversation({ id: 'c2', nombre: 'Pedro Ruiz' })]) : page([conversation()]),
+    );
+    await renderScreen();
+    await screen.findByText('Laura Gómez');
+
+    await fireEvent.press(screen.getByLabelText('Filtros: Todas'));
+    await fireEvent.press(screen.getByLabelText('Sofi activa'));
+    await fireEvent.press(screen.getByText('Ver conversaciones'));
+
+    expect(await screen.findByText('Pedro Ruiz')).toBeTruthy();
+    expect(api.listConversations).toHaveBeenLastCalledWith({ filtro: 'sofi' }, 1);
+  });
+
   it('a failure says so and offers «Reintentar»', async () => {
     signIn('asesor');
     api.listConversations.mockRejectedValueOnce(new Error('boom')).mockResolvedValue(page([conversation()]));

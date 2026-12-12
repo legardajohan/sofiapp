@@ -11,8 +11,9 @@ export const inboxKeys = {
   /** MOB-08: under `conversations`, so every inbox invalidation refreshes the badge too. */
   unreadCount: ['conversations', 'unread-count'] as const,
   thread: (conversationId: string) => ['thread', conversationId] as const,
-  /** Web only (contact card and overview strip); invalidating them elsewhere is a no-op. */
+  /** Web only (contact card); invalidating it elsewhere is a no-op. */
   contactHistory: (conversationId: string) => ['contact-history', conversationId] as const,
+  /** The web's overview strip and, since MOB-11, the mobile thread's header. */
   overviewRoot: ['conversation-overview'] as const,
   overview: (conversationId: string) => ['conversation-overview', conversationId] as const,
   tags: ['tags'] as const,

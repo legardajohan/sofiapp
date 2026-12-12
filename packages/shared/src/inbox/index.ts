@@ -40,6 +40,11 @@ export type {
   MessageReportReasonDTO,
   MessageReportStatusDTO,
   MessageReportDTO,
+  AiInterestLevel,
+  SummaryDTO,
+  AiTrafficLightDTO,
+  ConversationPermissionsDTO,
+  ConversationOverviewDTO,
 } from './inbox.types.js';
 export {
   conversationListQuerySchema,

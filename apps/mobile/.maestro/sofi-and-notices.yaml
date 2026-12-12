@@ -1,0 +1,35 @@
+# MOB-11 E2E: open a conversation → turn Sofi off (confirming) → turn it back on → the switch
+# follows. Needs a dev build and an API reachable at EXPO_PUBLIC_API_URL, and a test tenant with at
+# least one conversation that has Sofi on.
+# Run: maestro test apps/mobile/.maestro/sofi-and-notices.yaml -e EMAIL=<user> -e PASSWORD=<password>
+# Use a company user of a test tenant (never real data).
+appId: co.sofiapp.app.dev
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Correo'
+- inputText: ${EMAIL}
+- tapOn: 'Contraseña'
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: 'Entrar'
+- runFlow:
+    when:
+      visible: 'Cómo usamos la inteligencia artificial'
+    commands:
+      - tapOn: 'Aceptar y continuar'
+- tapOn:
+    id: 'inbox-filters'
+- tapOn: 'Sofi activa'
+- tapOn: 'Ver conversaciones'
+- tapOn:
+    id: 'conversation-row'
+    index: 0
+- tapOn: 'Sofi activa'
+- assertVisible: '¿Apagar a Sofi en esta conversación?'
+- tapOn: 'Apagar a Sofi'
+- assertVisible: 'Sofi apagada'
+- tapOn: 'Sofi apagada'
+- assertVisible: '¿Activar a Sofi en esta conversación?'
+- tapOn: 'Activar a Sofi'
+- assertVisible: 'Sofi activa'

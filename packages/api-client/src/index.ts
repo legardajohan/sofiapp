@@ -54,7 +54,13 @@ export { createActivityApi } from './activity.api.js';
 export type { ActivityApi } from './activity.api.js';
 export { createConversationActionsApi, UPLOAD_TIMEOUT_MS } from './conversation-actions.api.js';
 export type { ConversationActionsApi, UploadFile, SendOptions, TemplateSendResult } from './conversation-actions.api.js';
-export { createConversationActionsHooks, onMessageSent } from './conversation-actions.hooks.js';
+export {
+  createConversationActionsHooks,
+  onMessageSent,
+  patchCachedConversation,
+  restoreSnapshot,
+  withAiEnabled,
+} from './conversation-actions.hooks.js';
 export type {
   ConversationActionsHooks,
   AssignVariables,
@@ -62,4 +68,11 @@ export type {
   StageVariables,
   CreateLeadVariables,
   ReportVariables,
+  SetAiEnabledVariables,
+  ConversationSnapshot,
 } from './conversation-actions.hooks.js';
+export { createSendWindowApi, reopeningFromError } from './sending-hours.api.js';
+export type { SendWindowApi } from './sending-hours.api.js';
+export { sendWindowKeys } from './sending-hours.keys.js';
+export { createSendWindowHooks, sendWindowClosed } from './sending-hours.hooks.js';
+export type { SendWindowHooks, SendWindowClosed } from './sending-hours.hooks.js';

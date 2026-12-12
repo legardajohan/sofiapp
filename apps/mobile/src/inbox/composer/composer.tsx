@@ -60,7 +60,23 @@ function ClosedWindow({ onTemplate }: { onTemplate: () => void }): ReactElement 
   );
 }
 
-export function Composer({ conversationId, windowOpen }: { conversationId: string; windowOpen: boolean }): ReactElement {
+/**
+ * Why the composer cannot send right now. `window24h`: only templates (MOB-07). `sendWindow`: the
+ * company's sending hours are closed (MOB-11 D8), and the thread shows when they reopen.
+ */
+export type ComposerBlock = 'window24h' | 'sendWindow' | null;
+
+function OutsideSendingHours(): ReactElement {
+  const colors = useThemeColors();
+  return (
+    <View className="flex-row items-center gap-2 px-4 py-3">
+      <Clock size={16} color={colors.mutedForeground} />
+      <Text className="flex-1 text-sm text-muted-foreground">Fuera del horario de envío</Text>
+    </View>
+  );
+}
+
+export function Composer({ conversationId, blocked }: { conversationId: string; blocked: ComposerBlock }): ReactElement {
   const colors = useThemeColors();
   const audioConfig = actionsHooks.useAudioConfig();
   const [text, setText] = useState('');
@@ -101,7 +117,17 @@ export function Composer({ conversationId, windowOpen }: { conversationId: strin
 
   const picker = <TemplatePicker open={templateOpen} onClose={() => setTemplateOpen(false)} onSend={sendTemplate} />;
 
-  if (!windowOpen) {
+  // Templates also count against the company's hours (`plantilla_manual`), so a closed window hides
+  // everything; the API would answer 423 anyway.
+  if (blocked === 'sendWindow') {
+    return (
+      <View className="border-t border-border bg-background">
+        <OutsideSendingHours />
+      </View>
+    );
+  }
+
+  if (blocked === 'window24h') {
     return (
       <View className="border-t border-border bg-background">
         <ClosedWindow onTemplate={() => setTemplateOpen(true)} />

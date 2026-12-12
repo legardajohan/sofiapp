@@ -33,13 +33,8 @@ export function assignConversation(conversationId: string, asignadoA: string | n
  * Vista unificada de la conversación (HU-IA-04): cabecera, etiquetas, resumen y permisos.
  * NO trae el hilo: los mensajes paginan por `fetchThread` y llegan en vivo por Socket.IO.
  */
-export async function fetchConversationOverview(
-  conversationId: string,
-): Promise<ConversationOverviewDTO> {
-  const { data } = await apiClient.get<ConversationOverviewDTO>(
-    `/conversations/${conversationId}/overview`,
-  );
-  return data;
+export function fetchConversationOverview(conversationId: string): Promise<ConversationOverviewDTO> {
+  return conversationActionsApi.getOverview(conversationId);
 }
 
 /**
@@ -48,11 +43,8 @@ export async function fetchConversationOverview(
  * Sin cuerpo: el destino es el que la IA ya guardó. Devuelve el overview recalculado para que la
  * franja pase a "aplicado" sin esperar a la invalidación.
  */
-export async function aplicarSemaforo(conversationId: string): Promise<ConversationOverviewDTO> {
-  const { data } = await apiClient.post<ConversationOverviewDTO>(
-    `/conversations/${conversationId}/semaforo`,
-  );
-  return data;
+export function aplicarSemaforo(conversationId: string): Promise<ConversationOverviewDTO> {
+  return conversationActionsApi.applyTrafficLight(conversationId);
 }
 
 /** Newest page of the thread (MOB-06: through `@sofiapp/api-client`). */
@@ -95,23 +87,17 @@ export function fetchConfigAudio(): Promise<ConfigAudioDTO> {
   return conversationActionsApi.getAudioConfig();
 }
 
-export async function reintentarMedia(messageId: string): Promise<void> {
-  await apiClient.post(`/media/${messageId}/reintentar`);
+/** MOB-11: through `@sofiapp/api-client`, the same call the mobile app makes. */
+export function reintentarMedia(messageId: string): Promise<void> {
+  return conversationActionsApi.retryMedia(messageId);
 }
 
 export function markConversationRead(conversationId: string): Promise<ConversationDTO> {
   return inboxApi.markConversationRead(conversationId);
 }
 
-export async function setSofiEnabled(
-  conversationId: string,
-  habilitada: boolean,
-): Promise<ConversationDTO> {
-  const { data } = await apiClient.patch<ConversationDTO>(
-    `/conversations/${conversationId}/ia`,
-    { habilitada },
-  );
-  return data;
+export function setSofiEnabled(conversationId: string, habilitada: boolean): Promise<ConversationDTO> {
+  return conversationActionsApi.setAiEnabled(conversationId, habilitada);
 }
 
 /** Ficha del contacto: historial completo + estado del resumen (HU-OMNI-03). */

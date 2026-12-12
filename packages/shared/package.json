@@ -29,6 +29,11 @@
       "import": "./dist/notifications/index.js",
       "default": "./dist/notifications/index.js"
     },
+    "./send-window": {
+      "types": "./dist/send-window/index.d.ts",
+      "import": "./dist/send-window/index.js",
+      "default": "./dist/send-window/index.js"
+    },
     "./groups": {
       "types": "./dist/destino-usuarios.d.ts",
       "import": "./dist/destino-usuarios.js",

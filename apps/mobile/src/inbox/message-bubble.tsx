@@ -11,6 +11,7 @@ import { DocumentBubble } from './bubbles/document';
 import { ImageBubble } from './bubbles/image';
 import { MediaFailed, MediaPending } from './bubbles/media-state';
 import { VideoBubble } from './bubbles/video';
+import { useThreadMedia } from './media-context';
 import { DOWNLOADING_LABEL, visualType } from './message-kind';
 
 const STATUS_LABEL: Readonly<Record<MessageStatus, string>> = {
@@ -36,10 +37,15 @@ function MediaContent({ message }: { message: MessageDTO }): ReactElement {
   const media = message.media!;
   const outbound = message.direccion === 'outbound';
   const type = visualType(message);
+  const thread = useThreadMedia();
   if (media.estado === 'pendiente') {
     return <MediaPending label={DOWNLOADING_LABEL[message.tipo] ?? 'Descargando archivo…'} />;
   }
-  if (media.estado === 'fallida') return <MediaFailed media={media} />;
+  if (media.estado === 'fallida') {
+    return (
+      <MediaFailed media={media} onRetry={() => thread.retry(message.id)} retrying={thread.retryingId === message.id} />
+    );
+  }
   switch (type) {
     case 'imagen':
     case 'sticker':

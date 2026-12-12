@@ -35,7 +35,7 @@ function Thread({ windowOpen = true }: { windowOpen?: boolean }): React.ReactEle
       {items.map((item) => (
         <PendingBubble key={item.localId} item={item} />
       ))}
-      <Composer conversationId="c1" windowOpen={windowOpen} />
+      <Composer conversationId="c1" blocked={windowOpen ? null : 'window24h'} />
     </>
   );
 }

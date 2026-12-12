@@ -21,6 +21,7 @@
     "@rn-primitives/portal": "^1.5.3",
     "@rn-primitives/radio-group": "^1.5.0",
     "@rn-primitives/slot": "^1.5.2",
+    "@rn-primitives/switch": "^1.5.2",
     "@sentry/react-native": "~8.28.1",
     "@shopify/flash-list": "~2.3.2",
     "@sofiapp/api-client": "workspace:*",

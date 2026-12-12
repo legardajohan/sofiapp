@@ -1,4 +1,6 @@
-import { isApiError, onMessageSent } from '@sofiapp/api-client';
+import { isApiError, onMessageSent, reopeningFromError, sendWindowKeys } from '@sofiapp/api-client';
+import { deviceTimeZone, formatReopening } from '@sofiapp/core';
+import type { SendWindowStatusDTO } from '@sofiapp/shared/send-window';
 import type { MessageDTO } from '@sofiapp/shared/inbox';
 import { onlineManager } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
@@ -47,6 +49,18 @@ function isStillRunning(error: unknown): boolean {
 
 const STILL_RUNNING_RETRY_MS = 3000;
 
+/**
+ * MOB-11 D8: a 423 means the company's sending hours closed. The status is refreshed (so the thread
+ * shows the notice and blocks the composer) and the failure says when sending reopens.
+ */
+function failureMessage(error: unknown): string {
+  const opening = reopeningFromError(error);
+  if (opening === undefined) return mobileErrorMessage(error, 'No se pudo enviar. Inténtalo de nuevo.');
+  void queryClient.invalidateQueries({ queryKey: sendWindowKeys.status });
+  const timeZone = queryClient.getQueryData<SendWindowStatusDTO>(sendWindowKeys.status)?.zonaHoraria;
+  return `Fuera del horario de envío. ${formatReopening(opening, timeZone ?? deviceTimeZone())}`;
+}
+
 export async function runSend(localId: string): Promise<void> {
   if (inFlight.has(localId)) return;
   const queue = useSendQueue.getState();
@@ -79,7 +93,7 @@ export async function runSend(localId: string): Promise<void> {
       useSendQueue.getState().update(localId, {
         status: 'failed',
         progress: null,
-        error: mobileErrorMessage(error, 'No se pudo enviar. Inténtalo de nuevo.'),
+        error: failureMessage(error),
       });
     }
   } finally {

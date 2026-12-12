@@ -1,5 +1,5 @@
-import type { ConversationDTO, MessageDTO, Paginated } from '@sofiapp/shared/inbox';
-import type { SemaforoSlug, TagDTO } from '@/features/tags/types';
+import type { MessageDTO, Paginated, SummaryDTO as ResumenDTO } from '@sofiapp/shared/inbox';
+import type { TagDTO } from '@/features/tags/types';
 
 // MOB-06: the inbox and thread contracts live in `@sofiapp/shared/inbox` (the mobile app uses the
 // same ones). Re-exported here so the web keeps importing them from the feature.
@@ -35,11 +35,8 @@ export interface ConfigAudioDTO {
 
 // ─── Ficha del contacto + resumen (HU-OMNI-03) ──────────────────────────────────
 
-export interface ResumenDTO {
-  texto: string;
-  generadoAt: string;
-  desactualizado: boolean;
-}
+/** Legacy alias of `SummaryDTO` (MOB-11: shared with the mobile app). */
+export type { SummaryDTO as ResumenDTO } from '@sofiapp/shared/inbox';
 
 export interface ContactCardDTO {
   id: string;
@@ -121,46 +118,13 @@ export interface ConfirmarExtraccionDTO {
   omitidos: CampoExtraido[];
 }
 
-/**
- * Qué puede hacer el usuario que pregunta, resuelto en el servidor (HU-IA-04). La UI **oculta** lo
- * que el backend **decide**: se lee de aquí y no de una comprobación de rol hecha en el navegador.
- */
-export interface PermisosConversacionDTO {
-  verResumen: boolean;
-  generarResumen: boolean;
-  verSensibles: boolean;
-}
-
-/** Vista unificada de la conversación: cabecera, etiquetas, resumen y permisos. Sin el hilo. */
-/** Escala con la que el modelo clasifica la intención de compra (HU-IA-05). */
-export type NivelInteresIA = 'frio' | 'tibio' | 'caliente';
-
-/** Última clasificación de intención de compra de la conversación (HU-IA-05). */
-export interface SemaforoIADTO {
-  slug: SemaforoSlug;
-  /** `[0, 1]`. No se pinta como porcentaje: va en el `title` y en la bitácora. */
-  confianza: number;
-  /** La justificación en una frase. Es lo que la franja muestra al lado del chip. */
-  motivo: string;
-  nivelInteres: NivelInteresIA;
-  objecion: string | null;
-  at: string;
-  /** `null` = la IA solo lo propuso. */
-  aplicado: SemaforoSlug | null;
-  /** La etiqueta del tenant ya hidratada, o `null` si el admin la borró. */
-  tag: TagDTO | null;
-  /** Hay una sugerencia sin aplicar y su etiqueta todavía existe. Lo decide el servidor. */
-  pendiente: boolean;
-}
-
-export interface ConversationOverviewDTO {
-  conversation: ConversationDTO;
-  /** `null` si no se ha generado nunca **o** si no se puede ver (mira `permisos.verResumen`). */
-  resumen: ResumenDTO | null;
-  /** `null` si la IA nunca clasificó esta conversación (HU-IA-05). */
-  semaforoIA: SemaforoIADTO | null;
-  permisos: PermisosConversacionDTO;
-}
+// MOB-11: the overview contracts live in `@sofiapp/shared/inbox`; legacy names kept for the web.
+export type {
+  ConversationPermissionsDTO as PermisosConversacionDTO,
+  AiInterestLevel as NivelInteresIA,
+  AiTrafficLightDTO as SemaforoIADTO,
+  ConversationOverviewDTO,
+} from '@sofiapp/shared/inbox';
 
 export interface ContactHistoryDTO {
   contacto: ContactCardDTO;

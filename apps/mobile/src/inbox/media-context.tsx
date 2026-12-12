@@ -10,12 +10,18 @@ export interface ThreadMedia {
   /** A file failed to load: its signed URL may have expired (1 h). Refetches the thread page. */
   onLoadError(): void;
   openViewer(item: ViewerItem): void;
+  /** MOB-11 D9: asks the API to download a failed file again. */
+  retry(messageId: string): void;
+  /** The message whose retry is on its way, if any. */
+  retryingId: string | null;
 }
 
 export const ThreadMediaContext = createContext<ThreadMedia>({
   resolve: (url) => resolveMediaUrl(getApiUrl(), url),
   onLoadError: () => undefined,
   openViewer: () => undefined,
+  retry: () => undefined,
+  retryingId: null,
 });
 
 export function useThreadMedia(): ThreadMedia {

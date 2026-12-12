@@ -8,6 +8,7 @@ import {
   createDevicesApi,
   createInboxApi,
   createNotificationsApi,
+  createSendWindowApi,
   createXhrUpload,
   type AccessEvent,
   type BearerTransport,
@@ -57,3 +58,4 @@ export const conversationActionsApi = createConversationActionsApi(transport);
 export const devicesApi = createDevicesApi(transport);
 export const notificationsApi = createNotificationsApi(transport);
 export const activityApi = createActivityApi(transport);
+export const sendWindowApi = createSendWindowApi(transport);
