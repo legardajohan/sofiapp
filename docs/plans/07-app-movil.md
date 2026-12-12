@@ -616,6 +616,13 @@ sesión. La fecha y la hora de MOB-12 y MOB-13 van con `@expo/ui` en vez de
 **MOB-11 — Conversación completa.** Toggle de Sofi en la cabecera del hilo y filtro «Sofi activa»;
 franja de intención con «Aplicar semáforo»; avisos de traspaso y de horario de envío; «Reintentar» en
 la media fallida.
+Lo que decidió la spec: sin rutas nuevas (todas existían); los tipos del overview y del horario de
+envío pasan a `@sofiapp/shared` (`/inbox` y la subruta nueva `/send-window`), la frase de reapertura y
+las etiquetas del traspaso a `@sofiapp/core`, y las cuatro llamadas a `@sofiapp/api-client`, con la web
+migrada. El interruptor pide confirmación en los dos sentidos y es optimista, con reversión si el API lo
+rechaza; la cabecera del hilo sale del overview (funciona al abrir desde un push); los avisos van en
+tono neutro y, fuera de horario, el compositor se bloquea (si el estado no se puede leer, decide el 423
+del API). Sin háptico: `expo-haptics` exigiría un build nativo nuevo.
 
 **MOB-12 — Ficha de contacto.** Datos, etiquetas, catálogos, campos personalizados, lead e historial;
 los tres estados del dato sensible (en claro, oculto por permiso, vacío); edición; «Extraer datos» con
