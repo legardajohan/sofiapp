@@ -628,6 +628,15 @@ del API). Sin háptico: `expo-haptics` exigiría un build nativo nuevo.
 los tres estados del dato sensible (en claro, oculto por permiso, vacío); edición; «Extraer datos» con
 confirmación campo a campo y «Generar resumen»; notas con «Marcar como pendiente», fecha, hora y
 anticipación del aviso.
+Lo que decidió la spec: los tipos de la ficha, notas, catálogos, extracción y resumen pasan a la
+subruta nueva `@sofiapp/shared/contacts`; la validación del formulario, el diff del PATCH y los textos
+de la extracción a `@sofiapp/core` (`contact-form`, `contact-extraction`); las llamadas a
+`createContactsApi` y sus hooks en `@sofiapp/api-client`, con la web migrada sin cambio visual. La
+ficha es una ruta propia (`/contacts/[id]`) que se abre tocando el nombre en la cabecera del hilo, y la
+edición otra a pantalla completa (`/contacts/[id]/edit`) que pide confirmación al salir con cambios. El
+dato sensible se pinta tal cual lo manda el backend (nunca se desenmascara en el cliente). Crear
+opciones y campos del catálogo sigue en la web; en el móvil solo se eligen. El selector de fecha y hora
+es el de `@expo/ui` en diálogo.
 
 **MOB-13 — Organizador y recordatorios.** Pendientes con filtros y conteos, activos, historial,
 cerrar con motivo, posponer, reabrir y switch del Organizador; recordatorio en la app. **Backend

@@ -1,23 +1,9 @@
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { confirmarDatosExtraidos } from '../api.js';
+import { confirmationNotice } from '@sofiapp/core';
 import { errorMessage } from '../../contacts/lib/errors.js';
 import type { CampoExtraido, ConfirmarExtraccionDTO } from '../types.js';
-
-/** Cómo se nombra cada campo en el aviso. Mismo vocabulario que las etiquetas de la tarjeta. */
-const NOMBRE: Record<CampoExtraido, string> = {
-  nombreCompleto: 'El nombre',
-  correo: 'El correo',
-  telefono: 'El teléfono',
-  interes: 'El interés',
-};
-
-/** «El nombre» + «El correo» → «El nombre y el correo». */
-function enumerar(campos: CampoExtraido[]): string {
-  const nombres = campos.map((c, i) => (i === 0 ? NOMBRE[c] : NOMBRE[c].toLowerCase()));
-  if (nombres.length === 1) return nombres[0] as string;
-  return `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}`;
-}
 
 /**
  * Confirma los datos extraídos y refresca las dos vistas donde se ven: la ficha del contacto y la
@@ -34,20 +20,16 @@ export function useConfirmarExtraccion(
   return useMutation({
     mutationFn: (campos: CampoExtraido[]) =>
       confirmarDatosExtraidos(clienteId as string, campos),
-    onSuccess: ({ aplicados, omitidos }) => {
+    onSuccess: (result) => {
       void qc.invalidateQueries({ queryKey: ['contact-history', clienteId] });
       // El nombre confirmado se pinta también en la lista de conversaciones.
       void qc.invalidateQueries({ queryKey: ['conversations'] });
 
-      if (aplicados.length > 0) {
-        toast.success(`${enumerar(aplicados)} ${aplicados.length > 1 ? 'entraron' : 'entró'} en la ficha`);
-      }
-      // Un solo aviso para todos los omitidos: cuatro toasts seguidos serían ruido.
-      if (omitidos.length > 0) {
-        toast.info(
-          `${enumerar(omitidos)} ya ${omitidos.length > 1 ? 'estaban registrados' : 'estaba registrado'}; no se ${omitidos.length > 1 ? 'sobrescribieron' : 'sobrescribió'}.`,
-        );
-      }
+      // MOB-12: the wording lives in `@sofiapp/core`, the same sentence the mobile app shows. A
+      // single notice for every skipped field: four toasts in a row would be noise.
+      const notice = confirmationNotice(result);
+      if (notice.applied) toast.success(notice.applied);
+      if (notice.skipped) toast.info(notice.skipped);
     },
     onError: (error) => {
       toast.error(errorMessage(error, 'No se pudieron confirmar los datos.'));

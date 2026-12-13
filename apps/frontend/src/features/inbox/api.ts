@@ -1,6 +1,5 @@
 import { uploadHeaderImage } from '../../api/whatsapp-templates.js';
-import { apiClient } from '../../api/apiClient.js';
-import { conversationActionsApi, inboxApi } from '../../api/inbox-client.js';
+import { contactsApi, conversationActionsApi, inboxApi } from '../../api/inbox-client.js';
 import type {
   CampoExtraido,
   ConfigAudioDTO,
@@ -100,64 +99,34 @@ export function setSofiEnabled(conversationId: string, habilitada: boolean): Pro
   return conversationActionsApi.setAiEnabled(conversationId, habilitada);
 }
 
-/** Ficha del contacto: historial completo + estado del resumen (HU-OMNI-03). */
-export async function fetchContactHistory(
-  clienteId: string,
-  page = 1,
-): Promise<ContactHistoryDTO> {
-  const { data } = await apiClient.get<ContactHistoryDTO>(`/clientes/${clienteId}/history`, {
-    params: { page },
-  });
-  return data;
+/**
+ * Ficha del contacto: historial completo + estado del resumen (HU-OMNI-03). MOB-12: the card and the
+ * two AI calls delegate to `@sofiapp/api-client`, which waits 60 s for the model (above the backend's
+ * 45 s `LLM_TIMEOUT_MS`, so the backend is the one that cuts and explains).
+ */
+export function fetchContactHistory(clienteId: string, page = 1): Promise<ContactHistoryDTO> {
+  return contactsApi.getHistory(clienteId, { page });
 }
 
-/**
- * Las dos llamadas de IA son síncronas y esperan al modelo, así que no caben en el timeout global
- * de 10 s del `apiClient` (pensado para peticiones normales). Medido contra la API real, un resumen
- * tarda entre 7 y 26 s porque `gemini-3.6-flash` razona antes de responder. Se sube solo aquí:
- * bajarle la guardia a toda la app por estos dos endpoints sería peor.
- *
- * Va por encima de `LLM_TIMEOUT_MS` del backend (45 s) a propósito — quien debe cortar es el
- * backend, que sabe traducir el fallo a un error con mensaje; si cortara antes el navegador, el
- * usuario vería un error de red genérico y la petición seguiría viva en el servidor.
- */
-const TIMEOUT_IA_MS = 60_000;
-
 /** Genera/actualiza el resumen por IA de la conversación (bajo demanda). */
-export async function generateSummary(clienteId: string): Promise<ResumenDTO> {
-  const { data } = await apiClient.post<ResumenDTO>(
-    `/conversations/${clienteId}/summary`,
-    undefined,
-    { timeout: TIMEOUT_IA_MS },
-  );
-  return data;
+export function generateSummary(clienteId: string): Promise<ResumenDTO> {
+  return contactsApi.generateSummary(clienteId);
 }
 
 /** Extrae nombre, correo, teléfono e interés de la conversación con IA (bajo demanda). */
-export async function extractContactData(clienteId: string): Promise<DatosExtraidosDTO> {
-  const { data } = await apiClient.post<DatosExtraidosDTO>(
-    `/clientes/${clienteId}/extract`,
-    undefined,
-    { timeout: TIMEOUT_IA_MS },
-  );
-  return data;
+export function extractContactData(clienteId: string): Promise<DatosExtraidosDTO> {
+  return contactsApi.extract(clienteId);
 }
 
 /**
  * Pasa a la ficha los datos que la IA propuso (HU-IA-06). El cuerpo dice QUÉ campos, no con qué
  * valor: el valor es el que ya está persistido tras la extracción.
- *
- * Sin `TIMEOUT_IA_MS`: confirmar no llama al modelo, es una escritura en la base.
  */
-export async function confirmarDatosExtraidos(
+export function confirmarDatosExtraidos(
   clienteId: string,
   campos: CampoExtraido[],
 ): Promise<ConfirmarExtraccionDTO> {
-  const { data } = await apiClient.post<ConfirmarExtraccionDTO>(
-    `/clientes/${clienteId}/extract/confirm`,
-    { campos },
-  );
-  return data;
+  return contactsApi.confirmExtraction(clienteId, campos);
 }
 
 /**

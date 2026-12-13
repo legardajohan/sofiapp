@@ -4,8 +4,15 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { shortTime } from '../lib/format.js';
+import {
+  EXTRACTED_FIELD_LABEL,
+  EXTRACTED_FIELD_PHRASE,
+  PHONE_SOURCE_LABEL,
+  extractedValue,
+  isConfirmable,
+} from '@sofiapp/core';
 import { CAMPOS_EXTRAIDOS } from '../types.js';
-import type { CampoExtraido, DatosExtraidosDTO, TelefonoOrigen } from '../types.js';
+import type { CampoExtraido, DatosExtraidosDTO } from '../types.js';
 
 interface Props {
   datos: DatosExtraidosDTO | null;
@@ -20,45 +27,12 @@ interface Props {
 const pressable =
   'transition-[transform,color,background-color] duration-150 ease-out motion-safe:active:scale-[0.98]';
 
-const ORIGEN_LABEL: Record<TelefonoOrigen, string> = {
-  conversacion: 'indicado en el chat',
-  whatsapp: 'número de WhatsApp',
-};
-
-const ETIQUETA: Record<CampoExtraido, string> = {
-  nombreCompleto: 'Nombre completo',
-  correo: 'Correo',
-  telefono: 'Teléfono',
-  interes: 'Interés',
-};
-
-/** Cómo se nombra el campo dentro de un `aria-label`: «Confirmar el nombre completo». */
-const ARIA: Record<CampoExtraido, string> = {
-  nombreCompleto: 'el nombre completo',
-  correo: 'el correo',
-  telefono: 'el teléfono',
-  interes: 'el interés',
-};
-
-function valorDe(datos: DatosExtraidosDTO, campo: CampoExtraido): string | null {
-  if (campo === 'nombreCompleto') return datos.nombreCompleto;
-  if (campo === 'correo') return datos.correo;
-  if (campo === 'interes') return datos.interes;
-  return datos.telefono;
-}
-
-/**
- * Un campo es confirmable si tiene valor, todavía no se aplicó a la ficha y aporta algo.
- *
- * El teléfono de origen `whatsapp` queda fuera: es el mismo número desde el que escribe el cliente,
- * así que ya está en la ficha y confirmarlo no añadiría nada. El backend lo rechaza con 400; aquí
- * ni se ofrece.
- */
-function esConfirmable(datos: DatosExtraidosDTO, campo: CampoExtraido): boolean {
-  if (valorDe(datos, campo) === null) return false;
-  if (datos.confirmados.includes(campo)) return false;
-  return !(campo === 'telefono' && datos.telefonoOrigen === 'whatsapp');
-}
+// MOB-12: labels and the «can it be confirmed?» rule live in `@sofiapp/core`, shared with mobile.
+const ORIGEN_LABEL = PHONE_SOURCE_LABEL;
+const ETIQUETA = EXTRACTED_FIELD_LABEL;
+const ARIA = EXTRACTED_FIELD_PHRASE;
+const valorDe = extractedValue;
+const esConfirmable = isConfirmable;
 
 function Campo({
   campo,

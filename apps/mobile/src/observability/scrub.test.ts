@@ -61,3 +61,33 @@ describe('scrubBreadcrumb', () => {
     expect(scrubBreadcrumb({ category: 'console', message: 'anything' })).toBeNull();
   });
 });
+
+// MOB-12 criterion 9: nothing of the contact card (email, document, note text) reaches Sentry.
+describe('contact card data (MOB-12)', () => {
+  it('drops the note text and the patch body, and masks emails and document numbers', () => {
+    const event = {
+      type: undefined,
+      message: 'PATCH failed for laura@correo.com',
+      request: {
+        method: 'POST',
+        url: 'https://api.test/api/clientes/c1/notas?texto=Llamar',
+        data: '{"texto":"Llamar el lunes por la matrícula","documento":"1020304050"}',
+      },
+      extra: { nota: 'Llamar el lunes por la matrícula' },
+      exception: { values: [{ type: 'Error', value: 'document 1020304050 rejected for laura@correo.com' }] },
+      breadcrumbs: [
+        {
+          category: 'xhr',
+          data: { method: 'PATCH', url: 'https://api.test/api/clientes/c1?correo=laura@correo.com', status_code: 400, request_body: '{"correo":"laura@correo.com"}' },
+        },
+      ],
+    } as unknown as ErrorEvent;
+
+    const clean = scrubEvent(event);
+
+    expect(clean.request).toEqual({ method: 'POST', url: 'https://api.test/api/clientes/c1/notas' });
+    expect(clean.extra).toBeUndefined();
+    expect(clean.exception?.values?.[0]?.value).toBe('document [number] rejected for [email]');
+    expect(JSON.stringify(clean)).not.toMatch(/laura|1020304050|Llamar|matrícula/);
+  });
+});
