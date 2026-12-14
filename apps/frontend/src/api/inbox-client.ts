@@ -19,6 +19,8 @@ import {
   type SendWindowApi,
   createUsersApi,
   type UsersApi,
+  createMessageReportsApi,
+  type MessageReportsApi,
 } from '@sofiapp/api-client';
 import { deviceTimeZone } from '@sofiapp/core';
 import { webTransport } from './auth-client.js';
@@ -44,3 +46,5 @@ export const reportsApi: ReportsApi = createReportsApi(webTransport);
 
 // MOB-18: users management and account deletion requests, the same calls the mobile app makes.
 export const usersApi: UsersApi = createUsersApi(webTransport);
+// MOB-19: reports of Sofi's answers, the same calls the mobile app makes.
+export const messageReportsApi: MessageReportsApi = createMessageReportsApi(webTransport);

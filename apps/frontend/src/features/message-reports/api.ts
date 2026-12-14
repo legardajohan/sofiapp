@@ -1,23 +1,15 @@
 import type { MessageReportDTO, MessageReportStatusDTO, Paginated } from '@sofiapp/shared/inbox';
-import { toQueryString } from '@sofiapp/api-client';
-import { webTransport } from '@/api/auth-client';
+import { messageReportsApi } from '@/api/inbox-client';
 
-// MOB-07: reports of AI messages, reviewed by the company. Through `@sofiapp/api-client`'s web
-// transport only (one HTTP door per feature).
+// MOB-07: reports of AI messages, reviewed by the company. MOB-19: through `@sofiapp/api-client`
+// (`messageReportsApi`), the same calls the mobile app makes.
 
-export const MESSAGE_REPORTS_PAGE_SIZE = 20;
+export { MESSAGE_REPORTS_PAGE_SIZE } from '@sofiapp/api-client';
 
 export function listMessageReports(status: MessageReportStatusDTO, page: number): Promise<Paginated<MessageReportDTO>> {
-  return webTransport.request<Paginated<MessageReportDTO>>({
-    method: 'GET',
-    path: `/message-reports${toQueryString({ status, page, limit: MESSAGE_REPORTS_PAGE_SIZE })}`,
-  });
+  return messageReportsApi.list(status, page);
 }
 
 export function reviewMessageReport(reportId: string): Promise<MessageReportDTO> {
-  return webTransport.request<MessageReportDTO>({
-    method: 'PATCH',
-    path: `/message-reports/${encodeURIComponent(reportId)}`,
-    body: { status: 'reviewed' },
-  });
+  return messageReportsApi.review(reportId);
 }
