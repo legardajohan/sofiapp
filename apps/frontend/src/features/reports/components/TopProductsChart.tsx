@@ -5,7 +5,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ChartCard, ChartEmpty } from '@/components/charts/ChartCard';
-import { formatInteger, formatPercent } from '@sofiapp/core';
+import { topProductRows, type TopProductRow } from '@sofiapp/core';
 import type { TopProducts } from '../types/index.js';
 
 interface Props {
@@ -13,17 +13,8 @@ interface Props {
   isLoading: boolean;
 }
 
-type TipoFila = 'producto' | 'otros' | 'resto';
-
-interface Fila {
-  key: string;
-  nombre: string;
-  conversaciones: number;
-  share: number;
-  tipo: TipoFila;
-  /** «140 · 36,8 %»: el conteo y su parte de las clasificadas, rotulado al final de la barra. */
-  rotulo: string;
-}
+// MOB-17: the rows (ranking, «Resto» and «Otros temas») come from `@sofiapp/core`.
+type Fila = TopProductRow;
 
 const ALTO_FILA = 40;
 
@@ -35,38 +26,12 @@ const config = {
 
 const recortar = (v: string): string => (v.length > 22 ? `${v.slice(0, 21)}…` : v);
 
-const rotulo = (f: { conversaciones: number; share: number }): string => `${formatInteger(f.conversaciones)} · ${formatPercent(f.share)}`;
-
-/** El ranking, y al final —atenuadas— las dos filas que no son un producto concreto. */
-function filasDe(r: TopProducts): Fila[] {
-  const filas: Omit<Fila, 'rotulo'>[] = r.ranking.map((p) => ({
-    key: p.clave,
-    nombre: p.nombre,
-    conversaciones: p.conversaciones,
-    share: p.share,
-    tipo: 'producto',
-  }));
-  if (r.restantes.conversaciones > 0) {
-    filas.push({
-      key: '__resto',
-      nombre: `Resto de productos (${formatInteger(r.restantes.productos)})`,
-      conversaciones: r.restantes.conversaciones,
-      share: r.restantes.share,
-      tipo: 'resto',
-    });
-  }
-  if (r.otros.conversaciones > 0) {
-    filas.push({ key: '__otros', nombre: 'Otros temas', ...r.otros, tipo: 'otros' });
-  }
-  return filas.map((f) => ({ ...f, rotulo: rotulo(f) }));
-}
-
 /**
  * Productos más consultados (HU-REP-03): barras horizontales porque los nombres de producto son
  * largos y el orden ES la información. Cada barra lleva su conteo y su parte de las clasificadas.
  */
 export function TopProductsChart({ report, isLoading }: Props): React.ReactElement {
-  const filas = report ? filasDe(report) : [];
+  const filas = report ? topProductRows(report) : [];
   const retirados = report?.ranking.filter((p) => !p.enCatalogo) ?? [];
   const alto = Math.max(filas.length * ALTO_FILA + 16, 160);
 
@@ -120,7 +85,7 @@ export function TopProductsChart({ report, isLoading }: Props): React.ReactEleme
                       return (
                         <span className="flex w-full justify-between gap-4">
                           <span className="text-muted-foreground">Conversaciones</span>
-                          <span className="font-medium tabular-nums text-foreground">{f.rotulo}</span>
+                          <span className="font-medium tabular-nums text-foreground">{f.label}</span>
                         </span>
                       );
                     }}
@@ -132,11 +97,11 @@ export function TopProductsChart({ report, isLoading }: Props): React.ReactEleme
                   <Cell
                     key={f.key}
                     // "Otros" y "Resto" no son un producto: van en tinta neutra para no competir.
-                    fill={f.tipo === 'producto' ? 'var(--color-conversaciones)' : 'hsl(var(--muted-foreground) / 0.45)'}
+                    fill={f.kind === 'producto' ? 'var(--color-conversaciones)' : 'hsl(var(--muted-foreground) / 0.45)'}
                   />
                 ))}
                 <LabelList
-                  dataKey="rotulo"
+                  dataKey="label"
                   position="right"
                   offset={8}
                   className="fill-foreground text-xs tabular-nums"

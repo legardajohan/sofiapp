@@ -106,3 +106,9 @@ export {
   onCampaignChanged,
 } from './campaigns.hooks.js';
 export type { CampaignsHooks } from './campaigns.hooks.js';
+// MOB-17: tenant reports.
+export { createReportsApi } from './reports.api.js';
+export type { ReportsApi, ReportsApiOptions } from './reports.api.js';
+export { reportsKeys } from './reports.keys.js';
+export { createReportsHooks, REPORTS_STALE_MS } from './reports.hooks.js';
+export type { ReportQueryOptions, ReportsHooks } from './reports.hooks.js';

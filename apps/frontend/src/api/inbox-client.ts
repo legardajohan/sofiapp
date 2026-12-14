@@ -1,6 +1,8 @@
 import {
   createCampaignsApi,
+  createReportsApi,
   type CampaignsApi,
+  type ReportsApi,
   createConversationActionsApi,
   createConversationActionsHooks,
   createContactsApi,
@@ -34,3 +36,6 @@ export const contactsApi: ContactsApi = createContactsApi(webTransport, { timeZo
 export const organizerApi: OrganizerApi = createOrganizerApi(webTransport, { timeZone: deviceTimeZone });
 // MOB-16: reading and controlling campaigns; the wizard keeps its own calls.
 export const campaignsApi: CampaignsApi = createCampaignsApi(webTransport, { timeZone: deviceTimeZone });
+
+// MOB-17: tenant reports. The pages pass the browser's zone themselves (`ZONA_DEL_VISOR`).
+export const reportsApi: ReportsApi = createReportsApi(webTransport);

@@ -1,7 +1,7 @@
 import { Bot, CircleCheck, Headset, Percent } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { KpiCell, KpiStripCard, KpiStripSkeleton } from '@/components/charts/KpiCell';
-import { formatInteger, formatPercent } from '@sofiapp/core';
+import { formatInteger, formatPercent, repeatedHandoffs } from '@sofiapp/core';
 import type { HandoffRate } from '../types/index.js';
 
 interface Props {
@@ -21,7 +21,7 @@ export function HandoffKpiStrip({ rate, isLoading }: Props): React.ReactElement 
     return <KpiStripSkeleton count={4} columns={COLUMNAS} />;
   }
 
-  const reescaladas = rate.handoffsRegistrados - rate.transferidas;
+  const reescaladas = repeatedHandoffs(rate);
 
   return (
     <KpiStripCard columns={COLUMNAS}>

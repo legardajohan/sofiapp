@@ -76,4 +76,12 @@ describe('GET /api/reports/advisor-activity — HU-REP-06', () => {
   ])('query inválida (%s) → 400', async (_caso, qs) => {
     expect((await get(token('admin'), qs)).status).toBe(400);
   });
+
+  // MOB-17: a long range by day is large; the reports travel compressed to the mobile app.
+  it('compresses the response when the client accepts gzip', async () => {
+    const res = await get(token('admin'), '?desde=2026-01-01&hasta=2026-12-31').set('Accept-Encoding', 'gzip');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-encoding']).toBe('gzip');
+    expect(res.body.periodos).toHaveLength(365);
+  });
 });

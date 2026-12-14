@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { civilDay, effectiveRange, PERIOD_LABEL, type PeriodPreset } from '@sofiapp/core';
 
 /**
  * Periodo de un reporte en la URL (`?periodo=7d`, `?periodo=personalizado&desde=…&hasta=…`).
@@ -7,37 +8,14 @@ import { useSearchParams } from 'react-router-dom';
  * reproduce exactamente el periodo que estaba mirando quien lo compartió.
  */
 
-export type PeriodoPreset = 'todo' | '7d' | '30d' | 'mes' | 'personalizado';
-
-export const PERIODO_LABEL: Record<PeriodoPreset, string> = {
-  todo: 'Todo el historial',
-  '7d': 'Últimos 7 días',
-  '30d': 'Últimos 30 días',
-  mes: 'Este mes',
-  personalizado: 'Fechas personalizadas',
-};
+// MOB-17: presets, labels and ranges live in `@sofiapp/core` (shared with the mobile app).
+export type PeriodoPreset = PeriodPreset;
+export const PERIODO_LABEL = PERIOD_LABEL;
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
 /** `YYYY-MM-DD` en la zona horaria del navegador: es "hoy" para quien mira el reporte. */
-export function isoDia(d: Date): string {
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${mm}-${dd}`;
-}
-
-function ultimosDias(hoy: Date, dias: number): { desde: string; hasta: string } {
-  const desde = new Date(hoy);
-  desde.setDate(desde.getDate() - (dias - 1));
-  return { desde: isoDia(desde), hasta: isoDia(hoy) };
-}
-
-function rangoDePreset(preset: PeriodoPreset, hoy: Date): { desde?: string; hasta?: string } {
-  if (preset === '7d') return ultimosDias(hoy, 7);
-  if (preset === '30d') return ultimosDias(hoy, 30);
-  if (preset === 'mes') return { desde: isoDia(new Date(hoy.getFullYear(), hoy.getMonth(), 1)), hasta: isoDia(hoy) };
-  return {};
-}
+export const isoDia = civilDay;
 
 export interface PeriodParams {
   presets: readonly PeriodoPreset[];
@@ -67,12 +45,8 @@ export function usePeriodParams({ presets, defaultPreset }: Options): PeriodPara
   const hasta = FECHA.test(params.get('hasta') ?? '') ? (params.get('hasta') as string) : '';
   const invertido = preset === 'personalizado' && desde !== '' && hasta !== '' && hasta < desde;
 
-  const rango = useMemo((): { desde?: string; hasta?: string } => {
-    if (preset !== 'personalizado') return rangoDePreset(preset, new Date());
-    // Un rango invertido no se envía (sería un 400): el formulario ya lo señala.
-    if (invertido) return {};
-    return { ...(desde ? { desde } : {}), ...(hasta ? { hasta } : {}) };
-  }, [preset, desde, hasta, invertido]);
+  // Un rango invertido no se envía (sería un 400): el formulario ya lo señala.
+  const rango = useMemo(() => effectiveRange(preset, desde, hasta, new Date()).range, [preset, desde, hasta]);
 
   function update(cambios: Record<string, string | undefined>): void {
     setParams(

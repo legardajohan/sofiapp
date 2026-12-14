@@ -1,0 +1,42 @@
+# MOB-17 E2E: Más → Reportes → Productividad → «7 días» → the KPIs and the detail show → back →
+# Horas pico keeps «7 días» and shows the zone → Productos → «Top 5».
+# Needs a dev build installed on the emulator and an API reachable at EXPO_PUBLIC_API_URL, with a
+# test tenant that has conversations in the last days.
+# Run: maestro test apps/mobile/.maestro/reports.yaml -e EMAIL=<user> -e PASSWORD=<password>
+# Use a company user of a test tenant (never real data).
+appId: co.sofiapp.app.dev
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Correo'
+- inputText: ${EMAIL}
+- tapOn: 'Contraseña'
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: 'Entrar'
+- runFlow:
+    when:
+      visible: 'Cómo usamos la inteligencia artificial'
+    commands:
+      - tapOn: 'Aceptar y continuar'
+- assertVisible: 'Bandeja'
+- tapOn: 'Más'
+- tapOn: 'Reportes'
+- tapOn:
+    id: 'report-advisors'
+- tapOn:
+    id: 'period-7d'
+- assertVisible: 'Ventas cerradas'
+- scrollUntilVisible:
+    element: 'Detalle por persona'
+- back
+- tapOn:
+    id: 'report-peak-hours'
+- assertVisible: 'Hora pico'
+- assertVisible: '.*Horas en tu zona.*'
+- back
+- tapOn:
+    id: 'report-products'
+- tapOn:
+    id: 'top-5'
+- assertVisible: 'Ranking de productos'

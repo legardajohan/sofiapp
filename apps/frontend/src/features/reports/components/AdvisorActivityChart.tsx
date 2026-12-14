@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/chart';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChartCard, ChartEmpty } from '@/components/charts/ChartCard';
+import { activityPoints, buildActivitySeries } from '@sofiapp/core';
 import { formatDuracion } from '../lib/duracion-format.js';
 import type { AdvisorActivity, Granularidad } from '../types/index.js';
 
@@ -52,34 +53,13 @@ function etiquetaTooltip(periodo: string, g: Granularidad): string {
   return g === 'mes' ? fmtMes.format(fecha) : fmtDia.format(fecha);
 }
 
-interface Serie {
-  key: string;
-  label: string;
-  color: string;
-  ids: string[];
-}
-
-/**
- * Series de la gráfica. El color sigue al asesor, no al filtro: se asigna sobre la lista completa
- * (ordenada por tiempo total) y elegir a un asesor solo oculta a los demás, sin repintarlo.
- */
-function construirSeries(actividad: AdvisorActivity, asesorId: string): Serie[] {
-  const todas: Serie[] = actividad.asesores.slice(0, COLORES.length).map((a, i) => ({
-    key: `a${i}`,
-    label: a.nombre,
-    color: COLORES[i] as string,
-    ids: [a.asesorId],
+/** MOB-17: the series (and who gets a color) come from `@sofiapp/core`; here they get the web's colors. */
+function construirSeries(actividad: AdvisorActivity, asesorId: string): Array<{ key: string; label: string; color: string }> {
+  return buildActivitySeries(actividad, asesorId || undefined).map((s) => ({
+    key: s.key,
+    label: s.label,
+    color: s.color === 'others' ? COLOR_OTROS : (COLORES[s.color] as string),
   }));
-  const resto = actividad.asesores.slice(COLORES.length);
-  if (resto.length > 0) {
-    todas.push({ key: 'otros', label: `Otros (${resto.length})`, color: COLOR_OTROS, ids: resto.map((a) => a.asesorId) });
-  }
-  if (!asesorId) return todas;
-
-  const elegida = todas.find((s) => s.ids.includes(asesorId));
-  if (!elegida) return [];
-  const nombre = actividad.asesores.find((a) => a.asesorId === asesorId)?.nombre ?? elegida.label;
-  return [{ ...elegida, key: elegida.key, label: nombre, ids: [asesorId] }];
 }
 
 /**
@@ -96,18 +76,15 @@ export function AdvisorActivityChart({
 }: Props): React.ReactElement {
   const series = useMemo(() => (actividad ? construirSeries(actividad, asesorId) : []), [actividad, asesorId]);
 
-  const datos = useMemo(
-    () =>
-      (actividad?.periodos ?? []).map((p) => {
-        const fila: Record<string, string | number> = { periodo: p.periodo };
-        for (const s of series) {
-          const segundos = p.porAsesor.filter((f) => s.ids.includes(f.asesorId)).reduce((t, f) => t + f.segundos, 0);
-          fila[s.key] = segundos / 3600;
-        }
-        return fila;
-      }),
-    [actividad, series],
-  );
+  const datos = useMemo(() => {
+    if (!actividad) return [];
+    const base = buildActivitySeries(actividad, asesorId || undefined);
+    return activityPoints(actividad, base).map((p) => {
+      const fila: Record<string, string | number> = { periodo: p.periodo };
+      for (const s of base) fila[s.key] = (p.values[s.key] ?? 0) / 3600;
+      return fila;
+    });
+  }, [actividad, asesorId]);
 
   const config = useMemo(
     () => Object.fromEntries(series.map((s) => [s.key, { label: s.label, color: s.color }])) satisfies ChartConfig,
