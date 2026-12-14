@@ -680,6 +680,17 @@ ni cupos.
 horas pico, con el mismo filtro de periodo y zona horaria del tenant. Gráficos con
 `react-native-gifted-charts`, colores de los tokens y los valores también en texto.
 
+*Lo que decidió la spec (`docs/specs/MOB-17-reportes/`):* periodos iguales a los de la web (7 días,
+30 días, este mes y personalizado; por defecto 30 días) y **la zona del teléfono**, como la web usa la
+del navegador; el periodo es uno solo para los cuatro reportes (store en memoria). DTOs en
+`@sofiapp/shared/reports`, lógica en `@sofiapp/core` (`reports`) y API, claves y hooks en
+`@sofiapp/api-client`; la web se migró sin cambio visible. Índice `/reports` con los cuatro reportes en
+los mismos slugs de la web. Productividad con los tres filtros «rol + persona» de la web y el detalle
+en tarjetas ordenables. Barras horizontales dibujadas con vistas (nombres largos y valores en la misma
+fila); gifted-charts para el tiempo activo apilado, la dona y las barras por hora y día. Cada gráfico
+lleva sus valores en texto y queda oculto para el lector de pantalla. Como `advisor-activity` por día
+supera los 100 KB con un rango largo, `/api/reports` responde comprimido.
+
 **MOB-18 — Usuarios.** Lista agrupada por rol, cupo sin mencionar el plan, crear, editar, cambiar rol,
 restablecer contraseña, desactivar, reactivar, eliminar, equipo del coordinador y solicitudes de
 borrado. Las acciones de cada fila salen de `acciones` del backend.
