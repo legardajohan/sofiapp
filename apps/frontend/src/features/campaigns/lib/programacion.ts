@@ -1,3 +1,4 @@
+import { SCHEDULE_MIN_LEAD_MS } from '@sofiapp/core';
 import { formatearTamano } from '@/features/inbox/lib/media';
 
 /**
@@ -13,7 +14,7 @@ export const MAX_BYTES_IMAGEN = 5 * 1024 * 1024;
 export const ACCEPT_IMAGEN = MIMES_IMAGEN.join(',');
 
 /** Antelación mínima que exige el backend. Se deja un margen para el tiempo de subida. */
-export const ANTELACION_MINIMA_MS = 2 * 60_000;
+export const ANTELACION_MINIMA_MS = SCHEDULE_MIN_LEAD_MS;
 
 export type ValidacionImagen = { ok: true } | { ok: false; motivo: string };
 

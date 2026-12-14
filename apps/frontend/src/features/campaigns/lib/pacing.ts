@@ -1,9 +1,5 @@
-import type {
-  EstadoCampana,
-  EstadoDestinatario,
-  MessagingTier,
-  QualityRating,
-} from '../types.js';
+import { CAMPAIGN_STATUS_LABEL, percentage, RECIPIENT_STATUS_LABEL } from '@sofiapp/core';
+import type { MessagingTier, QualityRating } from '../types.js';
 
 /**
  * Cuántos destinatarios por día declara cada tier de Meta. Espejo de la tabla del backend, y solo
@@ -31,23 +27,9 @@ export const ETIQUETA_CALIDAD: Record<QualityRating, string> = {
   UNKNOWN: 'Calidad sin confirmar',
 };
 
-export const ETIQUETA_ESTADO: Record<EstadoCampana, string> = {
-  borrador: 'Borrador',
-  programada: 'Programada',
-  en_curso: 'Enviando',
-  pausada: 'En pausa',
-  completada: 'Completada',
-  cancelada: 'Cancelada',
-  fallida: 'Fallida',
-};
-
-export const ETIQUETA_DESTINATARIO: Record<EstadoDestinatario, string> = {
-  pendiente: 'Pendiente',
-  enviado: 'Enviado',
-  entregado: 'Entregado',
-  fallido: 'Fallido',
-  omitido: 'Omitido',
-};
+// MOB-16: state labels and the percentage live in `@sofiapp/core` (shared with the mobile app).
+export const ETIQUETA_ESTADO = CAMPAIGN_STATUS_LABEL;
+export const ETIQUETA_DESTINATARIO = RECIPIENT_STATUS_LABEL;
 
 /** Cuántos días tardará la campaña al ritmo del cupo actual. Solo informativo. */
 export function diasEstimados(destinatarios: number, limiteDiario: number): number {
@@ -74,7 +56,4 @@ export function plazoLegible(destinatarios: number, limiteDiario: number): strin
 }
 
 /** Porcentaje enviado (o fallido) sobre el total. `0` cuando todavía no hay destinatarios. */
-export function porcentaje(parte: number, total: number): number {
-  if (total <= 0) return 0;
-  return Math.min(100, Math.round((parte / total) * 100));
-}
+export const porcentaje = percentage;

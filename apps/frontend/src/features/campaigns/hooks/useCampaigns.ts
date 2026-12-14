@@ -9,6 +9,8 @@ import {
 } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { motivo } from '@/features/leads/lib/errors';
+import { applyCampaignProgress, campaignsKeys } from '@sofiapp/api-client';
+import type { CampaignProgressEvent } from '@sofiapp/shared/campaigns';
 import { getSocket } from '../../../lib/socket.js';
 import {
   cancelCampaign,
@@ -48,16 +50,15 @@ import type {
   SegmentFacetasDTO,
   SegmentPreviewDTO,
   SegmentoFiltros,
-  TotalesCampana,
 } from '../types.js';
 
-const CAMPAIGNS_KEY = ['campaigns'] as const;
+const CAMPAIGNS_KEY = campaignsKeys.root;
 
 export function useCampaigns(
   filtros: { page: number; estado?: EstadoCampana },
 ): UseQueryResult<PagedDTO<CampaignDTO>> {
   return useQuery({
-    queryKey: [...CAMPAIGNS_KEY, filtros],
+    queryKey: campaignsKeys.list(filtros),
     queryFn: () => fetchCampaigns({ page: filtros.page, limit: 20, estado: filtros.estado }),
     // Cambiar de página o de filtro no debe vaciar la tabla: se conserva lo anterior mientras llega.
     placeholderData: keepPreviousData,
@@ -75,8 +76,8 @@ export function useCampaignMetrics(
   viva: boolean,
 ): UseQueryResult<CampaignMetricsDTO> {
   return useQuery({
-    queryKey: [...CAMPAIGNS_KEY, id, 'metrics'],
-    queryFn: () => fetchCampaignMetrics(id as string, zonaDelNavegador()),
+    queryKey: campaignsKeys.metrics(id as string),
+    queryFn: () => fetchCampaignMetrics(id as string),
     enabled: Boolean(id),
     refetchInterval: viva ? 30_000 : false,
   });
@@ -108,7 +109,7 @@ export function useCampaignsOverview(dias: number): UseQueryResult<CampaignsOver
 
 export function useCampaign(id: string | undefined): UseQueryResult<CampaignDetalleDTO> {
   return useQuery({
-    queryKey: ['campaign', id],
+    queryKey: campaignsKeys.detail(id as string),
     queryFn: () => fetchCampaign(id as string),
     enabled: Boolean(id),
   });
@@ -195,7 +196,7 @@ function useInvalidarCampanas(): () => void {
   const qc = useQueryClient();
   return () => {
     void qc.invalidateQueries({ queryKey: CAMPAIGNS_KEY });
-    void qc.invalidateQueries({ queryKey: ['campaign'] });
+    void qc.invalidateQueries({ queryKey: campaignsKeys.detailRoot });
   };
 }
 
@@ -322,20 +323,11 @@ export const useCancelCampaign = (): UseMutationResult<CampaignDTO, unknown, str
     'No se pudo cancelar la campaña.',
   );
 
-interface ProgresoEvento {
-  campaignId: string;
-  estado: EstadoCampana;
-  totales: TotalesCampana;
-  /** HU-CONF-01. */
-  retenidaHasta: string | null;
-}
-
 /**
  * Avance en vivo de las campañas.
  *
- * El worker publica un evento por lote al room del tenant. Se escribe **en la caché** en vez de
- * refetchear: durante un envío grande llegan eventos cada pocos segundos, y una petición por cada
- * uno convertiría la pantalla abierta en un goteo constante contra el backend.
+ * El worker publica un evento por lote al room del tenant. `applyCampaignProgress` (compartida con el
+ * móvil, MOB-16) lo escribe **en la caché** del detalle e invalida los listados.
  */
 export function useCampaignRealtime(): void {
   const qc = useQueryClient();
@@ -343,17 +335,7 @@ export function useCampaignRealtime(): void {
   useEffect(() => {
     const socket = getSocket();
 
-    const onProgreso = (evt: ProgresoEvento): void => {
-      qc.setQueryData<CampaignDetalleDTO>(['campaign', evt.campaignId], (previo) =>
-        previo
-          ? { ...previo, estado: evt.estado, totales: evt.totales, retenidaHasta: evt.retenidaHasta ?? null }
-          : previo,
-      );
-      // El listado no se parchea fila a fila: son varias claves de query (una por filtro y página)
-      // y reconstruirlas a mano sería más frágil que pedirlas de nuevo cuando toque.
-      void qc.invalidateQueries({ queryKey: CAMPAIGNS_KEY });
-      void qc.invalidateQueries({ queryKey: ['campaign-recipients', evt.campaignId] });
-    };
+    const onProgreso = (evt: CampaignProgressEvent): void => applyCampaignProgress(qc, evt);
 
     socket.on('campaign:progress', onProgreso);
     return () => {
