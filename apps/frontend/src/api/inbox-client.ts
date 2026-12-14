@@ -1,4 +1,6 @@
 import {
+  createCampaignsApi,
+  type CampaignsApi,
   createConversationActionsApi,
   createConversationActionsHooks,
   createContactsApi,
@@ -30,3 +32,5 @@ export const conversationActionsHooks: ConversationActionsHooks = createConversa
 export const contactsApi: ContactsApi = createContactsApi(webTransport, { timeZone: deviceTimeZone });
 /** MOB-13: the Organizer of pending tasks, the same calls the mobile app makes. */
 export const organizerApi: OrganizerApi = createOrganizerApi(webTransport, { timeZone: deviceTimeZone });
+// MOB-16: reading and controlling campaigns; the wizard keeps its own calls.
+export const campaignsApi: CampaignsApi = createCampaignsApi(webTransport, { timeZone: deviceTimeZone });

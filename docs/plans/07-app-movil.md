@@ -665,6 +665,16 @@ etapa.
 
 **MOB-16 — Campañas: seguir y controlar.** Lista con estado y progreso, detalle con métricas, audiencia
 y actividad diaria; pausar, reanudar, cancelar y reprogramar.
+Lo que decidió la spec: **backend sin cambios**. Los tipos de lectura y control pasan a la subruta
+nueva `@sofiapp/shared/campaigns` (lo del asistente de creación se queda en la web); la lógica pura a
+`@sofiapp/core` (`campaigns`: etiquetas, tasas, `campaignActions`, `campaignProgress`, audiencia) y la
+API, las claves, los hooks y `applyCampaignProgress` a `@sofiapp/api-client`, con la web migrada sin
+cambio visual. El horario de envío **lo valida el servidor**: reprogramar fuera de él responde 422 con
+`siguienteApertura` y la hoja ofrece «Usar <apertura>»; el móvil no copia la política. Cada acción pide
+confirmación (cancelar en rojo) y un 409 se explica y se refresca. `campaign:progress` mueve la barra
+en la lista y el detalle; al reconectar y al volver a primer plano se refresca. La actividad diaria es
+una lista por día, sin librería de gráficos. Nunca se muestra el `presupuesto` (tier de Meta), costos
+ni cupos.
 
 **MOB-17 — Reportes.** Productividad por asesor, tasa de escalamiento, productos más consultados y
 horas pico, con el mismo filtro de periodo y zona horaria del tenant. Gráficos con

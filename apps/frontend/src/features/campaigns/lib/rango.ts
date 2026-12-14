@@ -1,5 +1,6 @@
+import { AUDIENCE_RANGE_LABEL, describeAudience, formatResolvedRange } from '@sofiapp/core';
 import { TAG_NOMBRE_MAX } from '@/features/tags/types';
-import type { AudienciaCampanaDTO, AudienciaRecienteInput, RangoAudiencia } from '../types.js';
+import type { AudienciaRecienteInput, RangoAudiencia } from '../types.js';
 
 /**
  * Lo puro de la audiencia por mensajes recientes (HU-MARK-07): textos, la sugerencia de etiqueta y
@@ -18,11 +19,7 @@ export const ETIQUETA_RANGO: Record<RangoAudiencia, string> = {
 };
 
 /** Frase para el resumen: "a quienes les escribiste en las últimas 72 horas". */
-export const DESCRIPCION_RANGO: Record<Exclude<RangoAudiencia, 'custom'>, string> = {
-  '1d': 'las últimas 24 horas',
-  '3d': 'los últimos 3 días',
-  '7d': 'los últimos 7 días',
-};
+export const DESCRIPCION_RANGO = AUDIENCE_RANGE_LABEL;
 
 /** `YYYY-MM-DD` del día local de `fecha` (el del calendario que ve la persona). */
 export function aYmd(fecha: Date): string {
@@ -74,25 +71,8 @@ export function sugerirNombreEtiqueta(nombreCampana: string, fecha: Date): strin
   return `${prefijo}${recortado}${sufijo}`;
 }
 
-/** «28 oct, 08:14» en la zona dada. */
-function instante(iso: string, zona: string): string {
-  return new Intl.DateTimeFormat('es', {
-    timeZone: zona,
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(iso));
-}
+/** «Del 28 oct, 08:14 al 31 oct, 08:14» — el rango resuelto, siempre en la zona del tenant (MOB-16: en core). */
+export const formatearRangoResuelto = formatResolvedRange;
 
-/** «Del 28 oct, 08:14 al 31 oct, 08:14» — el rango resuelto, siempre en la zona del tenant. */
-export function formatearRangoResuelto(desde: string, hasta: string, zona: string): string {
-  return `Del ${instante(desde, zona)} al ${instante(hasta, zona)}`;
-}
-
-/** Frase del filtro aplicado para el detalle de una campaña. */
-export function describirAudiencia(a: AudienciaCampanaDTO): string {
-  if (a.tipo === 'segmento') return 'Por filtros de contacto';
-  if (a.rango && a.rango !== 'custom') return `Mensajes enviados en ${DESCRIPCION_RANGO[a.rango]}`;
-  return 'Mensajes enviados en un rango personalizado';
-}
+/** Frase del filtro aplicado para el detalle de una campaña (MOB-16: en core). */
+export const describirAudiencia = describeAudience;

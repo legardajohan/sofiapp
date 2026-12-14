@@ -1,4 +1,5 @@
 import { apiClient } from '../../api/apiClient.js';
+import { campaignsApi } from '../../api/inbox-client.js';
 import { uploadHeaderImage } from '../../api/whatsapp-templates.js';
 import type {
   CampaignDTO,
@@ -77,13 +78,11 @@ export async function fetchCampaigns(params: {
   limit?: number;
   estado?: EstadoCampana;
 }): Promise<PagedDTO<CampaignDTO>> {
-  const { data } = await apiClient.get<PagedDTO<CampaignDTO>>('/campaigns', { params });
-  return data;
+  return campaignsApi.list({ page: params.page ?? 1, limit: params.limit, estado: params.estado });
 }
 
 export async function fetchCampaign(id: string): Promise<CampaignDetalleDTO> {
-  const { data } = await apiClient.get<CampaignDetalleDTO>(`/campaigns/${id}`);
-  return data;
+  return campaignsApi.get(id);
 }
 
 export async function fetchRecipients(
@@ -120,7 +119,7 @@ export async function createCampaign({
 
 /**
  * Subir una imagen tarda más que un JSON: el `timeout` general de 10 s cortaría una foto de 5 MB en
- * una conexión lenta a medio camino.
+ * una conexión lenta a medio camino. (Reprogramar lleva el suyo en `campaignsApi`.)
  */
 const TIMEOUT_SUBIDA_MS = 60_000;
 
@@ -152,34 +151,26 @@ export async function rescheduleCampaign({
   imagen,
   quitarImagen,
 }: RescheduleCampaignPayload): Promise<CampaignDTO> {
-  const form = new FormData();
-  if (programadaPara) form.append('programadaPara', programadaPara);
-  if (imagen) form.append('imagen', imagen);
-  if (quitarImagen) form.append('quitarImagen', 'true');
-
-  const { data } = await apiClient.patch<CampaignDTO>(`/campaigns/${id}/schedule`, form, {
-    timeout: TIMEOUT_SUBIDA_MS,
+  return campaignsApi.reschedule(id, {
+    ...(programadaPara ? { programadaPara } : {}),
+    ...(imagen ? { imagen } : {}),
+    ...(quitarImagen ? { quitarImagen } : {}),
   });
+}
+
+/** Lanzar sigue en la web (solo la web crea); pausar, reanudar y cancelar son compartidas (MOB-16). */
+export async function launchCampaign(id: string): Promise<CampaignDTO> {
+  const { data } = await apiClient.post<CampaignDTO>(`/campaigns/${id}/launch`);
   return data;
 }
 
-/** Las cuatro transiciones comparten forma: `POST` sin cuerpo, el destino lo dice la ruta. */
-async function transicion(id: string, accion: string): Promise<CampaignDTO> {
-  const { data } = await apiClient.post<CampaignDTO>(`/campaigns/${id}/${accion}`);
-  return data;
-}
-
-export const launchCampaign = (id: string): Promise<CampaignDTO> => transicion(id, 'launch');
-export const pauseCampaign = (id: string): Promise<CampaignDTO> => transicion(id, 'pause');
-export const resumeCampaign = (id: string): Promise<CampaignDTO> => transicion(id, 'resume');
-export const cancelCampaign = (id: string): Promise<CampaignDTO> => transicion(id, 'cancel');
+export const pauseCampaign = (id: string): Promise<CampaignDTO> => campaignsApi.pause(id);
+export const resumeCampaign = (id: string): Promise<CampaignDTO> => campaignsApi.resume(id);
+export const cancelCampaign = (id: string): Promise<CampaignDTO> => campaignsApi.cancel(id);
 
 /** Resultados de una campaña: envío, entrega, lectura, respuesta y conversión (HU-MARK-04). */
-export async function fetchCampaignMetrics(id: string, zona: string): Promise<CampaignMetricsDTO> {
-  const { data } = await apiClient.get<CampaignMetricsDTO>(`/campaigns/${id}/metrics`, {
-    params: { zona },
-  });
-  return data;
+export async function fetchCampaignMetrics(id: string): Promise<CampaignMetricsDTO> {
+  return campaignsApi.metrics(id);
 }
 
 /** Lo mismo, sumado sobre las campañas que arrancaron en el período. */

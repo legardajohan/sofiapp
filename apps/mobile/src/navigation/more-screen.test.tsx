@@ -50,6 +50,14 @@ describe('MoreScreen', () => {
     expect(screen.getByText('Asistente IA › Reportes')).toBeOnTheScreen();
   });
 
+  // MOB-16 criterion 7: Campañas follows SETTINGS_ROLES (every company role today).
+  it.each<CompanyRole>(['administrador', 'coordinador', 'asesor'])('shows Campañas to the %s', async (role) => {
+    signIn(role);
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Campañas'));
+    expect(mockPush).toHaveBeenCalledWith('/campaigns');
+  });
+
   it('opens the screen of an entry', async () => {
     signIn('asesor');
     await renderScreen();

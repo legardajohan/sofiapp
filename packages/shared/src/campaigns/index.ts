@@ -1,0 +1,33 @@
+// `@sofiapp/shared/campaigns` (MOB-16). Never billing (ADR 0027 D6).
+export {
+  AUDIENCE_RANGES,
+  CAMPAIGN_STATES,
+  CONTACT_PARAM_FIELDS,
+  RECIPIENT_STATES,
+} from './campaigns.types.js';
+export type {
+  AttributeFilter,
+  AttributionWindows,
+  AudienceRange,
+  AudienceType,
+  CampaignAudienceDTO,
+  CampaignDetailDTO,
+  CampaignDTO,
+  CampaignImageDTO,
+  CampaignMetrics,
+  CampaignMetricsDTO,
+  CampaignPage,
+  CampaignProgressEvent,
+  CampaignRates,
+  CampaignState,
+  CampaignTotals,
+  ContactParamField,
+  DailyPoint,
+  DynamicParam,
+  MessagingTier,
+  PurchaseIntent,
+  QualityRating,
+  RecipientState,
+  SegmentCombination,
+  SegmentFilters,
+} from './campaigns.types.js';

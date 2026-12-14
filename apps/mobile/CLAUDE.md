@@ -18,13 +18,15 @@
 ficha del contacto (datos, dato sensible en tres estados, lead, historial), edición a pantalla
 completa, extracción y resumen con IA, y notas que pueden ser pendientes con fecha, hora y aviso.
 **MOB-13**: Organizador (pendientes por estado, filtros, historial, cerrar, posponer, reabrir y
-switch), recordatorio en la app y push `pendiente.due`.
+switch), recordatorio en la app y push `pendiente.due`. **MOB-16**: Campañas (lista con estado y
+progreso, detalle con audiencia, métricas y actividad diaria; pausar, reanudar, cancelar y
+reprogramar).
 
 ## 1. Qué es y para quién
 
 App nativa (React Native + Expo) para atender la bandeja de WhatsApp desde el celular. La usan
 **todos los roles de empresa** (administrador, coordinador y asesor; ADR 0027 D9). El superadmin no
-entra. La administración del tenant, la facturación, el editor de flujos, las campañas y los reportes
+entra. La administración del tenant, la facturación, el editor de flujos, crear campañas y los reportes
 completos quedan solo en la web.
 
 ## 2. Diseño (equivalente móvil de la regla 7)
@@ -297,6 +299,26 @@ módulos de «Más») se apila encima desde la pila de `app/(app)/_layout.tsx`, 
   pestaña lo explica y no se piden pendientes ni recordatorios. Con el switch apagado no hay
   recordatorio ni push; la lista sigue visible.
 
+**Campañas (MOB-16).** Seguir y controlar; crear y lanzar siguen en la web.
+
+- **Lo compartido:** la subruta `@sofiapp/shared/campaigns` (estados, `CampaignDTO`,
+  `CampaignDetailDTO`, métricas y `CampaignProgressEvent`). En `@sofiapp/core`, `campaigns`
+  (`CAMPAIGN_STATUS_LABEL`, `formatRate`, `hasResults`, `liveResults`, `campaignActions`,
+  `campaignProgress`, `describeAudience`, `SCHEDULE_MIN_LEAD_MS`). En `@sofiapp/api-client`,
+  `createCampaignsApi` (las métricas cortan los días con la zona del teléfono), `createCampaignsHooks`,
+  `campaignsKeys`, `applyCampaignProgress` y `scheduleOpeningFromError`.
+- **Rutas:** `app/(app)/campaigns/index.tsx` (lista) y `.../[id].tsx` (detalle), con cabecera nativa,
+  desde «Más» (`SETTINGS_ROLES`). Sin rol, o ante un 403, «Las campañas no están disponibles para tu rol».
+- **Pantallas** en `src/campaigns/`: `campaigns-screen.tsx` (chips de estado, FlashList, cuatro
+  estados), `campaign-detail.tsx` (acciones según `campaignActions`, audiencia, progreso, métricas con
+  tasas y actividad diaria como lista), `confirm-action.tsx` (`AlertDialog`; cancelar es destructivo;
+  un 409 se explica) y `reschedule-sheet.tsx` (fecha y hora con los campos del Organizador, 2 min de
+  antelación; el 422 de horario muestra el aviso y «Usar <apertura>»).
+- **Tiempo real:** `campaign:progress` llama a `applyCampaignProgress` en `useRealtime`; al reconectar
+  o volver a primer plano se invalidan lista y detalle. Las métricas se sondean cada 30 s mientras la
+  campaña sigue viva.
+- **Sin dinero:** nunca se muestra `presupuesto` (tier, calidad o límite diario de Meta), costos ni cupos.
+
 **Media.** Las URL firmadas caducan a la hora y no hay endpoint para volver a firmarlas: una imagen que
 no carga vuelve a pedir la página del hilo (como mucho una vez por minuto). El video se reproduce en
 el visor a pantalla completa, nunca dentro de la lista.
@@ -369,7 +391,7 @@ español, de «tú».
 | `pnpm --filter @sofiapp/mobile brand` | Regenera `src/brand/lockup-art.generated.ts` desde el lockup de la web |
 
 Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E): `apps/mobile/.maestro/` (MOB-05:
-`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`; MOB-13: `close-pending.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
+`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`; MOB-13: `close-pending.yaml`; MOB-16: `campaign-control.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
 
 **Dev build, no Expo Go.** Hace falta Android Studio con un emulador (o un teléfono con depuración
 USB) y JDK 17 para `android`; iOS se compila en la nube con

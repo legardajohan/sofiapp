@@ -1,0 +1,56 @@
+# MOB-16 E2E: Más → Campañas → «Programadas» → open the first scheduled campaign → «Reprogramar» to the
+# next day → the detail still shows it scheduled → «Cancelar envío» → confirm → it shows «Cancelada».
+# Needs a dev build installed on the emulator and an API reachable at EXPO_PUBLIC_API_URL, with at
+# least one scheduled campaign of a test tenant (schedule one from the web for a day ahead, inside
+# the company's sending hours).
+# Run: maestro test apps/mobile/.maestro/campaign-control.yaml -e EMAIL=<user> -e PASSWORD=<password>
+# Use a company user of a test tenant (never real data).
+appId: co.sofiapp.app.dev
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Correo'
+- inputText: ${EMAIL}
+- tapOn: 'Contraseña'
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: 'Entrar'
+- runFlow:
+    when:
+      visible: 'Cómo usamos la inteligencia artificial'
+    commands:
+      - tapOn: 'Aceptar y continuar'
+- assertVisible: 'Bandeja'
+- tapOn: 'Más'
+- tapOn: 'Campañas'
+- tapOn:
+    id: 'campaigns-filter-programada'
+- tapOn:
+    id: 'campaign-.*'
+    index: 0
+- assertVisible: 'Audiencia'
+- tapOn:
+    id: 'campaign-reschedule'
+- assertVisible: 'Reprogramar campaña'
+- tapOn:
+    id: 'reschedule-time'
+# The native clock: keep its hour and confirm, then move the day forward one.
+- tapOn: 'OK'
+- tapOn:
+    id: 'reschedule-day'
+- tapOn: 'OK'
+- runFlow:
+    when:
+      visible: 'A esa hora no salen campañas: está fuera del horario de envío de tu empresa.'
+    commands:
+      - tapOn:
+          id: 'reschedule-use-opening'
+- tapOn:
+    id: 'reschedule-submit'
+- assertVisible: 'Programada'
+- tapOn:
+    id: 'campaign-cancel'
+- assertVisible: 'Volver'
+- tapOn:
+    id: 'confirm-action'
+- assertVisible: 'Cancelada'
