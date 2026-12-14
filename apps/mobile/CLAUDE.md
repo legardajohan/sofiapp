@@ -24,6 +24,7 @@ reprogramar). **MOB-17**: Reportes (productividad, escalamiento, productos y hor
 de la web, la zona del teléfono y los valores de cada gráfico en texto. **MOB-18**: Usuarios (lista
 por rol con cupo, acciones por fila según el backend, rol, contraseña, desactivar, reactivar, eliminar
 con resolución de conversaciones y equipo, formulario a pantalla completa y solicitudes de borrado).
+**MOB-19**: Asistente IA › Reportes (Pendientes y Revisados, abrir conversación y marcar como revisado).
 
 ## 1. Qué es y para quién
 
@@ -367,6 +368,22 @@ módulos de «Más») se apila encima desde la pila de `app/(app)/_layout.tsx`, 
 - **Sin dinero:** el cupo nunca dice «plan»; `mobileErrorMessage` traduce el 429 con `metric`
   `usuarios`/`administradores` a un texto que solo dice cómo liberar un puesto.
 
+**Asistente IA › Reportes (MOB-19).** Lo que el equipo reportó de Sofi (MOB-07), en revisión.
+
+- **Lo compartido:** los tipos siguen en `@sofiapp/shared/inbox` (`MessageReportDTO`). En
+  `@sofiapp/core`, `message-reports` (`MESSAGE_REPORT_REASON_LABEL`, `formatReportDate`,
+  `reportAuthorLine`). En `@sofiapp/api-client`, `createMessageReportsApi`, `messageReportsKeys` (raíz
+  `['message-reports']`) y `createMessageReportsHooks` (`useList` de la web, `useListPages` del móvil,
+  `useReview`). La web usa lo mismo.
+- **Ruta:** `app/(app)/assistant-reports.tsx`, desde «Más» (`SETTINGS_ROLES`), con la cabecera
+  «Reportes de respuestas». Sin rol, o ante un 403, «Los reportes del asistente no están disponibles
+  para tu rol».
+- **Pantalla** en `src/assistant-reports/`: `assistant-reports-screen.tsx` (pestañas Pendientes y
+  Revisados con `Chips`, FlashList infinita, pull to refresh, cuatro estados) y `report-card.tsx`
+  (motivo con los tokens `destructive-subtle`/`warning-subtle`, contacto, fecha, texto de Sofi,
+  comentario y autoría; «Abrir conversación» va a `/conversations/[clienteId]`; «Marcar como
+  revisado» sin confirmación, como la web, y el reporte cambia de pestaña cuando el API confirma).
+
 **Media.** Las URL firmadas caducan a la hora y no hay endpoint para volver a firmarlas: una imagen que
 no carga vuelve a pedir la página del hilo (como mucho una vez por minuto). El video se reproduce en
 el visor a pantalla completa, nunca dentro de la lista.
@@ -439,7 +456,7 @@ español, de «tú».
 | `pnpm --filter @sofiapp/mobile brand` | Regenera `src/brand/lockup-art.generated.ts` desde el lockup de la web |
 
 Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E): `apps/mobile/.maestro/` (MOB-05:
-`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`; MOB-13: `close-pending.yaml`; MOB-16: `campaign-control.yaml`; MOB-17: `reports.yaml`; MOB-18: `users.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
+`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`; MOB-13: `close-pending.yaml`; MOB-16: `campaign-control.yaml`; MOB-17: `reports.yaml`; MOB-18: `users.yaml`; MOB-19: `assistant-reports.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
 
 **Dev build, no Expo Go.** Hace falta Android Studio con un emulador (o un teléfono con depuración
 USB) y JDK 17 para `android`; iOS se compila en la nube con

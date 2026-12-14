@@ -147,7 +147,9 @@ cerrado.
   `applyInboxEvent`). `useInboxRealtime` delega en `applyInboxEvent`.
 - **Reportes de la IA (MOB-07):** `/settings/assistant/reports` (Asistente IA › Reportes,
   `features/message-reports/`) lista lo que el equipo reportó desde el móvil, con pestañas Pendientes
-  y Revisados, «Abrir conversación» y «Marcar como revisado». Va solo por `webTransport`.
+  y Revisados, «Abrir conversación» y «Marcar como revisado». Desde MOB-19 va por `messageReportsApi`
+  (`createMessageReportsApi` de `@sofiapp/api-client`, en `src/api/inbox-client.ts`), y las etiquetas,
+  la fecha y la línea de autoría salen de `@sofiapp/core` (las mismas del móvil).
 - **Usuarios (MOB-18):** `features/users/api.ts` delega en `usersApi` (`src/api/inbox-client.ts`,
   `createUsersApi` de `@sofiapp/api-client`) con las mismas firmas; los tipos son alias de
   `@sofiapp/shared/users` y los errores se leen con `apiErrorMessage` y `userDependenciesFromError`

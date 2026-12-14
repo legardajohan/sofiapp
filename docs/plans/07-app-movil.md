@@ -711,6 +711,13 @@ hoja, que resuelve el equipo de un coordinador.
 **MOB-19 — Asistente IA › Reportes.** Pendientes y Revisados, «Abrir conversación» y «Marcar como
 revisado».
 
+*Lo que decidió la spec (`docs/specs/MOB-19-asistente-reportes/`):* el backend no cambia (su aislamiento
+ya estaba probado). La API pasa a `@sofiapp/api-client` (`createMessageReportsApi`, `messageReportsKeys`
+con la raíz de la web y hooks con la página de la web y la lista infinita del móvil) y las etiquetas, la
+fecha y la línea «Reportado por… / Revisado por… el…» a `@sofiapp/core`; la web se migró sin cambio
+visible. Los tres roles de empresa ven la pantalla, como en la web. Pestañas con `Chips`, tarjetas con el
+texto de Sofi seleccionable, «Abrir conversación» al hilo y «Marcar como revisado» sin confirmación.
+
 ### Transversal
 
 - **Anti-billing:** el `429 «Límite del plan alcanzado…»` de `usage.service.ts` gana
