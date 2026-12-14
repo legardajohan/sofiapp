@@ -1,3 +1,4 @@
+import compression from 'compression';
 import http from 'http';
 import express from 'express';
 import cors from 'cors';
@@ -163,7 +164,9 @@ app.use('/api/devices', deviceRoutes);
 // MOB-05: public config of the mobile app and the caller's own account.
 app.use('/api/app', appConfigRoutes);
 app.use('/api/account', accountRoutes);
-app.use('/api/reports', reportsRoutes);
+// MOB-17: a year of active time by day can exceed 600 KB; compressed it travels in a few KB over
+// mobile data. Only here: the other responses are small (measured in docs/specs/MOB-17-reportes/plan.md).
+app.use('/api/reports', compression(), reportsRoutes);
 app.use('/api/send-window', sendWindowRoutes);
 app.use('/api/activity', activityRoutes);
 
