@@ -152,3 +152,4 @@ export {
   flowsNotice,
 } from './users.js';
 export type { IManagedUserLike, ManagedUserSection, UserAction, CoordinatorScope } from './users.js';
+export { MESSAGE_REPORT_REASON_LABEL, formatReportDate, reportAuthorLine } from './message-reports.js';
