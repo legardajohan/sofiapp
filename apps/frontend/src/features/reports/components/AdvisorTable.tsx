@@ -6,12 +6,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
-import { parsearGrupoQuery, perteneceAlGrupo } from '@sofiapp/shared';
-import type { UserRoleFilter } from '@sofiapp/core';
-import type { RolEmpresa } from '@/stores/authStore';
-import { formatInteger, formatPercent } from '@sofiapp/core';
+import {
+  advisorTotals,
+  defaultOrder,
+  formatInteger,
+  formatPercent,
+  rowInFilter,
+  sectionsByRole,
+  sortAdvisorRows,
+  type AdvisorSortField,
+  type SortOrder,
+  type UserRoleFilter,
+} from '@sofiapp/core';
 import { formatDuracion, formatHorasMinutos } from '../lib/duracion-format.js';
-import type { AdvisorReport, AdvisorRow } from '../types/index.js';
+import type { AdvisorReport } from '../types/index.js';
 
 interface Props {
   /** El reporte de TODA la empresa: la tabla filtra con su propio par «rol + persona» (AUTH-06). */
@@ -22,18 +30,9 @@ interface Props {
   filtroSlot?: React.ReactNode;
 }
 
-/** ¿Entra la fila en el filtro? Misma regla de pertenencia que el backend (`perteneceAlGrupo`). */
-function enFiltro(f: AdvisorRow, filtro: UserRoleFilter | undefined): boolean {
-  if (!filtro?.group) return true;
-  if (filtro.person) return f.asesorId === filtro.person;
-  const g = parsearGrupoQuery(filtro.group);
-  if (!g) return true;
-  if (g.tipo === 'usuario') return f.asesorId === g.usuarioId;
-  return perteneceAlGrupo({ id: f.asesorId, rolEmpresa: f.rolEmpresa, coordinadorId: f.coordinadorId, esPrincipal: f.esPrincipal }, g);
-}
-
-type Campo = 'nombre' | 'conversacionesAtendidas' | 'asignadasActivas' | 'ventas' | 'tasaCierre' | 'segundosActivos';
-type Orden = 'asc' | 'desc';
+// MOB-17: sorting, filtering, totals and role sections live in `@sofiapp/core`, shared with the mobile app.
+type Campo = AdvisorSortField;
+type Orden = SortOrder;
 
 const COLUMNAS: Array<{ key: Campo; label: string; numerica: boolean }> = [
   { key: 'nombre', label: 'Asesor', numerica: false },
@@ -43,21 +42,6 @@ const COLUMNAS: Array<{ key: Campo; label: string; numerica: boolean }> = [
   { key: 'tasaCierre', label: 'Tasa de cierre', numerica: true },
   { key: 'segundosActivos', label: 'Tiempo activo', numerica: true },
 ];
-
-const SECCIONES_ROL: Array<{ rol: RolEmpresa; etiqueta: string }> = [
-  { rol: 'asesor', etiqueta: 'Asesores' },
-  { rol: 'coordinador', etiqueta: 'Coordinadores' },
-  { rol: 'administrador', etiqueta: 'Administradores' },
-];
-
-function ordenar(filas: AdvisorRow[], campo: Campo, orden: Orden): AdvisorRow[] {
-  const dir = orden === 'asc' ? 1 : -1;
-  return [...filas].sort((a, b) => {
-    const porNombre = a.nombre.localeCompare(b.nombre, 'es');
-    if (campo === 'nombre') return porNombre * dir;
-    return (a[campo] - b[campo]) * dir || porNombre;
-  });
-}
 
 /**
  * Detalle por persona: la vista accesible de lo que resume el gráfico. AUTH-06: las filas van en
@@ -70,30 +54,13 @@ export function AdvisorTable({ report, isLoading, filtro, filtroSlot }: Props): 
   const [orden, setOrden] = useState<Orden>('desc');
   const filtrado = !!filtro?.group;
   const filas = useMemo(
-    () => ordenar((report?.porAsesor ?? []).filter((f) => enFiltro(f, filtro)), campo, orden),
+    () => sortAdvisorRows((report?.porAsesor ?? []).filter((f) => rowInFilter(f, filtro)), campo, orden),
     [report, campo, orden, filtro],
   );
   // Con filtro, los totales son los de las filas visibles: «sin asesor» no pertenece a ningún grupo.
-  const totales = useMemo(() => {
-    if (!report || !filtrado) return report?.totales;
-    const suma = (k: 'conversacionesAtendidas' | 'asignadasActivas' | 'ventas' | 'segundosActivos'): number =>
-      filas.reduce((s, f) => s + f[k], 0);
-    const atendidas = suma('conversacionesAtendidas');
-    const ventas = suma('ventas');
-    return {
-      asesores: filas.length,
-      conversacionesAtendidas: atendidas,
-      asignadasActivas: suma('asignadasActivas'),
-      ventas,
-      tasaCierre: atendidas ? ventas / atendidas : 0,
-      segundosActivos: suma('segundosActivos'),
-    };
-  }, [report, filtrado, filas]);
+  const totales = useMemo(() => (!report || !filtrado ? report?.totales : advisorTotals(filas)), [report, filtrado, filas]);
   const secciones = useMemo(
-    () =>
-      SECCIONES_ROL.map((s) => ({ ...s, filas: filas.filter((f) => (f.rolEmpresa ?? 'asesor') === s.rol) })).filter(
-        (s) => s.filas.length > 0,
-      ),
+    () => sectionsByRole(filas).map((s) => ({ rol: s.role, etiqueta: s.label, filas: s.rows })),
     [filas],
   );
   const conTitulos = secciones.length > 1;
@@ -104,7 +71,7 @@ export function AdvisorTable({ report, isLoading, filtro, filtroSlot }: Props): 
     if (c === campo) setOrden(orden === 'asc' ? 'desc' : 'asc');
     else {
       setCampo(c);
-      setOrden(c === 'nombre' ? 'asc' : 'desc');
+      setOrden(defaultOrder(c));
     }
   }
 

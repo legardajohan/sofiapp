@@ -1,6 +1,6 @@
 import { Activity, CalendarDays, Clock, Inbox } from 'lucide-react';
 import { KpiCell, KpiStripCard, KpiStripSkeleton } from '@/components/charts/KpiCell';
-import { formatInteger, formatPercent } from '@sofiapp/core';
+import { dailyAverage, formatInteger, formatPercent } from '@sofiapp/core';
 import { formatDiaLargo, formatFranja } from '../lib/peak-hours-format.js';
 import type { PeakHours } from '../types/index.js';
 
@@ -23,7 +23,7 @@ export function PeakHoursKpiStrip({ report, isLoading }: Props): React.ReactElem
   }
 
   const { totales, pico, diaPico, porDia } = report;
-  const promedioDiario = porDia.length ? totales.entrantes / porDia.length : 0;
+  const promedioDiario = dailyAverage(report);
 
   return (
     <KpiStripCard columns={COLUMNAS}>
