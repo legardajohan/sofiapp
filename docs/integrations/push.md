@@ -39,6 +39,26 @@ push (reglas de tiendas M2, `docs/plans/02-movil.md` §5.4).
 | `message.new` | Entrante en una conversación asignada y con la IA apagada | El asesor asignado | «Tienes un mensaje nuevo» |
 | `conversation.assigned` | Asignación manual a alguien | El nuevo asignado (el mismo de la campana) | «Te asignaron una conversación» |
 | `conversation.handoff` | Sofi traspasa una conversación sin asesor | El asesor destino | «Sofi te transfirió una conversación» |
+| `pendiente.due` | Vence el aviso de un pendiente abierto (MOB-13) | El autor de la nota, el mismo que recibe `pendiente:vencido` | «Tienes un pendiente por atender» |
+
+Los tipos y los textos viven en `@sofiapp/shared/notifications` (`PUSH_EVENT_TYPES`, `PushData`,
+`PUSH_TEXTS`), así que el backend y el móvil no pueden desincronizarse. `PushData` es una unión
+discriminada: los tres eventos de conversación llevan `conversationId`; `pendiente.due` lleva solo
+`pendienteId`.
+
+**Push de pendiente (MOB-13 D9–D10).** No hay job retrasado: lo encola el **barrido del Organizador**
+(`workers/organizador-sweep.processor.ts`, cada `ORGANIZADOR_SWEEP_INTERVAL_MS`, 60 s) justo después
+de publicar `pendiente:vencido`. El barrido solo toma pendientes abiertos, con `avisoAt ≤ ahora` y
+aún no notificados para ese `recordatorioAt`, y escribe `notificadoPara` de forma condicional. Por eso:
+
+- **Posponer** cambia `recordatorioAt`: el siguiente vencimiento vuelve a avisar, a la hora nueva.
+- **Cerrar, eliminar o reabrir sin hora vencida** no deja nada que cancelar: el barrido ya no lo toma.
+- Puede llegar hasta 60 s después de la hora del aviso.
+- **Sin duplicados:** id de job determinista `due-<tenantId>-<pendienteId>-<recordatorioAt ms>` (sin
+  `:`, que BullMQ no acepta), además de la escritura condicional.
+- **Switch del Organizador apagado** (`GET/PUT /organizador/preferencias`): el barrido lee la
+  preferencia del autor (una vez por corrida) y no encola nada.
+- **Empresa no habilitada:** el mismo `isTenantEnabled` de todos los push corta el job.
 
 **Canales de Android (MOB-08 D2).** La app los crea justo antes de pedir el permiso (en Android 13+
 crear el primero muestra el diálogo del sistema), con los mismos ids que manda el backend
@@ -48,7 +68,7 @@ crear el primero muestra el diálogo del sistema), con los mismos ids que manda 
 |---|---|---|
 | `messages` | Mensajes nuevos | `message.new` |
 | `assignments` | Asignaciones | `conversation.assigned`, `conversation.handoff` |
-| `reminders` | Recordatorios | Reservado para los recordatorios de pendientes (MOB-13) |
+| `reminders` | Recordatorios | `pendiente.due` (MOB-13) |
 
 Así la persona puede silenciar los mensajes y seguir recibiendo las asignaciones. En iOS no hay
 categorías ni botones en el aviso: toda acción pide abrir la app con sesión.
@@ -66,9 +86,10 @@ Expo (Expo, Inc., Estados Unidos) actúa como **encargado del tratamiento** del 
 
 - El token del dispositivo (`ExponentPushToken[...]`).
 - El título fijo `SofiApp`, uno de los textos fijos de la tabla y
-  `data: { type, conversationId }`.
+  `data: { type, conversationId }` o, para un pendiente, `data: { type: 'pendiente.due', pendienteId }`.
 
-**Nunca** recibe texto de mensajes, nombre o teléfono del contacto, nombre del asesor ni del actor.
+**Nunca** recibe texto de mensajes, nombre o teléfono del contacto, nombre del asesor ni del actor,
+ni la descripción o el motivo de un pendiente.
 Con la pantalla bloqueada el aviso no revela quién escribió ni qué. La app abre la conversación por
 su ID y la carga con su propia sesión (MOB-08). También recibe `channelId` y el `badge` (un número).
 
@@ -87,10 +108,10 @@ Vive en `apps/mobile/src/notifications/`:
 |---|---|
 | `push-permission.ts` | Crea los canales y pide el permiso. Se llama tras el **primer envío confirmado** de la sesión (`send-runner.ts`) o desde Ajustes › Notificaciones, nunca al arrancar. |
 | `push-registration.ts` | Con permiso y sesión, `getExpoPushTokenAsync({ projectId })` → `POST /api/devices`, en cada arranque y cuando el token rota (`addPushTokenListener`). Sin `EAS_PROJECT_ID` o en un emulador no registra. |
-| `push-routing.ts` | Lista blanca pura: `type` conocido y `conversationId` de 24 hex → `/conversations/[id]`; cualquier otra cosa → bandeja. |
+| `push-routing.ts` | Lista blanca pura: `type` conocido y `conversationId` de 24 hex → `/conversations/[id]`; `pendiente.due` con `pendienteId` de 24 hex → `/organizer/[id]` (MOB-13); cualquier otra cosa → bandeja. |
 | `pending-intent.store.ts` | El push tocado espera aquí hasta que la sesión está `signed-in`. Sin sesión el layout muestra el login o el acceso no disponible, y tras un login válido se abre. |
 | `use-push-handlers.ts` | En el layout raíz: push tocado (también el que abrió la app cerrada). En `(app)`: registro, badge, franja en primer plano y consumo del destino, que antes invalida bandeja e hilo. |
-| `foreground-banner.tsx` | Con la app abierta no sale el aviso del sistema: una franja tocable con el mismo texto fijo, salvo que esa conversación ya esté en pantalla. |
+| `foreground-banner.tsx` | Con la app abierta no sale el aviso del sistema: una franja tocable con el mismo texto fijo, salvo que esa conversación ya esté en pantalla. Un `pendiente.due` con la app abierta no muestra franja: invalida los activos y lo muestra el recordatorio de la app (`src/organizer/reminder-dock.tsx`). |
 | `badge.ts` | `GET /api/conversations/unread-count` → `setBadgeCountAsync`, al arrancar, al volver a primer plano, al recibir un push y al marcar leída. Al cerrar sesión: badge en 0 y avisos descartados. |
 
 Una conversación que ya no existe o es de otra empresa responde `404`: el hilo muestra «Esta

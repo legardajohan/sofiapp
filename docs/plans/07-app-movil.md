@@ -642,6 +642,18 @@ es el de `@expo/ui` en diálogo.
 cerrar con motivo, posponer, reabrir y switch del Organizador; recordatorio en la app. **Backend
 nuevo:** push `pendiente.due` con texto fijo («Tienes un pendiente por atender») y solo IDs, agendado
 con un job retrasado de la cola `push` al crear o posponer y cancelado al cerrar.
+Lo que decidió la spec: **no hay job retrasado**. El push lo encola el barrido del Organizador que ya
+emitía `pendiente:vencido` (cada 60 s), con id determinista `due-<tenantId>-<pendienteId>-<ms>`:
+posponer vuelve a avisar a la hora nueva y cerrar, eliminar o reabrir no dejan nada que cancelar. El
+switch apagado y la empresa no habilitada cortan el push. Los tipos del Organizador pasan a la subruta
+nueva `@sofiapp/shared/organizer`, la lógica pura a `@sofiapp/core` (`organizer`) y la API y los hooks
+a `@sofiapp/api-client` (`createOrganizerApi`, `createOrganizerHooks`), con la web migrada sin cambio
+visual. Los tipos de push pasan a `@sofiapp/shared/notifications` (`PushData` discriminado por tipo).
+Endpoint nuevo `GET /organizador/pendientes/:id` para abrir el pendiente desde el push. En el móvil:
+pestaña con segmentos por estado y conteo, filtros en hoja, vista «Historial», detalle
+`/organizer/[id]`, hojas de cerrar y posponer compartidas (montadas una vez en el layout), y el
+recordatorio en la app sobre `GET /activos` (sondeo de 60 s en primer plano, el socket solo adelanta).
+Con la app abierta, `pendiente.due` no muestra franja: lo muestra el recordatorio.
 
 **MOB-14 — Leads y Embudo.** Lista con búsqueda y filtros, detalle (etiquetas, historial de semáforo,
 campañas), crear, editar, cambiar estado y eliminar. Embudo con una etapa por página deslizando en
