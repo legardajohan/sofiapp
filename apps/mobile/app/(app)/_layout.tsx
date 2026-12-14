@@ -52,7 +52,9 @@ export default function AppLayout(): ReactElement {
           <Stack.Screen name="pipeline" options={{ ...HEADER, title: 'Embudo' }} />
           <Stack.Screen name="stages" options={{ ...HEADER, title: 'Etapas' }} />
           <Stack.Screen name="tags" options={{ ...HEADER, title: 'Etiquetas' }} />
-          <Stack.Screen name="campaigns" options={{ ...HEADER, title: 'Campañas' }} />
+          <Stack.Screen name="campaigns/index" options={{ ...HEADER, title: 'Campañas' }} />
+          {/* MOB-16: one campaign, with its progress, results and controls. */}
+          <Stack.Screen name="campaigns/[id]" options={{ ...HEADER, title: 'Campaña' }} />
           <Stack.Screen name="reports" options={{ ...HEADER, title: 'Reportes' }} />
           <Stack.Screen name="users" options={{ ...HEADER, title: 'Usuarios' }} />
           <Stack.Screen name="assistant-reports" options={{ ...HEADER, title: 'Reportes del asistente' }} />

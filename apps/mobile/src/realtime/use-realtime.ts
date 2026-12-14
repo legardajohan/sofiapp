@@ -1,4 +1,12 @@
-import { applyInboxEvent, inboxKeys, invalidateNotifications, organizerKeys } from '@sofiapp/api-client';
+import {
+  applyCampaignProgress,
+  applyInboxEvent,
+  campaignsKeys,
+  inboxKeys,
+  invalidateNotifications,
+  organizerKeys,
+} from '@sofiapp/api-client';
+import type { CampaignProgressEvent } from '@sofiapp/shared/campaigns';
 import { INBOX_EVENT_NAMES, type InboxEventMap, type InboxRealtimeEvent } from '@sofiapp/shared/inbox';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -26,6 +34,12 @@ export function refreshOrganizer(queryClient: QueryClient): void {
 export function refreshInbox(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: inboxKeys.conversationsRoot });
   void queryClient.invalidateQueries({ queryKey: ['thread'] });
+}
+
+/** MOB-16: campaigns move while the socket is down; only active queries refetch. */
+export function refreshCampaigns(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: campaignsKeys.root });
+  void queryClient.invalidateQueries({ queryKey: campaignsKeys.detailRoot });
 }
 
 function defaultOptions(): RealtimeOptions {
@@ -61,12 +75,15 @@ export function useRealtime(enabled: boolean, options: () => RealtimeOptions = d
     socket.on('notification:new', () => invalidateNotifications(queryClient));
     socket.on('pendiente:vencido', () => refreshOrganizer(queryClient));
     socket.on('pendiente:updated', () => refreshOrganizer(queryClient));
+    // MOB-16 D8: a campaign's progress, once per batch, to the tenant room.
+    socket.on('campaign:progress', (event: CampaignProgressEvent) => applyCampaignProgress(queryClient, event));
     // The first connection follows the initial fetch; only a REconnection may have missed events.
     socket.on('connect', () => {
       if (connectedBefore) {
         refreshInbox(queryClient);
         invalidateNotifications(queryClient);
         void queryClient.invalidateQueries({ queryKey: organizerKeys.active });
+        refreshCampaigns(queryClient);
       }
       connectedBefore = true;
     });
@@ -75,6 +92,7 @@ export function useRealtime(enabled: boolean, options: () => RealtimeOptions = d
       refreshInbox(queryClient);
       // MOB-13: what fell due while in the background shows on return.
       void queryClient.invalidateQueries({ queryKey: organizerKeys.active });
+      refreshCampaigns(queryClient);
       if (!socket.connected) socket.connect();
     });
 
