@@ -81,3 +81,13 @@ export type { ContactsApi, ContactsApiOptions } from './contacts.api.js';
 export { contactKeys } from './contacts.keys.js';
 export { createContactsHooks, isForbidden, onContactSaved, onNotesChanged } from './contacts.hooks.js';
 export type { ContactsHooks, UpdateNoteVariables } from './contacts.hooks.js';
+export { createOrganizerApi, ORGANIZER_PAGE_SIZE } from './organizer.api.js';
+export type { OrganizerApi, OrganizerApiOptions } from './organizer.api.js';
+export { organizerKeys } from './organizer.keys.js';
+export {
+  createOrganizerHooks,
+  isAlreadyHandled,
+  onPendingChanged,
+  ACTIVE_REMINDERS_REFRESH_MS,
+} from './organizer.hooks.js';
+export type { OrganizerHooks, PendingAction } from './organizer.hooks.js';
