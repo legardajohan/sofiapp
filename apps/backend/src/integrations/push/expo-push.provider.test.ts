@@ -48,6 +48,26 @@ describe('ExpoPushProvider.send', () => {
     expect(message).toMatchObject({ channelId: 'messages', badge: 3, data: { type: 'message.new', conversationId: 'c1' } });
   });
 
+  it('MOB-13 — a due reminder: fixed text, reminders channel and only its id as data', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse({ data: [{ status: 'ok', id: 'r1' }] }));
+    const provider = createExpoPushProvider(fetchFn);
+
+    await provider.send([T1], { type: 'pendiente.due', pendienteId: 'n1', badge: 2 });
+
+    const [, init] = fetchFn.mock.calls[0] as [string, RequestInit];
+    const [message] = JSON.parse(String(init.body)) as Array<Record<string, unknown>>;
+    expect(message).toEqual({
+      to: T1,
+      title: 'SofiApp',
+      body: 'Tienes un pendiente por atender',
+      data: { type: 'pendiente.due', pendienteId: 'n1' },
+      channelId: 'reminders',
+      badge: 2,
+      sound: 'default',
+      priority: 'high',
+    });
+  });
+
   it('reports DeviceNotRegistered tickets and malformed tokens as invalid', async () => {
     const fetchFn = vi.fn().mockResolvedValue(
       jsonResponse({ data: [{ status: 'ok', id: 'r1' }, { status: 'error', details: { error: 'DeviceNotRegistered' } }] }),

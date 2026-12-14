@@ -34,6 +34,11 @@
       "import": "./dist/contacts/index.js",
       "default": "./dist/contacts/index.js"
     },
+    "./organizer": {
+      "types": "./dist/organizer/index.d.ts",
+      "import": "./dist/organizer/index.js",
+      "default": "./dist/organizer/index.js"
+    },
     "./send-window": {
       "types": "./dist/send-window/index.d.ts",
       "import": "./dist/send-window/index.js",

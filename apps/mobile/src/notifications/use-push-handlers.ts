@@ -1,8 +1,10 @@
 import * as Notifications from 'expo-notifications';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import { organizerKeys } from '@sofiapp/api-client';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
+import { queryClient } from '@/lib/query-client';
 import { refreshInbox } from '@/realtime/use-realtime';
 import { syncBadge } from './badge';
 import { useForeground } from './foreground.store';
@@ -36,10 +38,17 @@ export function handleNotificationResponse(response: Notifications.NotificationR
   usePendingIntent.getState().set(targetForPush(response.notification.request.content.data));
 }
 
-/** A push received with the app open: a banner, unless it is about the conversation on screen. */
+/**
+ * A push received with the app open: a banner, unless it is about the conversation on screen. A due
+ * reminder (MOB-13 D11) has no banner: the in-app reminder already shows it, so it only refreshes.
+ */
 export function handleForegroundNotification(notification: Notifications.Notification): void {
   const data = notification.request.content.data as Record<string, unknown> | null;
   const target = targetForPush(data);
+  if (target.kind === 'pending') {
+    void queryClient.invalidateQueries({ queryKey: organizerKeys.active });
+    return;
+  }
   const foreground = useForeground.getState();
   if (target.kind === 'conversation' && target.conversationId === foreground.activeConversationId) return;
   const type = data?.type;
@@ -88,7 +97,7 @@ export function usePushSession(enabled: boolean): void {
     const next = usePendingIntent.getState().take();
     if (!next) return;
     refreshInbox(queryClient);
-    if (next.kind === 'conversation') router.push(hrefForTarget(next));
-    else router.navigate('/');
+    if (next.kind === 'inbox') router.navigate('/');
+    else router.push(hrefForTarget(next));
   }, [enabled, target, queryClient, router]);
 }

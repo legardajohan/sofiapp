@@ -1,0 +1,44 @@
+# MOB-13 E2E: Organizador tab → «Próximos» → open the first pending task → «Cerrar» → choose a reason
+# → «Cerrar pendiente» → the detail shows «Cerrado» and offers «Reabrir» → reopen it.
+# Needs a dev build installed on the emulator and an API reachable at EXPO_PUBLIC_API_URL, with at
+# least one open pending task the user can see (create one from a contact's notes: «Marcar como
+# pendiente» with a future day).
+# Run: maestro test apps/mobile/.maestro/close-pending.yaml -e EMAIL=<user> -e PASSWORD=<password>
+# Use a company user of a test tenant (never real data).
+appId: co.sofiapp.app.dev
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Correo'
+- inputText: ${EMAIL}
+- tapOn: 'Contraseña'
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: 'Entrar'
+- runFlow:
+    when:
+      visible: 'Cómo usamos la inteligencia artificial'
+    commands:
+      - tapOn: 'Aceptar y continuar'
+- assertVisible: 'Bandeja'
+- tapOn: 'Organizador'
+- assertVisible: 'Recordatorios'
+- tapOn:
+    id: 'organizer-view-pendiente'
+- tapOn:
+    id: 'pending-.*'
+    index: 0
+- assertVisible: 'Historial'
+- tapOn:
+    id: 'detail-close'
+- assertVisible: 'Motivo del cierre'
+- tapOn:
+    id: 'reason-contactado'
+- tapOn:
+    id: 'close-submit'
+- assertVisible: 'Cerrado'
+- assertVisible: 'Reabrir'
+# Leave the data as it was: reopen it.
+- tapOn:
+    id: 'detail-reopen'
+- assertVisible: 'Cerrar'

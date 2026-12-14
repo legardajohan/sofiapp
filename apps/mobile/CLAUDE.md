@@ -17,6 +17,8 @@
 > semáforo, avisos de traspaso y de horario de envío, y «Reintentar» en la media fallida. **MOB-12**:
 ficha del contacto (datos, dato sensible en tres estados, lead, historial), edición a pantalla
 completa, extracción y resumen con IA, y notas que pueden ser pendientes con fecha, hora y aviso.
+**MOB-13**: Organizador (pendientes por estado, filtros, historial, cerrar, posponer, reabrir y
+switch), recordatorio en la app y push `pendiente.due`.
 
 ## 1. Qué es y para quién
 
@@ -272,6 +274,29 @@ módulos de «Más») se apila encima desde la pila de `app/(app)/_layout.tsx`, 
 - **Tests:** en Jest, `@expo/ui/community/datetime-picker` está simulado en `jest.setup.js` como una
   vista; se elige una fecha con `fireEvent(picker, 'valueChange', {}, date)`.
 
+**Organizador (MOB-13).**
+
+- **Lo compartido:** la subruta `@sofiapp/shared/organizer` (estados, motivos, `OrganizerItemDTO`,
+  eventos, activos, conteos, filtros y bodies). En `@sofiapp/core`, `organizer` (etiquetas,
+  `pendingClientName`, `manageableFromOrganizer`, `localInstant`, `tomorrow`, `reminderMoment`,
+  `remindersCountLabel`). En `@sofiapp/api-client`, `createOrganizerApi` (posponer manda la zona del
+  teléfono), `createOrganizerHooks` y `organizerKeys`. Un `409` (`isAlreadyHandled`) no es un fallo:
+  otro ya lo gestionó, se refresca y se avisa.
+- **Rutas:** la pestaña `app/(app)/(tabs)/organizer.tsx` y el detalle `app/(app)/organizer/[id].tsx`,
+  con cabecera nativa (también lo abre el push).
+- **Pantallas** en `src/organizer/`: `organizer-screen.tsx` (switch, segmentos por estado con su
+  conteo, filtros en hoja, lista con FlashList y la vista «Historial»), `pending-detail.tsx` (con la
+  línea de tiempo de `history-timeline.tsx`), `close-sheet.tsx` y `postpone-sheet.tsx`. Las dos hojas
+  se montan **una vez** en `app/(app)/_layout.tsx` (`ManagePendingSheets`) y se abren con
+  `useManagePending`; la lista, el detalle y el recordatorio las comparten.
+- **Recordatorio en la app:** `ReminderDock`, también en el layout `(app)`, sobre
+  `GET /organizador/activos` (cada 60 s en primer plano; `pendiente:vencido` y `pendiente:updated` del
+  socket solo invalidan). Muestra el primero con «Cerrar» y «Posponer», cuenta el resto y se minimiza,
+  pero no se descarta. La pestaña lleva el número como badge.
+- **Permisos:** `useCanUseOrganizer` (el mismo gate que las notas, `canSeeSensitiveData`). Sin él, la
+  pestaña lo explica y no se piden pendientes ni recordatorios. Con el switch apagado no hay
+  recordatorio ni push; la lista sigue visible.
+
 **Media.** Las URL firmadas caducan a la hora y no hay endpoint para volver a firmarlas: una imagen que
 no carga vuelve a pedir la página del hilo (como mucho una vez por minuto). El video se reproduce en
 el visor a pantalla completa, nunca dentro de la lista.
@@ -309,10 +334,11 @@ ventana de gracia) y reintenta cada petición una vez.
 - El permiso de notificaciones se pide con contexto, no en el primer arranque: tras el primer envío
   confirmado o desde Ajustes › Notificaciones (`requestPushPermission`, `enablePush`).
 - **Un push nunca navega solo.** Su `data` pasa por `targetForPush` (lista blanca:
-  `/conversations/[id]` o la bandeja) y espera en `usePendingIntent` hasta que la sesión está
-  `signed-in`. No agregues destinos sin ampliar esa lista y sus tests.
+  `/conversations/[id]`, `/organizer/[id]` para `pendiente.due` (MOB-13) o la bandeja) y espera en
+  `usePendingIntent` hasta que la sesión está `signed-in`. No agregues destinos sin ampliar esa lista y sus tests.
 - Con la app abierta, el aviso es la franja de `ForegroundBanner`, con los textos fijos de
-  `PUSH_TEXTS`, nunca el texto que trae el push.
+  `PUSH_TEXTS`, nunca el texto que trae el push. Un `pendiente.due` no muestra franja: lo muestra el
+  recordatorio de la app.
 - Cerrar sesión deja el badge en 0 y descarta los avisos mostrados (`clearNotifications`).
 - Detalle completo: `docs/integrations/push.md` («Cliente móvil»).
 
@@ -343,7 +369,7 @@ español, de «tú».
 | `pnpm --filter @sofiapp/mobile brand` | Regenera `src/brand/lockup-art.generated.ts` desde el lockup de la web |
 
 Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E): `apps/mobile/.maestro/` (MOB-05:
-`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
+`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`; MOB-13: `close-pending.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
 
 **Dev build, no Expo Go.** Hace falta Android Studio con un emulador (o un teléfono con depuración
 USB) y JDK 17 para `android`; iOS se compila en la nube con

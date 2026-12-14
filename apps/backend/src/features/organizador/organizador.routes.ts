@@ -16,6 +16,7 @@ import {
   cerrarSchema,
   conteosSchema,
   crearMotivoSchema,
+  getPendienteSchema,
   getPreferenciaSchema,
   historialPendienteSchema,
   listMotivosSchema,
@@ -29,6 +30,7 @@ import {
   cerrarController,
   conteosController,
   crearMotivoController,
+  getPendienteController,
   getPreferenciaController,
   historialPendienteController,
   listMotivosController,
@@ -60,6 +62,8 @@ router.get('/pendientes', ...cadena(listOrganizadorSchema, listOrganizadorContro
 router.get('/conteos', ...cadena(conteosSchema, conteosController));
 router.get('/activos', ...cadena(activosSchema, activosController));
 router.get('/historial', ...cadena(actividadSchema, actividadController));
+// MOB-13: the detail the mobile app opens from a push (it only carries the id).
+router.get('/pendientes/:id', ...cadena(getPendienteSchema, getPendienteController));
 router.get(
   '/pendientes/:id/historial',
   ...cadena(historialPendienteSchema, historialPendienteController),

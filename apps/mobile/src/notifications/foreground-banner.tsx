@@ -43,8 +43,8 @@ export function ForegroundBanner(): ReactElement | null {
 
   const open = (): void => {
     hide();
-    if (banner.target.kind === 'conversation') router.push(hrefForTarget(banner.target));
-    else router.navigate('/');
+    if (banner.target.kind === 'inbox') router.navigate('/');
+    else router.push(hrefForTarget(banner.target));
   };
 
   return (

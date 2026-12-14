@@ -1,6 +1,6 @@
 import { hrefForTarget, targetForPush } from './push-routing';
 
-// MOB-08 criteria 3 and 8: a push opens only a conversation or the inbox.
+// MOB-08 criteria 3 and 8: a push opens only a conversation, a pending task (MOB-13) or the inbox.
 const ID = '64b7f0c2a1b2c3d4e5f60718';
 
 describe('targetForPush', () => {
@@ -19,8 +19,22 @@ describe('targetForPush', () => {
     expect(targetForPush(data)).toEqual({ kind: 'inbox' });
   });
 
-  it('builds only the two allowed hrefs', () => {
+  it('opens the pending task of a pendiente.due push (MOB-13)', () => {
+    expect(targetForPush({ type: 'pendiente.due', pendienteId: ID })).toEqual({ kind: 'pending', pendienteId: ID });
+  });
+
+  it.each([
+    ['no id', { type: 'pendiente.due' }],
+    ['a malformed id', { type: 'pendiente.due', pendienteId: '../billing' }],
+    ['a conversation id instead', { type: 'pendiente.due', conversationId: ID }],
+    ['a pending id on a message push', { type: 'message.new', pendienteId: ID }],
+  ])('a reminder push with %s falls back to the inbox', (_title, data) => {
+    expect(targetForPush(data)).toEqual({ kind: 'inbox' });
+  });
+
+  it('builds only the allowed hrefs', () => {
     expect(hrefForTarget({ kind: 'conversation', conversationId: ID })).toBe(`/conversations/${ID}`);
+    expect(hrefForTarget({ kind: 'pending', pendienteId: ID })).toBe(`/organizer/${ID}`);
     expect(hrefForTarget({ kind: 'inbox' })).toBe('/');
   });
 });

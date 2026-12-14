@@ -3,6 +3,7 @@ import { PUSH_CHANNEL_OF, PUSH_MESSAGES, PUSH_TITLE } from './push.messages.js';
 import type {
   IPushPayload,
   IPushProvider,
+  PushData,
   IPushReceiptResult,
   IPushSendResult,
   IPushTicket,
@@ -19,6 +20,13 @@ const DEVICE_NOT_REGISTERED = 'DeviceNotRegistered';
 const EXPO_TOKEN = /^Expo(nent)?PushToken\[[^\]]+\]$/;
 
 type FetchFn = typeof fetch;
+
+/** What travels as `data`: the type and its one id, never the badge or anything else (MOB-13). */
+export function pushDataOf(payload: IPushPayload): PushData {
+  return payload.type === 'pendiente.due'
+    ? { type: payload.type, pendienteId: payload.pendienteId }
+    : { type: payload.type, conversationId: payload.conversationId };
+}
 
 interface ExpoErrorDetails {
   error?: string;
@@ -74,7 +82,7 @@ export function createExpoPushProvider(fetchFn: FetchFn = fetch): IPushProvider 
           to,
           title: PUSH_TITLE,
           body: PUSH_MESSAGES[payload.type],
-          data: { type: payload.type, conversationId: payload.conversationId },
+          data: pushDataOf(payload),
           channelId: PUSH_CHANNEL_OF[payload.type],
           ...(payload.badge === undefined ? {} : { badge: payload.badge }),
           sound: 'default',

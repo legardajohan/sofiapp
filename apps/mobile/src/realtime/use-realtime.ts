@@ -1,4 +1,4 @@
-import { applyInboxEvent, inboxKeys, invalidateNotifications } from '@sofiapp/api-client';
+import { applyInboxEvent, inboxKeys, invalidateNotifications, organizerKeys } from '@sofiapp/api-client';
 import { INBOX_EVENT_NAMES, type InboxEventMap, type InboxRealtimeEvent } from '@sofiapp/shared/inbox';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -9,6 +9,15 @@ import { scheduleBadgeSync } from '@/notifications/badge';
 import { secureTokenStore } from '@/session/secure-token-store';
 import { useSessionStore } from '@/session/session.store';
 import { openRealtime, type RealtimeOptions } from './socket';
+
+/**
+ * MOB-13: a pending task fell due (only to its author) or someone handled one (whole tenant). Neither
+ * event carries the note: they only say «ask again», for the reminder, the list and the pipeline.
+ */
+export function refreshOrganizer(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: organizerKeys.root });
+  void queryClient.invalidateQueries({ queryKey: organizerKeys.pending });
+}
 
 /**
  * Catch up with what happened while the socket was down or the app in the background (MOB-06 D8):
@@ -50,17 +59,22 @@ export function useRealtime(enabled: boolean, options: () => RealtimeOptions = d
     // MOB-10 D6: an assignment or a bell notification (both only to this user's room) refresh the bell.
     socket.on('conversation:assigned', () => invalidateNotifications(queryClient));
     socket.on('notification:new', () => invalidateNotifications(queryClient));
+    socket.on('pendiente:vencido', () => refreshOrganizer(queryClient));
+    socket.on('pendiente:updated', () => refreshOrganizer(queryClient));
     // The first connection follows the initial fetch; only a REconnection may have missed events.
     socket.on('connect', () => {
       if (connectedBefore) {
         refreshInbox(queryClient);
         invalidateNotifications(queryClient);
+        void queryClient.invalidateQueries({ queryKey: organizerKeys.active });
       }
       connectedBefore = true;
     });
     const appState = AppState.addEventListener('change', (status) => {
       if (status !== 'active') return;
       refreshInbox(queryClient);
+      // MOB-13: what fell due while in the background shows on return.
+      void queryClient.invalidateQueries({ queryKey: organizerKeys.active });
       if (!socket.connected) socket.connect();
     });
 

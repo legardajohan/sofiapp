@@ -1,12 +1,7 @@
 import type { ReactElement } from 'react';
-import { ComingSoon } from '@/components/coming-soon';
-import { TabScreen } from '@/components/tab-screen';
+import { OrganizerScreen } from '@/organizer/organizer-screen';
 
-// MOB-13 replaces this screen.
+// MOB-13: replaces MOB-10's placeholder.
 export default function Organizer(): ReactElement {
-  return (
-    <TabScreen title="Organizador">
-      <ComingSoon what="tu Organizador" />
-    </TabScreen>
-  );
+  return <OrganizerScreen />;
 }
