@@ -5,6 +5,8 @@ import { useActivityHeartbeat } from '@/activity/use-activity-heartbeat';
 import { startSendQueue } from '@/inbox/composer/send-runner';
 import { ForegroundBanner } from '@/notifications/foreground-banner';
 import { usePushSession } from '@/notifications/use-push-handlers';
+import { ManagePendingSheets } from '@/organizer/manage-pending-sheets';
+import { ReminderDock } from '@/organizer/reminder-dock';
 import { useRealtime } from '@/realtime/use-realtime';
 import { useSessionStore } from '@/session/session.store';
 
@@ -42,6 +44,8 @@ export default function AppLayout(): ReactElement {
           {/* MOB-12: the contact card and its edit form, above the thread. */}
           <Stack.Screen name="contacts/[id]/index" options={{ ...HEADER, title: 'Ficha del contacto' }} />
           <Stack.Screen name="contacts/[id]/edit" options={{ ...HEADER, title: 'Editar datos' }} />
+          {/* MOB-13: a pending task, from the Organizer, the in-app reminder or a push. */}
+          <Stack.Screen name="organizer/[id]" options={{ ...HEADER, title: 'Pendiente' }} />
           <Stack.Screen name="notifications" options={{ ...HEADER, title: 'Notificaciones' }} />
           <Stack.Screen name="settings/index" options={{ ...HEADER, title: 'Ajustes' }} />
           <Stack.Screen name="settings/password" options={{ ...HEADER, title: 'Cambiar mi contraseña' }} />
@@ -54,6 +58,9 @@ export default function AppLayout(): ReactElement {
           <Stack.Screen name="assistant-reports" options={{ ...HEADER, title: 'Reportes del asistente' }} />
         </Stack.Protected>
       </Stack>
+      {/* MOB-13 D8: the in-app reminder and the sheets it (and the Organizer) opens. */}
+      {signedIn ? <ReminderDock /> : null}
+      {signedIn ? <ManagePendingSheets /> : null}
       {signedIn ? <ForegroundBanner /> : null}
     </View>
   );

@@ -91,3 +91,39 @@ describe('contact card data (MOB-12)', () => {
     expect(JSON.stringify(clean)).not.toMatch(/laura|1020304050|Llamar|matrícula/);
   });
 });
+
+// MOB-13 D12: nothing of a pending task (its text, the reasons, the comment) reaches Sentry.
+describe('pending task data (MOB-13)', () => {
+  it('drops the close and postpone bodies and the pending text', () => {
+    const event = {
+      type: undefined,
+      message: 'close failed',
+      request: {
+        method: 'POST',
+        url: 'https://api.test/api/organizador/pendientes/64b0f3a2c9e1d4b7a8f0e2c1/cerrar?tz=America/Bogota',
+        data: '{"otro":{"texto":"Prefiere correo"},"comentario":"Volver a escribir en enero"}',
+      },
+      extra: { descripcion: 'Llamar para confirmar la matrícula', motivo: 'Pidió el lunes' },
+      breadcrumbs: [
+        {
+          category: 'xhr',
+          data: {
+            method: 'POST',
+            url: 'https://api.test/api/organizador/pendientes/64b0f3a2c9e1d4b7a8f0e2c1/posponer',
+            status_code: 409,
+            request_body: '{"motivo":"Pidió el lunes","nuevoDia":"2026-12-21"}',
+          },
+        },
+      ],
+    } as unknown as ErrorEvent;
+
+    const clean = scrubEvent(event);
+
+    expect(clean.request).toEqual({
+      method: 'POST',
+      url: 'https://api.test/api/organizador/pendientes/64b0f3a2c9e1d4b7a8f0e2c1/cerrar',
+    });
+    expect(clean.extra).toBeUndefined();
+    expect(JSON.stringify(clean)).not.toMatch(/Prefiere|enero|matrícula|lunes/);
+  });
+});

@@ -9,6 +9,7 @@ import {
   createDevicesApi,
   createInboxApi,
   createNotificationsApi,
+  createOrganizerApi,
   createSendWindowApi,
   createXhrUpload,
   type AccessEvent,
@@ -63,3 +64,5 @@ export const activityApi = createActivityApi(transport);
 export const sendWindowApi = createSendWindowApi(transport);
 /** MOB-12: contact card, AI extraction and summary, notes and the catalogs. */
 export const contactsApi = createContactsApi(transport, { timeZone: deviceTimeZone });
+/** MOB-13: the Organizer of pending tasks; postponing sends the device zone. */
+export const organizerApi = createOrganizerApi(transport, { timeZone: deviceTimeZone });
