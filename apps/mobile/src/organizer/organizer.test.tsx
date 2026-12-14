@@ -153,9 +153,11 @@ describe('Organizer list', () => {
 
   it('turns reminders off optimistically', async () => {
     await renderWithSheets(<OrganizerScreen />);
-    const toggle = await screen.findByTestId('organizer-switch');
-    await waitFor(() => expect(toggle.props.accessibilityState.checked).toBe(true));
-    await fireEvent.press(toggle);
+    // «On» is also the default while the preference loads, but the switch stays disabled until it
+    // arrives: wait for it to be usable, or the press is ignored on a slow runner (CI).
+    await waitFor(() => expect(screen.getByTestId('organizer-switch')).toBeEnabled());
+    expect(screen.getByTestId('organizer-switch').props.accessibilityState.checked).toBe(true);
+    await fireEvent.press(screen.getByTestId('organizer-switch'));
     await waitFor(() => expect(api.setPreference).toHaveBeenCalledWith(false));
     expect(await screen.findByText('Apagados: no recibirás avisos.')).toBeTruthy();
   });
