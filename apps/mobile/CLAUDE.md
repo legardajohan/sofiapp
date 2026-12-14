@@ -21,7 +21,9 @@ completa, extracción y resumen con IA, y notas que pueden ser pendientes con fe
 switch), recordatorio en la app y push `pendiente.due`. **MOB-16**: Campañas (lista con estado y
 progreso, detalle con audiencia, métricas y actividad diaria; pausar, reanudar, cancelar y
 reprogramar). **MOB-17**: Reportes (productividad, escalamiento, productos y horas pico) con el periodo
-de la web, la zona del teléfono y los valores de cada gráfico en texto.
+de la web, la zona del teléfono y los valores de cada gráfico en texto. **MOB-18**: Usuarios (lista
+por rol con cupo, acciones por fila según el backend, rol, contraseña, desactivar, reactivar, eliminar
+con resolución de conversaciones y equipo, formulario a pantalla completa y solicitudes de borrado).
 
 ## 1. Qué es y para quién
 
@@ -346,6 +348,25 @@ módulos de «Más») se apila encima desde la pila de `app/(app)/_layout.tsx`, 
 - **Tamaño:** `/api/reports` responde con gzip (un año de tiempo activo por día pasa de 600 KB);
   medición en `docs/specs/MOB-17-reportes/plan.md`.
 
+**Usuarios (MOB-18).** Gestión del equipo; la matriz de permisos es del backend.
+
+- **Lo compartido:** la subruta `@sofiapp/shared/users` (`ManagedUserDTO` con `acciones`,
+  `SeatUsageDTO`, filtros, los esquemas Zod de los cuerpos que compone el backend y el cuerpo del 409).
+  En `@sofiapp/core`, `users` (`seatLabel`, `isSeatFull`, `seatLimitMessage`, `userSectionsByRole`,
+  `rowActions`, `coordinatorScopeFilter`, `retireNeeds`, `flowsNotice`). En `@sofiapp/api-client`,
+  `createUsersApi`, `usersKeys` (todo bajo `['users']`, como los selectores de la bandeja),
+  `createUsersHooks` y `userDependenciesFromError`. La web usa lo mismo.
+- **Rutas:** `app/(app)/users/index.tsx` (lista), `users/new.tsx` y `users/[id]/edit.tsx`, con cabecera
+  nativa, desde «Más» (`USER_MANAGEMENT_ROLES`) y desde el push de solicitud de borrado. El coordinador
+  ve «Mi equipo». Sin rol, o ante un 403, «La gestión de usuarios no está disponible para tu rol».
+- **Pantallas** en `src/users/`: `users-screen.tsx` (cupo, solicitudes, búsqueda, chips de estado y de
+  alcance del coordinador, secciones por rol, cuatro estados), `user-actions-sheet.tsx` (las opciones
+  salen **solo** de `acciones` vía `rowActions`; «Cambiar rol» se oculta si quien mira solo puede dar un
+  rol), `role-sheet.tsx`, `password-sheet.tsx`, `retire-flow.tsx` (diálogo destructivo y, ante el 409,
+  hoja con `resolution.tsx`), `deletion-requests.tsx` y `form/user-form-screen.tsx`.
+- **Sin dinero:** el cupo nunca dice «plan»; `mobileErrorMessage` traduce el 429 con `metric`
+  `usuarios`/`administradores` a un texto que solo dice cómo liberar un puesto.
+
 **Media.** Las URL firmadas caducan a la hora y no hay endpoint para volver a firmarlas: una imagen que
 no carga vuelve a pedir la página del hilo (como mucho una vez por minuto). El video se reproduce en
 el visor a pantalla completa, nunca dentro de la lista.
@@ -418,7 +439,7 @@ español, de «tú».
 | `pnpm --filter @sofiapp/mobile brand` | Regenera `src/brand/lockup-art.generated.ts` desde el lockup de la web |
 
 Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E): `apps/mobile/.maestro/` (MOB-05:
-`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`; MOB-13: `close-pending.yaml`; MOB-16: `campaign-control.yaml`; MOB-17: `reports.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
+`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`; MOB-13: `close-pending.yaml`; MOB-16: `campaign-control.yaml`; MOB-17: `reports.yaml`; MOB-18: `users.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
 
 **Dev build, no Expo Go.** Hace falta Android Studio con un emulador (o un teléfono con depuración
 USB) y JDK 17 para `android`; iOS se compila en la nube con

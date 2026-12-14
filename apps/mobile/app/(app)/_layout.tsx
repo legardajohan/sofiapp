@@ -60,7 +60,9 @@ export default function AppLayout(): ReactElement {
           <Stack.Screen name="reports/handoff-rate" options={{ ...HEADER, title: 'Escalamiento' }} />
           <Stack.Screen name="reports/top-products" options={{ ...HEADER, title: 'Productos' }} />
           <Stack.Screen name="reports/peak-hours" options={{ ...HEADER, title: 'Horas pico' }} />
-          <Stack.Screen name="users" options={{ ...HEADER, title: 'Usuarios' }} />
+          <Stack.Screen name="users/index" options={{ ...HEADER, title: 'Usuarios' }} />
+          <Stack.Screen name="users/new" options={{ ...HEADER, title: 'Nuevo usuario' }} />
+          <Stack.Screen name="users/[id]/edit" options={{ ...HEADER, title: 'Editar usuario' }} />
           <Stack.Screen name="assistant-reports" options={{ ...HEADER, title: 'Reportes del asistente' }} />
         </Stack.Protected>
       </Stack>
