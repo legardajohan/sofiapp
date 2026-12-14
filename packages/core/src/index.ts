@@ -72,3 +72,24 @@ export {
   reminderMoment,
   remindersCountLabel,
 } from './organizer.js';
+// MOB-16: campaign follow-up and control.
+export {
+  AUDIENCE_RANGE_LABEL,
+  CAMPAIGN_STATUS_LABEL,
+  describeAudience,
+  formatResolvedRange,
+  MEASUREMENT_START,
+  RECIPIENT_STATUS_LABEL,
+  SCHEDULE_MIN_LEAD_MS,
+  campaignActions,
+  campaignProgress,
+  DEFAULT_CONVERSION_DAYS,
+  formatCount,
+  formatRate,
+  hasResults,
+  isBeforeMeasurement,
+  liveResults,
+  percentage,
+  type CampaignActions,
+  type CampaignProgress,
+} from './campaigns.js';

@@ -34,6 +34,11 @@
       "import": "./dist/contacts/index.js",
       "default": "./dist/contacts/index.js"
     },
+    "./campaigns": {
+      "types": "./dist/campaigns/index.d.ts",
+      "import": "./dist/campaigns/index.js",
+      "default": "./dist/campaigns/index.js"
+    },
     "./organizer": {
       "types": "./dist/organizer/index.d.ts",
       "import": "./dist/organizer/index.js",

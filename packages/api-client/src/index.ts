@@ -91,3 +91,18 @@ export {
   ACTIVE_REMINDERS_REFRESH_MS,
 } from './organizer.hooks.js';
 export type { OrganizerHooks, PendingAction } from './organizer.hooks.js';
+// MOB-16: campaigns, follow-up and control.
+export {
+  CAMPAIGNS_PAGE_SIZE,
+  createCampaignsApi,
+  scheduleOpeningFromError,
+} from './campaigns.api.js';
+export type { CampaignListParams, CampaignsApi, CampaignsApiOptions, RescheduleChanges } from './campaigns.api.js';
+export { campaignsKeys } from './campaigns.keys.js';
+export {
+  applyCampaignProgress,
+  CAMPAIGN_METRICS_REFRESH_MS,
+  createCampaignsHooks,
+  onCampaignChanged,
+} from './campaigns.hooks.js';
+export type { CampaignsHooks } from './campaigns.hooks.js';
