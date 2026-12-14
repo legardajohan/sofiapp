@@ -1,6 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiErrorMessage } from '@sofiapp/api-client';
-import axios from 'axios';
+import { apiErrorMessage, userDependenciesFromError, usersKeys } from '@sofiapp/api-client';
 import { toast } from 'sonner';
 import {
   changeOwnPassword,
@@ -27,10 +26,6 @@ import type {
 
 /** Mensaje del backend si lo hay: "Ya existe un usuario con ese email" dice más que un genérico. */
 export function motivoError(error: unknown, fallback: string): string {
-  // Axios for the features still on `apiClient`; `ApiError` for auth and session (MOB-03).
-  if (axios.isAxiosError(error) && typeof error.response?.data?.message === 'string') {
-    return error.response.data.message;
-  }
   return apiErrorMessage(error, fallback);
 }
 
@@ -39,14 +34,12 @@ export function motivoError(error: unknown, fallback: string): string {
  * conversaciones y su equipo antes de desactivarlo o de cambiarle el rol.
  */
 export function dependenciasDe(error: unknown): DependenciasUsuario | null {
-  if (!axios.isAxiosError(error) || error.response?.status !== 409) return null;
-  const data = error.response.data as Partial<DependenciasUsuario> | undefined;
-  return data?.code === 'USER_HAS_DEPENDENCIES' ? (data as DependenciasUsuario) : null;
+  return userDependenciesFromError(error);
 }
 
 export function useManageUsers(filters: ManageUsersFilters, enabled = true) {
   return useQuery<UserDTO[]>({
-    queryKey: ['users', 'manage', filters],
+    queryKey: usersKeys.manage(filters),
     queryFn: () => fetchManageUsers(filters),
     enabled,
     // Escribir en el buscador no debe vaciar la tabla entre una tecla y otra.
@@ -57,7 +50,7 @@ export function useManageUsers(filters: ManageUsersFilters, enabled = true) {
 /** `['users']` cubre la tabla de gestión y el selector de asignación de la bandeja. */
 function useInvalidarUsuarios(): () => void {
   const qc = useQueryClient();
-  return () => void qc.invalidateQueries({ queryKey: ['users'] });
+  return () => void qc.invalidateQueries({ queryKey: usersKeys.root });
 }
 
 export function useCreateUser() {
@@ -133,7 +126,7 @@ export function useDeleteUser() {
 
 export function useCupoUsuarios(enabled = true) {
   return useQuery<CupoUsuarios>({
-    queryKey: ['users', 'cupo'],
+    queryKey: usersKeys.seats,
     queryFn: fetchCupoUsuarios,
     enabled,
   });
@@ -159,7 +152,7 @@ export function useResetUserPassword() {
 /** MOB-05: pending deletion requests. Under `['users']`, so deleting a user refreshes them too. */
 export function useDeletionRequests(enabled: boolean) {
   return useQuery({
-    queryKey: ['users', 'deletion-requests'],
+    queryKey: usersKeys.deletionRequests,
     queryFn: fetchDeletionRequests,
     enabled,
   });
