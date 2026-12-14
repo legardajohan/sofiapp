@@ -39,6 +39,11 @@
       "import": "./dist/campaigns/index.js",
       "default": "./dist/campaigns/index.js"
     },
+    "./reports": {
+      "types": "./dist/reports/index.d.ts",
+      "import": "./dist/reports/index.js",
+      "default": "./dist/reports/index.js"
+    },
     "./organizer": {
       "types": "./dist/organizer/index.d.ts",
       "import": "./dist/organizer/index.js",
