@@ -282,6 +282,24 @@ export async function listActivos(
   return { items: await hidratarPendientes(tenantId, notas, now), total };
 }
 
+/**
+ * MOB-13: one pending task, as the list paints it. The mobile app opens it from a push that only
+ * carries its id. Another tenant's note, or a note that is not pending, is a 404.
+ */
+export async function getPendiente(
+  tenantId: TenantId,
+  notaId: string,
+  now: Date = new Date(),
+): Promise<IOrganizadorPendienteResponse> {
+  const nota = await findOneScoped(ContactNote, tenantId, { _id: oid(notaId), pendiente: true }).lean<
+    IContactNoteLean | null
+  >();
+  if (!nota) throw new AppError('Pendiente no encontrado.', 404);
+  const [item] = await hidratarPendientes(tenantId, [nota], now);
+  if (!item) throw new AppError('Pendiente no encontrado.', 404);
+  return item;
+}
+
 export async function historialPendiente(
   tenantId: TenantId,
   notaId: string,

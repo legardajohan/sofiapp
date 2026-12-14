@@ -69,6 +69,7 @@ describe('HU-PDF-02 — rutas del Organizador', () => {
         '/api/organizador/conteos',
         '/api/organizador/activos',
         '/api/organizador/historial',
+        `/api/organizador/pendientes/${nota}`,
         `/api/organizador/pendientes/${nota}/historial`,
         '/api/organizador/motivos-cierre',
       ]) {
@@ -97,6 +98,15 @@ describe('HU-PDF-02 — rutas del Organizador', () => {
     });
     expect(put.status).toBe(200);
     expect((await get(t, '/api/organizador/preferencias')).body).toEqual({ activo: false });
+  });
+
+  it('MOB-13 — GET /pendientes/:id devuelve el pendiente; otro id o un id inválido no', async () => {
+    const t = token(tenant, ana);
+    const res = await get(t, `/api/organizador/pendientes/${nota}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ id: nota, descripcion: 'Llamar', estado: 'vencido', version });
+    expect((await get(t, '/api/organizador/pendientes/64b000000000000000000000')).status).toBe(404);
+    expect((await get(t, '/api/organizador/pendientes/no-es-un-id')).status).toBe(400);
   });
 
   it('activos devuelve el vencido del usuario', async () => {

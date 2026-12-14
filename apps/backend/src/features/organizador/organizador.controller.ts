@@ -3,6 +3,7 @@ import {
   cerrarConMotivo,
   conteosOrganizador,
   crearMotivo,
+  getPendiente,
   getPreferencia,
   historialPendiente,
   listActividad,
@@ -48,6 +49,11 @@ export const conteosController: RequestHandler = async (req, res) => {
 export const activosController: RequestHandler = async (req, res) => {
   const tenantId = req.user!.tenantId!.toString();
   res.status(200).json(await listActivos(tenantId, req.user!.sub));
+};
+
+export const getPendienteController: RequestHandler = async (req, res) => {
+  const tenantId = req.user!.tenantId!.toString();
+  res.status(200).json(await getPendiente(tenantId, req.params['id'] as string));
 };
 
 export const historialPendienteController: RequestHandler = async (req, res) => {

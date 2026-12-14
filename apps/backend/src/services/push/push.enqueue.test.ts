@@ -8,7 +8,7 @@ vi.mock('../../config/queues.js', () => ({
   pushQueue: { add: mockAdd },
 }));
 
-const { enqueuePush, MESSAGE_PUSH_DEDUP_MS } = await import('./push.enqueue.js');
+const { enqueuePush, dueReminderJobId, MESSAGE_PUSH_DEDUP_MS } = await import('./push.enqueue.js');
 
 beforeEach(() => {
   mockAdd.mockReset();
@@ -31,6 +31,21 @@ describe('enqueuePush', () => {
     enqueuePush('t1', 'u1', { type: 'conversation.assigned', conversationId: 'c1' });
     const opts = mockAdd.mock.calls[0]?.[2] as Record<string, unknown>;
     expect(opts).not.toHaveProperty('deduplication');
+  });
+
+  it('MOB-13 — a due reminder gets a deterministic job id per tenant, pending task and instant', () => {
+    mockAdd.mockResolvedValue(undefined);
+    const dueAt = new Date('2026-12-14T15:00:00.000Z');
+    enqueuePush('t1', 'u1', { type: 'pendiente.due', pendienteId: 'n1' }, { dueAt });
+
+    expect(mockAdd).toHaveBeenCalledWith(
+      'send',
+      { tenantId: 't1', userId: 'u1', payload: { type: 'pendiente.due', pendienteId: 'n1' } },
+      expect.objectContaining({ attempts: 3, jobId: `due-t1-n1-${dueAt.getTime()}` }),
+    );
+    const opts = mockAdd.mock.calls[0]?.[2] as { jobId: string };
+    expect(opts.jobId).not.toContain(':');
+    expect(dueReminderJobId('t1', 'n1', dueAt)).toBe(opts.jobId);
   });
 
   it('does not throw when the queue rejects or throws', () => {

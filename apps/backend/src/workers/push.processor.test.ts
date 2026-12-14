@@ -115,6 +115,35 @@ describe('processPushSendJob', () => {
     expect(provider.send).not.toHaveBeenCalled();
   });
 
+  it('MOB-13 — a due reminder of a tenant that is not enabled reads no token and sends nothing', async () => {
+    for (const kind of ['suspended', 'no-plan'] as const) {
+      const tenantId = await tenant(kind);
+      const userId = new Types.ObjectId().toString();
+      await device(tenantId, userId);
+      const provider = fakeProvider();
+      const pendienteId = new Types.ObjectId().toString();
+
+      await processPushSendJob({ tenantId, userId, payload: { type: 'pendiente.due', pendienteId } }, provider, vi.fn());
+      expect(provider.send).not.toHaveBeenCalled();
+    }
+  });
+
+  it('MOB-13 — a due reminder reaches only the devices of its own tenant', async () => {
+    const tenantA = await tenant();
+    const tenantB = await tenant();
+    const userId = new Types.ObjectId().toString();
+    const tokenA = await device(tenantA, userId);
+    await device(tenantB, userId);
+    const provider = fakeProvider();
+    const pendienteId = new Types.ObjectId().toString();
+
+    await processPushSendJob({ tenantId: tenantA, userId, payload: { type: 'pendiente.due', pendienteId } }, provider, vi.fn());
+
+    const [tokens, payload] = provider.send.mock.calls[0] as [string[], Record<string, unknown>];
+    expect(tokens).toEqual([tokenA]);
+    expect(payload).toEqual({ type: 'pendiente.due', pendienteId, badge: 0 });
+  });
+
   it('a tenant without a current plan gets no push (ADR 0025 §2)', async () => {
     const tenantId = await tenant('no-plan');
     const userId = new Types.ObjectId().toString();
