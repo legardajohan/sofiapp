@@ -2,6 +2,7 @@ import {
   createConversationActionsApi,
   createConversationActionsHooks,
   createContactsApi,
+  createOrganizerApi,
   createInboxApi,
   createInboxHooks,
   createSendWindowApi,
@@ -10,6 +11,7 @@ import {
   type ConversationActionsHooks,
   type InboxApi,
   type InboxHooks,
+  type OrganizerApi,
   type SendWindowApi,
 } from '@sofiapp/api-client';
 import { deviceTimeZone } from '@sofiapp/core';
@@ -26,3 +28,5 @@ export const sendWindowApi: SendWindowApi = createSendWindowApi(webTransport);
 export const conversationActionsHooks: ConversationActionsHooks = createConversationActionsHooks(conversationActionsApi);
 /** MOB-12: contact card, AI extraction and summary, notes and the catalogs' reads. */
 export const contactsApi: ContactsApi = createContactsApi(webTransport, { timeZone: deviceTimeZone });
+/** MOB-13: the Organizer of pending tasks, the same calls the mobile app makes. */
+export const organizerApi: OrganizerApi = createOrganizerApi(webTransport, { timeZone: deviceTimeZone });
