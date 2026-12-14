@@ -112,3 +112,15 @@ export type { ReportsApi, ReportsApiOptions } from './reports.api.js';
 export { reportsKeys } from './reports.keys.js';
 export { createReportsHooks, REPORTS_STALE_MS } from './reports.hooks.js';
 export type { ReportQueryOptions, ReportsHooks } from './reports.hooks.js';
+// MOB-18: users management and account deletion requests.
+export { createUsersApi, userDependenciesFromError } from './users.api.js';
+export type { UsersApi } from './users.api.js';
+export { usersKeys } from './users.keys.js';
+export { createUsersHooks, onUsersChanged } from './users.hooks.js';
+export type {
+  RemoveUserVariables,
+  ResetPasswordVariables,
+  SetUserStateVariables,
+  UpdateUserVariables,
+  UsersHooks,
+} from './users.hooks.js';
