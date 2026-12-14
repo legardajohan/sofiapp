@@ -20,14 +20,15 @@ completa, extracción y resumen con IA, y notas que pueden ser pendientes con fe
 **MOB-13**: Organizador (pendientes por estado, filtros, historial, cerrar, posponer, reabrir y
 switch), recordatorio en la app y push `pendiente.due`. **MOB-16**: Campañas (lista con estado y
 progreso, detalle con audiencia, métricas y actividad diaria; pausar, reanudar, cancelar y
-reprogramar).
+reprogramar). **MOB-17**: Reportes (productividad, escalamiento, productos y horas pico) con el periodo
+de la web, la zona del teléfono y los valores de cada gráfico en texto.
 
 ## 1. Qué es y para quién
 
 App nativa (React Native + Expo) para atender la bandeja de WhatsApp desde el celular. La usan
 **todos los roles de empresa** (administrador, coordinador y asesor; ADR 0027 D9). El superadmin no
-entra. La administración del tenant, la facturación, el editor de flujos, crear campañas y los reportes
-completos quedan solo en la web.
+entra. La administración del tenant, la facturación, el editor de flujos y crear campañas quedan solo
+en la web.
 
 ## 2. Diseño (equivalente móvil de la regla 7)
 
@@ -319,6 +320,32 @@ módulos de «Más») se apila encima desde la pila de `app/(app)/_layout.tsx`, 
   campaña sigue viva.
 - **Sin dinero:** nunca se muestra `presupuesto` (tier, calidad o límite diario de Meta), costos ni cupos.
 
+**Reportes (MOB-17).** Los cuatro de la web, en lectura.
+
+- **Lo compartido:** la subruta `@sofiapp/shared/reports` (DTOs, params, `GRANULARITIES`,
+  `TOP_OPTIONS`). En `@sofiapp/core`, `reports` (periodo: `rangeForPreset`, `effectiveRange`,
+  `PERIOD_LABEL`; formatos: `formatActiveTime`, `formatHourSlot`, `formatDayLong`…; productividad:
+  `sortAdvisorRows`, `rowInFilter`, `advisorTotals`, `sectionsByRole`, `rowsForRole`; tiempo activo:
+  `buildActivitySeries`, `activityPoints`; `topProductRows`, `repeatedHandoffs`, `dailyAverage`). En
+  `@sofiapp/api-client`, `createReportsApi` (actividad y horas pico mandan la zona del teléfono),
+  `reportsKeys` y `createReportsHooks` (sin reintento ante 403). La web usa lo mismo.
+- **Rutas:** `app/(app)/reports/index.tsx` (los cuatro) y `advisors`, `handoff-rate`, `top-products`,
+  `peak-hours` (slugs de la web), con cabecera nativa, desde «Más» (`REPORTS_ROLES`). Sin rol, o ante
+  un 403, «Los reportes no están disponibles para tu rol».
+- **Pantallas** en `src/reports/`: `report-screen.tsx` (periodo, cuatro estados, pull to refresh),
+  `period.store.ts` (un periodo para los cuatro, en memoria), `period-filter.tsx` (chips y
+  personalizado con `DayField`; un rango invertido se avisa y no se manda), `role-filter.tsx` (rol o
+  equipo y luego persona, en `Sheet`), `kpi-grid.tsx`, `hbars.tsx` (barras horizontales con vistas),
+  `chart-values.tsx` y las cuatro carpetas de reporte. Productividad tiene los tres filtros de la web:
+  indicadores y barras (`grupo` al API), tiempo activo (`grupo` al API, persona resaltada) y detalle en
+  tarjetas (filtro local, orden en hoja).
+- **Gráficos:** `react-native-gifted-charts` (simulado en `jest.setup.js`) con `chart1…chart5` de
+  `useChartColors()`, en orden fijo; «Otros» y «Resto» en tinta neutra. Cada gráfico queda oculto para
+  el lector (`ChartFrame`) y sus valores van en texto (`ChartValues`, `HBars`). En los tests, el
+  gráfico se busca con `includeHiddenElements: true`.
+- **Tamaño:** `/api/reports` responde con gzip (un año de tiempo activo por día pasa de 600 KB);
+  medición en `docs/specs/MOB-17-reportes/plan.md`.
+
 **Media.** Las URL firmadas caducan a la hora y no hay endpoint para volver a firmarlas: una imagen que
 no carga vuelve a pedir la página del hilo (como mucho una vez por minuto). El video se reproduce en
 el visor a pantalla completa, nunca dentro de la lista.
@@ -391,7 +418,7 @@ español, de «tú».
 | `pnpm --filter @sofiapp/mobile brand` | Regenera `src/brand/lockup-art.generated.ts` desde el lockup de la web |
 
 Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E): `apps/mobile/.maestro/` (MOB-05:
-`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`; MOB-13: `close-pending.yaml`; MOB-16: `campaign-control.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
+`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`; MOB-13: `close-pending.yaml`; MOB-16: `campaign-control.yaml`; MOB-17: `reports.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
 
 **Dev build, no Expo Go.** Hace falta Android Studio con un emulador (o un teléfono con depuración
 USB) y JDK 17 para `android`; iOS se compila en la nube con

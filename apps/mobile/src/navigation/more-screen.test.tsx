@@ -58,6 +58,14 @@ describe('MoreScreen', () => {
     expect(mockPush).toHaveBeenCalledWith('/campaigns');
   });
 
+  // MOB-17 criterion 7: Reportes follows REPORTS_ROLES (every company role today).
+  it.each<CompanyRole>(['administrador', 'coordinador', 'asesor'])('shows Reportes to the %s', async (role) => {
+    signIn(role);
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Reportes'));
+    expect(mockPush).toHaveBeenCalledWith('/reports');
+  });
+
   it('opens the screen of an entry', async () => {
     signIn('asesor');
     await renderScreen();

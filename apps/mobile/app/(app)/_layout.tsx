@@ -55,7 +55,11 @@ export default function AppLayout(): ReactElement {
           <Stack.Screen name="campaigns/index" options={{ ...HEADER, title: 'Campañas' }} />
           {/* MOB-16: one campaign, with its progress, results and controls. */}
           <Stack.Screen name="campaigns/[id]" options={{ ...HEADER, title: 'Campaña' }} />
-          <Stack.Screen name="reports" options={{ ...HEADER, title: 'Reportes' }} />
+          <Stack.Screen name="reports/index" options={{ ...HEADER, title: 'Reportes' }} />
+          <Stack.Screen name="reports/advisors" options={{ ...HEADER, title: 'Productividad' }} />
+          <Stack.Screen name="reports/handoff-rate" options={{ ...HEADER, title: 'Escalamiento' }} />
+          <Stack.Screen name="reports/top-products" options={{ ...HEADER, title: 'Productos' }} />
+          <Stack.Screen name="reports/peak-hours" options={{ ...HEADER, title: 'Horas pico' }} />
           <Stack.Screen name="users" options={{ ...HEADER, title: 'Usuarios' }} />
           <Stack.Screen name="assistant-reports" options={{ ...HEADER, title: 'Reportes del asistente' }} />
         </Stack.Protected>

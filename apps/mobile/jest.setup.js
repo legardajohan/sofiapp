@@ -171,3 +171,11 @@ jest.mock('@expo/ui/community/datetime-picker', () => {
   const DateTimePicker = (props) => <View testID={props.testID ?? 'datetime-picker'} {...props} />;
   return { __esModule: true, default: DateTimePicker };
 });
+
+// MOB-17: report charts. Plain views: the tests read the values listed as text next to each chart.
+jest.mock('react-native-gifted-charts', () => {
+  const { View } = require('react-native');
+  const BarChart = (props) => <View testID={props.testID ?? 'bar-chart'} />;
+  const PieChart = (props) => <View testID={props.testID ?? 'pie-chart'} />;
+  return { __esModule: true, BarChart, PieChart };
+});
