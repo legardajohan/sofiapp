@@ -29,6 +29,24 @@ const DESCRIPTION: Record<Granularity, string> = {
   mes: 'Horas con SofiApp abierto y en uso, por mes',
 };
 
+export interface ActivityStack {
+  value: number;
+  color: string;
+  marginBottom: number;
+}
+
+/**
+ * One bar's stacks, in hours. Empty segments are dropped, but a period with no activity keeps a
+ * single zero-height stack: gifted-charts reads `stacks[0]` and crashes on an empty array.
+ */
+export function activityStacks(segments: { seconds: number; color: string }[], gap: number): ActivityStack[] {
+  const stacks = segments
+    .map((s) => ({ value: s.seconds / 3600, color: s.color, marginBottom: gap }))
+    .filter((st) => st.value > 0);
+  const first = segments[0];
+  return stacks.length > 0 || !first ? stacks : [{ value: 0, color: first.color, marginBottom: 0 }];
+}
+
 function periodLabel(period: string, g: Granularity): string {
   if (g === 'mes') return formatMonth(period);
   return g === 'semana' ? `Semana del ${formatDayShort(period)}` : formatDayShort(period);
@@ -82,9 +100,10 @@ export function AdvisorActivity({ activity, loading, granularity, onGranularity,
               <BarChart
                 stackData={points.map((p) => ({
                   label: granularity === 'mes' ? formatMonth(p.periodo) : formatDayShort(p.periodo),
-                  stacks: series
-                    .map((s) => ({ value: (p.values[s.key] ?? 0) / 3600, color: colorOf(s.color), marginBottom: several ? 2 : 0 }))
-                    .filter((st) => st.value > 0),
+                  stacks: activityStacks(
+                    series.map((s) => ({ seconds: p.values[s.key] ?? 0, color: colorOf(s.color) })),
+                    several ? 2 : 0,
+                  ),
                 }))}
                 width={width - 40}
                 height={180}
