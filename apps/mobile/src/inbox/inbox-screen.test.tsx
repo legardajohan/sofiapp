@@ -83,23 +83,41 @@ describe('InboxScreen', () => {
     expect(mockPush).toHaveBeenCalledWith('/conversations/c1');
   });
 
-  it('choosing a status in the sheet changes the query; «Limpiar filtros» on an empty result resets it', async () => {
+  it('choosing a status applies at once; the chip shows it and the clear line resets it (MOB-20 D3)', async () => {
     signIn('administrador');
     api.listConversations.mockImplementation(async (filters) =>
       filters.estado ? page([]) : page([conversation()]),
     );
     await renderScreen();
     await screen.findByText('Laura Gómez');
+    // No filter on: no result line.
+    expect(screen.queryByTestId('inbox-filters-clear')).toBeNull();
 
-    await fireEvent.press(screen.getByLabelText('Filtros: Todas'));
+    await fireEvent.press(screen.getByLabelText('Estado: todos'));
     await fireEvent.press(screen.getByLabelText('Pago pendiente'));
-    await fireEvent.press(screen.getByText('Ver conversaciones'));
 
     expect(await screen.findByText('Nada con estos filtros')).toBeTruthy();
     expect(api.listConversations).toHaveBeenLastCalledWith({ filtro: 'todos', estado: 'pago_pendiente' }, 1);
+    expect(screen.getByText('Estado: Pago pendiente')).toBeTruthy();
+    expect(await screen.findByText('0 conversaciones')).toBeTruthy();
 
-    await fireEvent.press(screen.getByText('Limpiar filtros'));
+    await fireEvent.press(screen.getByTestId('inbox-filters-clear'));
     expect(await screen.findByText('Laura Gómez')).toBeTruthy();
+    expect(screen.getByText('Estado')).toBeTruthy();
+  });
+
+  it('the tag chip names the chosen tag', async () => {
+    signIn('administrador');
+    api.listConversations.mockResolvedValue(page([conversation()]));
+    await renderScreen();
+    await screen.findByText('Laura Gómez');
+
+    await fireEvent.press(screen.getByLabelText('Etiqueta: todas'));
+    await fireEvent.press(await screen.findByLabelText('VIP'));
+
+    expect(api.listConversations).toHaveBeenLastCalledWith({ filtro: 'todos', etiqueta: 'tag1' }, 1);
+    expect(await screen.findByText('Etiqueta: VIP')).toBeTruthy();
+    expect(await screen.findByText('1 conversación')).toBeTruthy();
   });
 
   it('«Sofi activa» lists only conversations with Sofi on (MOB-11 criterion 4)', async () => {
@@ -110,12 +128,24 @@ describe('InboxScreen', () => {
     await renderScreen();
     await screen.findByText('Laura Gómez');
 
-    await fireEvent.press(screen.getByLabelText('Filtros: Todas'));
+    await fireEvent.press(screen.getByLabelText('Vista: Todas'));
     await fireEvent.press(screen.getByLabelText('Sofi activa'));
-    await fireEvent.press(screen.getByText('Ver conversaciones'));
 
     expect(await screen.findByText('Pedro Ruiz')).toBeTruthy();
     expect(api.listConversations).toHaveBeenLastCalledWith({ filtro: 'sofi' }, 1);
+  });
+
+  it('tapping the view already chosen closes the picker', async () => {
+    signIn('administrador');
+    api.listConversations.mockResolvedValue(page([conversation()]));
+    await renderScreen();
+    await screen.findByText('Laura Gómez');
+
+    await fireEvent.press(screen.getByLabelText('Vista: Todas'));
+    expect(screen.getByTestId('inbox-filter-option-sofi')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('inbox-filter-option-todos'));
+    expect(screen.queryByTestId('inbox-filter-option-sofi')).toBeNull();
+    expect(api.listConversations).toHaveBeenLastCalledWith({ filtro: 'todos' }, 1);
   });
 
   it('a failure says so and offers «Reintentar»', async () => {

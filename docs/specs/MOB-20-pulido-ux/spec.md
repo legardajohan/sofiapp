@@ -74,8 +74,8 @@ compartido.
 - [x] T3. `HBars`: motivos «3 (60,0 %)», comparar asesores «12 atendidas, 3 ventas».
 - [x] T4. Ejes: etiquetas raleadas con ancho propio en Horas pico y Tiempo activo.
 - [x] T5. Franja de intención expandible (D1) con tests.
-- [ ] T6. `Chips` a `src/components/chips.tsx`; `FilterChip` nuevo.
-- [ ] T7. Filtros de la Bandeja en chips (D3); se borra `InboxFiltersSheet`; tests.
+- [x] T6. `Chips` a `src/components/chips.tsx`; `FilterChip` nuevo.
+- [x] T7. Filtros de la Bandeja en chips (D3); se borra `InboxFiltersSheet`; tests.
 - [ ] T8. `ApprovedTemplateDTO` suma `category` y `ejemplos`.
 - [ ] T9. `@sofiapp/core` `whatsapp-templates.ts` (nombre legible, ejemplos de Meta, categorías, segmentos) con tests.
 - [ ] T10. `TemplatePicker` con tarjetas, buscador, categorías y sección de ejemplos; formulario con vista previa formateada (D2); tests.

@@ -22,8 +22,9 @@ appId: co.sofiapp.app.dev
 # An advisor starts on «Mías»: widen to «Todas» so the seeded conversation is listed for any role.
 - tapOn:
     id: 'inbox-filters'
-- tapOn: 'Todas'
-- tapOn: 'Ver conversaciones'
+# MOB-20: choosing a view applies it and closes the picker (also when it was already chosen).
+- tapOn:
+    id: 'inbox-filter-option-todos'
 - tapOn:
     id: 'conversation-row'
     index: 0

@@ -17,7 +17,7 @@ import { SkeletonRows, StateMessage } from '@/components/list-states';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { showActionError } from '@/inbox/actions/use-action-feedback';
-import { Chips, type ChipOption } from '@/reports/chips';
+import { Chips, type ChipOption } from '@/components/chips';
 import { useThemeColors } from '@/theme/use-theme-colors';
 import { DeletionRequests } from './deletion-requests';
 import { usePeople, useCanManageUsers, usersHooks, useViewer } from './hooks';

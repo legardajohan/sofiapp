@@ -11,7 +11,7 @@ import type { AdvisorRowDTO } from '@sofiapp/shared/reports';
 import { useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useChartColors } from '../chart-colors';
-import { Chips } from '../chips';
+import { Chips } from '@/components/chips';
 import { HBars, Legend } from '../hbars';
 import { ReportSection, SectionEmpty } from '../kpi-grid';
 

@@ -1,9 +1,8 @@
 import { loadedConversations } from '@sofiapp/api-client';
 import { FlashList } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
-import { ChevronDown, SlidersHorizontal } from 'lucide-react-native';
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, View } from 'react-native';
+import { useCallback, useMemo, type ReactElement } from 'react';
+import { ActivityIndicator, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SkeletonRows, StateMessage } from '@/components/list-states';
 import { OfflineBanner } from '@/components/offline-banner';
@@ -13,8 +12,8 @@ import { NotificationBell } from '@/notifications/notification-bell';
 import { useThemeColors } from '@/theme/use-theme-colors';
 import { ConversationRow } from './conversation-row';
 import { inboxHooks } from './hooks';
-import { InboxFiltersSheet } from './inbox-filters';
-import { useInboxFilters, VIEW_LABEL } from './inbox-filters.store';
+import { InboxFilterBar } from './inbox-filters';
+import { useInboxFilters } from './inbox-filters.store';
 import { mobileErrorMessage } from '@/lib/errors';
 
 /** The inbox (MOB-06): what the backend shows this user (D1), live, newest activity first. */
@@ -23,7 +22,6 @@ export function InboxScreen(): ReactElement {
   const router = useRouter();
   const user = useSessionStore((s) => s.user);
   const control = useInboxFilters(user);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const query = inboxHooks.useConversations(control.filters);
   const conversations = useMemo(() => loadedConversations(query.data), [query.data]);
 
@@ -92,31 +90,11 @@ export function InboxScreen(): ReactElement {
         <NotificationBell />
       </View>
 
-      <View className="flex-row px-6 pb-3">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Filtros: ${VIEW_LABEL[control.filters.filtro]}${
-            control.activeCount > 0 ? `, ${control.activeCount} activos` : ''
-          }`}
-          onPress={() => setFiltersOpen(true)}
-          testID="inbox-filters"
-          className="min-h-11 flex-row items-center gap-2 rounded-full border border-border bg-card px-4 active:bg-accent"
-        >
-          <SlidersHorizontal size={16} color={colors.mutedForeground} />
-          <Text className="text-sm font-medium">{VIEW_LABEL[control.filters.filtro]}</Text>
-          {control.activeCount > 0 ? (
-            <View className="h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5">
-              <Text className="text-xs font-semibold text-primary-foreground">{control.activeCount}</Text>
-            </View>
-          ) : null}
-          <ChevronDown size={16} color={colors.mutedForeground} />
-        </Pressable>
-      </View>
+      <InboxFilterBar control={control} total={query.data?.pages[0]?.total} />
 
       <OfflineBanner />
       <View className="flex-1 border-t border-border">{body}</View>
 
-      <InboxFiltersSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} control={control} />
     </SafeAreaView>
   );
 }

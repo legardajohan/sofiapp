@@ -6,7 +6,7 @@ import { useCallback, useState, type ReactElement } from 'react';
 import { ActivityIndicator, RefreshControl, View } from 'react-native';
 import { SkeletonRows, StateMessage } from '@/components/list-states';
 import { showActionError } from '@/inbox/actions/use-action-feedback';
-import { Chips, type ChipOption } from '@/reports/chips';
+import { Chips, type ChipOption } from '@/components/chips';
 import { useThemeColors } from '@/theme/use-theme-colors';
 import { messageReportsHooks, useCanSeeAssistantReports } from './hooks';
 import { ReportCard } from './report-card';

@@ -46,6 +46,8 @@ export const useInboxFiltersStore = create<InboxFiltersState>()((set) => ({
 
 export interface InboxFiltersControl {
   filters: InboxFilters;
+  /** The view this role starts on: choosing it is not «filtering». */
+  defaultView: FiltroBandeja;
   activeCount: number;
   update(patch: Partial<InboxFilters>): void;
   clear(): void;
@@ -59,6 +61,7 @@ export function useInboxFilters(user: { sub: string; rolEmpresa?: CompanyRole } 
   const filters = stored ?? initialFilters(role);
   return {
     filters,
+    defaultView: initialFilters(role).filtro,
     activeCount: activeFilterCount(filters, role),
     update: (patch) => {
       if (!user) return;

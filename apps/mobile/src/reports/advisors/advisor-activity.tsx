@@ -13,7 +13,7 @@ import { BarChart, type stackDataItem } from 'react-native-gifted-charts';
 import { Text } from '@/components/ui/text';
 import { useChartColors } from '../chart-colors';
 import { ChartFrame, ChartValues } from '../chart-values';
-import { Chips } from '../chips';
+import { Chips } from '@/components/chips';
 import { Legend } from '../hbars';
 import { ReportSection, SectionEmpty } from '../kpi-grid';
 

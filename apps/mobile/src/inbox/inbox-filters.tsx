@@ -1,9 +1,11 @@
-import { groupByRole } from '@sofiapp/core';
+import { groupByRole, matchesSearch } from '@sofiapp/core';
 import { ESTADOS_COMERCIALES, type EstadoComercial, type FiltroBandeja } from '@sofiapp/shared/inbox';
-import type { ReactElement, ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useState, type ReactElement, type ReactNode } from 'react';
+import { ScrollView, View } from 'react-native';
+import { FilterChip } from '@/components/filter-chip';
+import { Sheet } from '@/components/sheet';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupOption } from '@/components/ui/radio-group';
 import { Text } from '@/components/ui/text';
 import { inboxHooks } from './hooks';
@@ -13,121 +15,200 @@ import { STATUS_LABEL, VIEW_LABEL, type InboxFiltersControl } from './inbox-filt
 const ALL = '__all__';
 /** The literal the API expects in `?asignadoA=` (not a UI sentinel). */
 const UNASSIGNED = 'sin_asignar';
+/** Past this many options, the picker gets a search field. */
+const SEARCH_FROM = 8;
 
 const VIEWS: readonly FiltroBandeja[] = ['todos', 'mios', 'sin_asignar', 'sofi'];
 
-interface InboxFiltersSheetProps {
-  open: boolean;
-  onClose(): void;
+type FilterKey = 'view' | 'status' | 'tag' | 'owner';
+
+const SHEET_TITLE: Record<FilterKey, string> = {
+  view: 'Vista',
+  status: 'Estado',
+  tag: 'Etiqueta',
+  owner: 'Asignada a',
+};
+
+interface InboxFilterBarProps {
   control: InboxFiltersControl;
+  /** Conversations matching the filters, once the first page arrived. */
+  total: number | undefined;
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }): ReactElement {
+/**
+ * The inbox filters (MOB-06 D1, MOB-20 D3): the same four as the web, one chip each, showing its
+ * value. Each chip opens a picker with only its options; choosing applies and closes, so the list
+ * behind is already right. With any filter on, a line under the chips counts the result and clears.
+ */
+export function InboxFilterBar({ control, total }: InboxFilterBarProps): ReactElement {
+  const tags = inboxHooks.useTags();
+  const users = inboxHooks.useTenantUsers({ includeInactive: true });
+  const [open, setOpen] = useState<FilterKey | null>(null);
+  const { filters, update, clear, activeCount, defaultView } = control;
+
+  const tag = filters.etiqueta ? tags.data?.find((t) => t.id === filters.etiqueta) : undefined;
+  const owner =
+    filters.asignadoA === UNASSIGNED
+      ? 'Sin asignar'
+      : filters.asignadoA
+        ? (users.data?.find((u) => u.id === filters.asignadoA)?.nombre ?? '…')
+        : undefined;
+
+  const viewLabel = VIEW_LABEL[filters.filtro];
+  const statusLabel = filters.estado ? STATUS_LABEL[filters.estado] : undefined;
+  const tagLabel = filters.etiqueta ? (tag?.nombre ?? '…') : undefined;
+  const summary = [viewLabel, statusLabel, tagLabel, owner ? `asignada a ${owner}` : undefined].filter(Boolean).join(', ');
+
+  function choose(patch: Parameters<InboxFiltersControl['update']>[0]): void {
+    update(patch);
+    setOpen(null);
+  }
+
   return (
-    <View className="gap-1">
-      <Text accessibilityRole="header" className="px-2 text-sm font-semibold text-muted-foreground">
-        {title}
-      </Text>
-      {children}
+    <View className="gap-1 pb-2">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        accessibilityLabel={`Filtros de la bandeja: ${summary}`}
+        contentContainerClassName="gap-2 px-6"
+        className="grow-0"
+      >
+        <FilterChip
+          testID="inbox-filters"
+          label={viewLabel}
+          active={filters.filtro !== defaultView}
+          onPress={() => setOpen('view')}
+          accessibilityLabel={`Vista: ${viewLabel}`}
+        />
+        <FilterChip
+          testID="inbox-filter-status"
+          label={statusLabel ? `Estado: ${statusLabel}` : 'Estado'}
+          active={statusLabel !== undefined}
+          onPress={() => setOpen('status')}
+          accessibilityLabel={`Estado: ${statusLabel ?? 'todos'}`}
+        />
+        <FilterChip
+          testID="inbox-filter-tag"
+          label={tagLabel ? `Etiqueta: ${tagLabel}` : 'Etiqueta'}
+          active={tagLabel !== undefined}
+          // The tag color is data chosen by the administrator, not a design token.
+          leading={tag ? <View className="h-2 w-2 rounded-full" style={{ backgroundColor: tag.color }} /> : undefined}
+          onPress={() => setOpen('tag')}
+          accessibilityLabel={`Etiqueta: ${tagLabel ?? 'todas'}`}
+        />
+        <FilterChip
+          testID="inbox-filter-owner"
+          label={owner ? `Asignada a: ${owner}` : 'Asignada a'}
+          active={owner !== undefined}
+          onPress={() => setOpen('owner')}
+          accessibilityLabel={`Asignada a: ${owner ?? 'cualquier responsable'}`}
+        />
+      </ScrollView>
+
+      {activeCount > 0 ? (
+        <View className="min-h-11 flex-row items-center justify-between pl-6 pr-3">
+          <Text accessibilityLiveRegion="polite" className="text-sm text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
+            {total === undefined ? 'Buscando…' : `${total} ${total === 1 ? 'conversación' : 'conversaciones'}`}
+          </Text>
+          <Button variant="ghost" onPress={clear} testID="inbox-filters-clear" accessibilityLabel="Limpiar todos los filtros">
+            <Text>Limpiar filtros</Text>
+          </Button>
+        </View>
+      ) : null}
+
+      <Sheet open={open !== null} onClose={() => setOpen(null)} title={open ? SHEET_TITLE[open] : ''}>
+        {open === 'view' ? (
+          <RadioGroup value={filters.filtro} onValueChange={(v) => choose({ filtro: v as FiltroBandeja })}>
+            {VIEWS.map((view) => (
+              <RadioGroupOption
+                key={view}
+                value={view}
+                label={VIEW_LABEL[view]}
+                testID={`inbox-filter-option-${view}`}
+                // Tapping the current choice changes nothing, but still means «done».
+                onPress={() => setOpen(null)}
+              />
+            ))}
+          </RadioGroup>
+        ) : null}
+
+        {open === 'status' ? (
+          <RadioGroup
+            value={filters.estado ?? ALL}
+            onValueChange={(v) => choose({ estado: v === ALL ? undefined : (v as EstadoComercial) })}
+          >
+            <RadioGroupOption value={ALL} label="Todos los estados" />
+            {ESTADOS_COMERCIALES.map((status) => (
+              <RadioGroupOption key={status} value={status} label={STATUS_LABEL[status]} />
+            ))}
+          </RadioGroup>
+        ) : null}
+
+        {open === 'tag' ? (
+          <Searchable count={tags.data?.length ?? 0} placeholder="Buscar etiqueta">
+            {(query) => (
+              <RadioGroup value={filters.etiqueta ?? ALL} onValueChange={(v) => choose({ etiqueta: v === ALL ? undefined : v })}>
+                <RadioGroupOption value={ALL} label="Todas las etiquetas" />
+                {(tags.data ?? [])
+                  .filter((t) => matchesSearch(query, t.nombre))
+                  .map((t) => (
+                    <RadioGroupOption key={t.id} value={t.id} label={t.nombre} />
+                  ))}
+              </RadioGroup>
+            )}
+          </Searchable>
+        ) : null}
+
+        {open === 'owner' ? (
+          <Searchable count={users.data?.length ?? 0} placeholder="Buscar persona">
+            {(query) => (
+              <RadioGroup value={filters.asignadoA ?? ALL} onValueChange={(v) => choose({ asignadoA: v === ALL ? undefined : v })}>
+                <RadioGroupOption value={ALL} label="Cualquier responsable" />
+                <RadioGroupOption value={UNASSIGNED} label="Sin asignar" />
+                {groupByRole(users.data ?? [], { includeInactive: true }).map((section) => {
+                  const shown = section.users.filter((u) => matchesSearch(query, u.nombre));
+                  return shown.length === 0 ? null : (
+                    <View key={section.key} className="gap-1 pt-2">
+                      <Text className="px-2 text-xs font-medium text-muted-foreground">{section.label}</Text>
+                      {shown.map((u) => (
+                        <RadioGroupOption key={u.id} value={u.id} label={u.nombre} />
+                      ))}
+                    </View>
+                  );
+                })}
+              </RadioGroup>
+            )}
+          </Searchable>
+        ) : null}
+      </Sheet>
     </View>
   );
 }
 
-/**
- * The inbox filters (MOB-06 D1): the same four as the web. Each choice applies at once, so the list
- * behind is already right when the sheet closes.
- */
-export function InboxFiltersSheet({ open, onClose, control }: InboxFiltersSheetProps): ReactElement {
-  const insets = useSafeAreaInsets();
-  const tags = inboxHooks.useTags();
-  const users = inboxHooks.useTenantUsers({ includeInactive: true });
-  const { filters, update, clear, activeCount } = control;
-  const userSections = groupByRole(users.data ?? [], { includeInactive: true });
-
+/** A long option list gets a search field on top; a short one is shown as is. */
+function Searchable({
+  count,
+  placeholder,
+  children,
+}: {
+  count: number;
+  placeholder: string;
+  children: (query: string) => ReactNode;
+}): ReactElement {
+  const [query, setQuery] = useState('');
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View className="flex-1 justify-end">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar filtros"
-          onPress={onClose}
-          className="absolute inset-0 bg-black/50"
+    <View className="gap-3">
+      {count > SEARCH_FROM ? (
+        <Input
+          value={query}
+          onChangeText={setQuery}
+          placeholder={placeholder}
+          accessibilityLabel={placeholder}
+          autoCorrect={false}
+          returnKeyType="search"
         />
-        <View
-          accessibilityViewIsModal
-          className="max-h-[85%] rounded-t-2xl border-t border-border bg-background"
-          style={{ paddingBottom: insets.bottom + 12 }}
-        >
-          <View className="min-h-14 flex-row items-center justify-between px-6 pt-2">
-            <Text accessibilityRole="header" className="text-xl font-semibold">
-              Filtros
-            </Text>
-            {activeCount > 0 ? (
-              <Button variant="ghost" onPress={clear} accessibilityLabel="Quitar todos los filtros">
-                <Text>Limpiar</Text>
-              </Button>
-            ) : null}
-          </View>
-
-          <ScrollView contentContainerClassName="gap-6 px-4 pb-4">
-            <Section title="Vista">
-              <RadioGroup value={filters.filtro} onValueChange={(v) => update({ filtro: v as FiltroBandeja })}>
-                {VIEWS.map((view) => (
-                  <RadioGroupOption key={view} value={view} label={VIEW_LABEL[view]} />
-                ))}
-              </RadioGroup>
-            </Section>
-
-            <Section title="Estado">
-              <RadioGroup
-                value={filters.estado ?? ALL}
-                onValueChange={(v) => update({ estado: v === ALL ? undefined : (v as EstadoComercial) })}
-              >
-                <RadioGroupOption value={ALL} label="Todos los estados" />
-                {ESTADOS_COMERCIALES.map((status) => (
-                  <RadioGroupOption key={status} value={status} label={STATUS_LABEL[status]} />
-                ))}
-              </RadioGroup>
-            </Section>
-
-            <Section title="Etiqueta">
-              <RadioGroup
-                value={filters.etiqueta ?? ALL}
-                onValueChange={(v) => update({ etiqueta: v === ALL ? undefined : v })}
-              >
-                <RadioGroupOption value={ALL} label="Todas las etiquetas" />
-                {(tags.data ?? []).map((tag) => (
-                  <RadioGroupOption key={tag.id} value={tag.id} label={tag.nombre} />
-                ))}
-              </RadioGroup>
-            </Section>
-
-            <Section title="Asignada a">
-              <RadioGroup
-                value={filters.asignadoA ?? ALL}
-                onValueChange={(v) => update({ asignadoA: v === ALL ? undefined : v })}
-              >
-                <RadioGroupOption value={ALL} label="Cualquier responsable" />
-                <RadioGroupOption value={UNASSIGNED} label="Sin asignar" />
-                {userSections.map((section) => (
-                  <View key={section.key} className="gap-1 pt-2">
-                    <Text className="px-2 text-xs font-medium text-muted-foreground">{section.label}</Text>
-                    {section.users.map((u) => (
-                      <RadioGroupOption key={u.id} value={u.id} label={u.nombre} />
-                    ))}
-                  </View>
-                ))}
-              </RadioGroup>
-            </Section>
-          </ScrollView>
-
-          <View className="border-t border-border px-6 pt-3">
-            <Button onPress={onClose}>
-              <Text>Ver conversaciones</Text>
-            </Button>
-          </View>
-        </View>
-      </View>
-    </Modal>
+      ) : null}
+      {children(query)}
+    </View>
   );
 }
