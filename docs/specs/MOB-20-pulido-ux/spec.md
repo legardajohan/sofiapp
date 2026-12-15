@@ -73,7 +73,7 @@ compartido.
 - [x] T2. `ChartValues` con `columns`/`cells`; tablas en Escalamiento (Sofi o un asesor) y Horas pico.
 - [x] T3. `HBars`: motivos «3 (60,0 %)», comparar asesores «12 atendidas, 3 ventas».
 - [x] T4. Ejes: etiquetas raleadas con ancho propio en Horas pico y Tiempo activo.
-- [ ] T5. Franja de intención expandible (D1) con tests.
+- [x] T5. Franja de intención expandible (D1) con tests.
 - [ ] T6. `Chips` a `src/components/chips.tsx`; `FilterChip` nuevo.
 - [ ] T7. Filtros de la Bandeja en chips (D3); se borra `InboxFiltersSheet`; tests.
 - [ ] T8. `ApprovedTemplateDTO` suma `category` y `ejemplos`.
