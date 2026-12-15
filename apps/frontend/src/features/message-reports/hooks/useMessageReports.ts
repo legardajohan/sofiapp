@@ -1,13 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { MessageReportStatusDTO } from '@sofiapp/shared/inbox';
-import { apiErrorMessage } from '@sofiapp/api-client';
+import { apiErrorMessage, messageReportsKeys } from '@sofiapp/api-client';
 import { listMessageReports, reviewMessageReport } from '../api.js';
 
-export const messageReportKeys = {
-  root: ['message-reports'] as const,
-  list: (status: MessageReportStatusDTO, page: number) => ['message-reports', status, page] as const,
-};
+// MOB-19: the keys live in `@sofiapp/api-client` (same values as before).
+export const messageReportKeys = messageReportsKeys;
 
 export function useMessageReports(status: MessageReportStatusDTO, page: number) {
   return useQuery({

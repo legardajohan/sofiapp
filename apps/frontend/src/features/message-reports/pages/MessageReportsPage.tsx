@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Flag, Loader2, MessageSquare, Sparkles } from 'lucide-react';
+import { formatReportDate, MESSAGE_REPORT_REASON_LABEL, reportAuthorLine } from '@sofiapp/core';
 import type { MessageReportDTO, MessageReportStatusDTO } from '@sofiapp/shared/inbox';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,21 +13,15 @@ import { useMessageReports, useReviewMessageReport } from '../hooks/useMessageRe
 // MOB-07: what the team flagged in Sofi's answers (Google Play asks for a way to report AI content).
 // The company reviews each report here and opens the conversation to see it in context.
 
-const REASON_LABEL: Record<MessageReportDTO['reason'], string> = {
-  offensive: 'Ofensivo',
-  incorrect: 'Incorrecto',
-};
+// MOB-19: labels, date and author line come from `@sofiapp/core`, the same words as the mobile app.
+const REASON_LABEL = MESSAGE_REPORT_REASON_LABEL;
 
 const REASON_STYLE: Record<MessageReportDTO['reason'], string> = {
   offensive: 'bg-destructive-subtle text-destructive',
   incorrect: 'bg-warning-subtle text-warning-foreground',
 };
 
-const dateFormat = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
-
-function formatDate(iso: string): string {
-  return dateFormat.format(new Date(iso));
-}
+const formatDate = formatReportDate;
 
 function LoadingList(): React.ReactElement {
   return (
@@ -88,9 +83,7 @@ function ReportRow({ report }: { report: MessageReportDTO }): React.ReactElement
           </p>
         )}
         <p className="text-xs text-muted-foreground">
-          {report.status === 'reviewed' && report.reviewedAt
-            ? `Revisado por ${report.reviewedBy?.nombre ?? 'alguien del equipo'} el ${formatDate(report.reviewedAt)}`
-            : `Reportado por ${report.reportedBy.nombre ?? 'alguien del equipo'}`}
+          {reportAuthorLine(report)}
         </p>
       </div>
 

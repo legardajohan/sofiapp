@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AxiosError, AxiosHeaders } from 'axios';
+import { createApiError, type ApiError } from '@sofiapp/api-client';
 import { UsersPage } from './UsersPage.js';
 import {
   deleteUser,
@@ -60,15 +60,9 @@ const ANDRES: UserDTO = {
 const BEA: UserDTO = { ...base, id: 'u-bea', nombre: 'Bea', email: 'b@t.com', rolEmpresa: 'asesor' };
 const TODOS = [ANA, CARLA, ANDRES, BEA];
 
-function dependencias409(data: { asignadas: number; flujos: number; asesores: number }): AxiosError {
-  const headers = new AxiosHeaders();
-  return new AxiosError('409', 'ERR_BAD_REQUEST', { headers }, null, {
-    status: 409,
-    statusText: 'Conflict',
-    headers: {},
-    config: { headers },
-    data: { code: 'USER_HAS_DEPENDENCIES', message: 'Pendiente.', ...data },
-  });
+// MOB-18: the users calls go through `@sofiapp/api-client`, so a refusal is an `ApiError`.
+function dependencias409(data: { asignadas: number; flujos: number; asesores: number }): ApiError {
+  return createApiError(409, { code: 'USER_HAS_DEPENDENCIES', message: 'Pendiente.', ...data });
 }
 
 function renderPage(): void {

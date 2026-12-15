@@ -695,8 +695,28 @@ supera los 100 KB con un rango largo, `/api/reports` responde comprimido.
 restablecer contraseña, desactivar, reactivar, eliminar, equipo del coordinador y solicitudes de
 borrado. Las acciones de cada fila salen de `acciones` del backend.
 
+*Lo que decidió la spec (`docs/specs/MOB-18-usuarios/`):* el backend no cambia de comportamiento:
+ya calcula `acciones`, cierra las sesiones al desactivar, eliminar, cambiar el rol o restablecer la
+contraseña, y pide con un 409 resolver conversaciones y equipo. Contratos y esquemas de los cuerpos en
+`@sofiapp/shared/users` (el backend los compone), lógica en `@sofiapp/core` (`users`: cupo, secciones
+por rol, `rowActions`, alcance del coordinador, texto del límite) y API, claves y hooks en
+`@sofiapp/api-client`; la web se migró sin cambio visible. El cupo muestra «Usuarios activos: X de Y»
+y «Administradores: X de Y»; al llegar al límite, el 429 con `metric` de usuarios o administradores se
+muestra como «Llegaste al límite de usuarios activos. Desactiva o elimina a alguien para dar de alta a
+otra persona.», sin sugerir ampliar nada. Desactivar y eliminar confirman con un diálogo destructivo y,
+ante el 409, una hoja pide a dónde van las conversaciones y el equipo; reactivar es directo. Crear y
+editar datos van a pantalla completa (`/users/new`, `/users/[id]/edit`); el rol se cambia en su propia
+hoja, que resuelve el equipo de un coordinador.
+
 **MOB-19 — Asistente IA › Reportes.** Pendientes y Revisados, «Abrir conversación» y «Marcar como
 revisado».
+
+*Lo que decidió la spec (`docs/specs/MOB-19-asistente-reportes/`):* el backend no cambia (su aislamiento
+ya estaba probado). La API pasa a `@sofiapp/api-client` (`createMessageReportsApi`, `messageReportsKeys`
+con la raíz de la web y hooks con la página de la web y la lista infinita del móvil) y las etiquetas, la
+fecha y la línea «Reportado por… / Revisado por… el…» a `@sofiapp/core`; la web se migró sin cambio
+visible. Los tres roles de empresa ven la pantalla, como en la web. Pestañas con `Chips`, tarjetas con el
+texto de Sofi seleccionable, «Abrir conversación» al hilo y «Marcar como revisado» sin confirmación.
 
 ### Transversal
 

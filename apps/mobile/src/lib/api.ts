@@ -12,6 +12,8 @@ import {
   createCampaignsApi,
   createOrganizerApi,
   createReportsApi,
+  createUsersApi,
+  createMessageReportsApi,
   createSendWindowApi,
   createXhrUpload,
   type AccessEvent,
@@ -72,3 +74,7 @@ export const organizerApi = createOrganizerApi(transport, { timeZone: deviceTime
 export const campaignsApi = createCampaignsApi(transport, { timeZone: deviceTimeZone });
 /** MOB-17: tenant reports; peak hours and active time cut hours and days in the phone's zone. */
 export const reportsApi = createReportsApi(transport, { timeZone: deviceTimeZone });
+/** MOB-18: users management and account deletion requests. */
+export const usersApi = createUsersApi(transport);
+/** MOB-19: reports of Sofi's answers, reviewed by the company. */
+export const messageReportsApi = createMessageReportsApi(transport);
