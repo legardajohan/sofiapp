@@ -23,8 +23,9 @@ appId: co.sofiapp.app.dev
 - assertVisible: 'Bandeja'
 - tapOn:
     id: 'inbox-filters'
-- tapOn: 'Todas'
-- tapOn: 'Ver conversaciones'
+# MOB-20: choosing a view applies it and closes the picker (also when it was already chosen).
+- tapOn:
+    id: 'inbox-filter-option-todos'
 - tapOn:
     id: 'conversation-row'
     index: 0

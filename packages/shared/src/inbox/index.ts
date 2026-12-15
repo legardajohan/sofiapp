@@ -32,6 +32,7 @@ export type {
   AudioConfigDTO,
   UnreadCountDTO,
   TemplateHeaderFormat,
+  TemplateCategory,
   ApprovedTemplateDTO,
   TemplatePage,
   StageDTO,

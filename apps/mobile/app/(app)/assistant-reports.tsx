@@ -1,12 +1,7 @@
 import type { ReactElement } from 'react';
-import { ComingSoon } from '@/components/coming-soon';
-import { Screen } from '@/components/screen';
+import { AssistantReportsScreen } from '@/assistant-reports/assistant-reports-screen';
 
-// MOB-19 replaces this screen.
+// MOB-19: replaces MOB-10's placeholder. The «Más» entry still points to `/assistant-reports`.
 export default function AssistantReports(): ReactElement {
-  return (
-    <Screen edges={['bottom']}>
-      <ComingSoon what="las respuestas de Sofi que tu equipo reportó" />
-    </Screen>
-  );
+  return <AssistantReportsScreen />;
 }

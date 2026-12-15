@@ -164,6 +164,37 @@ describe('intent strip (criterion 5)', () => {
     await waitFor(() => expect(screen.queryByLabelText('Aplicar la etiqueta Caliente')).toBeNull());
   });
 
+  // MOB-20 D1. Jest has no text layout: the measuring copy reports its lines by hand.
+  const reportLines = async (count: number): Promise<void> => {
+    const measure = screen.getByTestId('intent-measure', { includeHiddenElements: true });
+    await fireEvent(measure, 'textLayout', { nativeEvent: { lines: Array.from({ length: count }, () => ({})) } });
+  };
+
+  it('a reason that fits in one line is not tappable', async () => {
+    actions.getOverview.mockResolvedValue(overview(conversation(), trafficLight({ pendiente: false })));
+    await renderThread();
+    await screen.findByText('Preguntó por precios y fechas de inicio');
+    await reportLines(1);
+    expect(screen.getByTestId('intent-strip')).toBeDisabled();
+  });
+
+  it('a long reason expands on tap and folds back', async () => {
+    actions.getOverview.mockResolvedValue(overview(conversation(), trafficLight({ pendiente: false })));
+    await renderThread();
+    await screen.findByText('Preguntó por precios y fechas de inicio');
+    await reportLines(3);
+
+    const strip = screen.getByTestId('intent-strip');
+    expect(strip).toBeCollapsed();
+    await fireEvent.press(strip);
+    expect(screen.getByTestId('intent-strip')).toBeExpanded();
+    expect(screen.getByTestId('intent-full', { includeHiddenElements: true })).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('intent-strip'));
+    expect(screen.getByTestId('intent-strip')).toBeCollapsed();
+    expect(screen.queryByTestId('intent-full', { includeHiddenElements: true })).toBeNull();
+  });
+
   it('a 409 shows the server message', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     actions.getOverview.mockResolvedValue(overview(conversation(), trafficLight()));

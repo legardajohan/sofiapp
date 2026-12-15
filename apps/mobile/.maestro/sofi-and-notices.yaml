@@ -20,8 +20,9 @@ appId: co.sofiapp.app.dev
       - tapOn: 'Aceptar y continuar'
 - tapOn:
     id: 'inbox-filters'
-- tapOn: 'Sofi activa'
-- tapOn: 'Ver conversaciones'
+# MOB-20: choosing a view applies it and closes the picker.
+- tapOn:
+    id: 'inbox-filter-option-sofi'
 - tapOn:
     id: 'conversation-row'
     index: 0

@@ -4,7 +4,7 @@ import { useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { useChartColors } from '../chart-colors';
-import { Chips } from '../chips';
+import { Chips } from '@/components/chips';
 import { HBars } from '../hbars';
 import { reportsHooks } from '../hooks';
 import { KpiGrid, ReportSection, SectionEmpty, type Kpi } from '../kpi-grid';

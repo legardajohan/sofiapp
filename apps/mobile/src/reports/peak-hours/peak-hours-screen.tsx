@@ -2,7 +2,6 @@ import {
   dailyAverage,
   formatDayLong,
   formatDayShort,
-  formatHour,
   formatHourSlot,
   formatInteger,
   formatPercent,
@@ -11,7 +10,7 @@ import {
 import type { PeakHoursDTO } from '@sofiapp/shared/reports';
 import type { ReactElement } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import { BarChart } from 'react-native-gifted-charts';
+import { BarChart, type barDataItem } from 'react-native-gifted-charts';
 import { useChartColors, withAlpha } from '../chart-colors';
 import { ChartFrame, ChartValues } from '../chart-values';
 import { reportsHooks } from '../hooks';
@@ -44,6 +43,14 @@ function kpisOf(report: PeakHoursDTO): Kpi[] {
   ];
 }
 
+/** Room for an axis label («18 h», «15 dic»), wider than a bar's own slot. */
+const AXIS_LABEL_WIDTH = 40;
+
+/** Every sixth hour, short: «0 h», «6 h», «12 h», «18 h». */
+function hourTick(hour: number): string {
+  return hour % 6 === 0 ? `${hour} h` : '';
+}
+
 interface Bar {
   key: string;
   axis: string;
@@ -57,22 +64,28 @@ interface Bar {
  * Received messages (the demand) as bars, the peak in the strong hue and the rest in a lighter one;
  * received and sent of every slot are listed as text. One measure, one axis.
  */
-function VolumeBars({ bars, testID }: { bars: Bar[]; testID: string }): ReactElement {
+function VolumeBars({ bars, testID, firstColumn }: { bars: Bar[]; testID: string; firstColumn: string }): ReactElement {
   const colors = useChartColors();
   // The card's inner width: screen minus its margin and padding (16 + 16 on each side).
   const width = useWindowDimensions().width - 64;
   const barWidth = bars.length > 16 ? 8 : 14;
   const strong = colors.series[0] as string;
+  const axisLabelStyle = { color: colors.label, fontSize: 10, textAlign: 'center' as const };
   return (
     <View className="gap-3">
       {width > 0 ? (
         <ChartFrame testID={testID}>
           <BarChart
-            data={bars.map((b) => ({
-              value: b.entrantes,
-              label: b.axis,
-              frontColor: b.peak ? strong : withAlpha(strong, 0.45),
-            }))}
+            data={bars.map(
+              (b): barDataItem => ({
+                value: b.entrantes,
+                label: b.axis,
+                frontColor: b.peak ? strong : withAlpha(strong, 0.45),
+                // A labelled bar gets room for its text beyond its own slot (MOB-20 D5): its
+                // neighbours carry no label, so nothing overlaps.
+                ...(b.axis ? { labelWidth: AXIS_LABEL_WIDTH, labelTextStyle: axisLabelStyle } : {}),
+              }),
+            )}
             width={width - 40}
             height={160}
             barWidth={barWidth}
@@ -84,19 +97,21 @@ function VolumeBars({ bars, testID }: { bars: Bar[]; testID: string }): ReactEle
             xAxisColor={colors.axis}
             rulesColor={colors.rule}
             yAxisTextStyle={{ color: colors.label, fontSize: 10 }}
-            xAxisLabelTextStyle={{ color: colors.label, fontSize: 9 }}
+            xAxisLabelTextStyle={axisLabelStyle}
             isAnimated={false}
           />
         </ChartFrame>
       ) : null}
       <ChartValues
-        title="Recibidos · enviados"
+        columns={[firstColumn, 'Recibidos', 'Enviados']}
         rows={bars
           .filter((b) => b.entrantes + b.salientes > 0)
           .map((b) => ({
             key: b.key,
-            label: b.peak ? `${b.label} (pico)` : b.label,
-            value: `${formatInteger(b.entrantes)} · ${formatInteger(b.salientes)}`,
+            label: b.label,
+            badge: b.peak ? 'Pico' : undefined,
+            cells: [formatInteger(b.entrantes), formatInteger(b.salientes)],
+            a11y: `${b.label}${b.peak ? ', pico' : ''}: ${formatInteger(b.entrantes)} recibidos, ${formatInteger(b.salientes)} enviados`,
           }))}
       />
     </View>
@@ -126,9 +141,10 @@ export function PeakHoursScreen(): ReactElement {
               ) : (
                 <VolumeBars
                   testID="peak-hours-chart"
+                  firstColumn="Hora"
                   bars={report.porHora.map((h) => ({
                     key: String(h.hora),
-                    axis: h.hora % 6 === 0 ? formatHour(h.hora) : '',
+                    axis: hourTick(h.hora),
                     label: formatHourSlot(h.hora),
                     entrantes: h.entrantes,
                     salientes: h.salientes,
@@ -143,6 +159,7 @@ export function PeakHoursScreen(): ReactElement {
               ) : (
                 <VolumeBars
                   testID="peak-days-chart"
+                  firstColumn="Día"
                   bars={report.porDia.map((d, i) => ({
                     key: d.fecha,
                     axis: i % Math.max(1, Math.ceil(report.porDia.length / 6)) === 0 ? formatDayShort(d.fecha) : '',

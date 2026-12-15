@@ -9,11 +9,11 @@ import {
 import type { AdvisorActivityDTO, Granularity } from '@sofiapp/shared/reports';
 import type { ReactElement } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import { BarChart } from 'react-native-gifted-charts';
+import { BarChart, type stackDataItem } from 'react-native-gifted-charts';
 import { Text } from '@/components/ui/text';
 import { useChartColors } from '../chart-colors';
 import { ChartFrame, ChartValues } from '../chart-values';
-import { Chips } from '../chips';
+import { Chips } from '@/components/chips';
 import { Legend } from '../hbars';
 import { ReportSection, SectionEmpty } from '../kpi-grid';
 
@@ -23,11 +23,32 @@ const GRANULARITY_OPTIONS = [
   { value: 'mes' as const, label: 'Mes' },
 ];
 
+/** Room for an axis label («15 dic», «oct 2026»), wider than a bar's own slot. */
+const AXIS_LABEL_WIDTH = 48;
+
 const DESCRIPTION: Record<Granularity, string> = {
   dia: 'Horas con SofiApp abierto y en uso, por día',
   semana: 'Horas con SofiApp abierto y en uso, por semana (de lunes a domingo)',
   mes: 'Horas con SofiApp abierto y en uso, por mes',
 };
+
+export interface ActivityStack {
+  value: number;
+  color: string;
+  marginBottom: number;
+}
+
+/**
+ * One bar's stacks, in hours. Empty segments are dropped, but a period with no activity keeps a
+ * single zero-height stack: gifted-charts reads `stacks[0]` and crashes on an empty array.
+ */
+export function activityStacks(segments: { seconds: number; color: string }[], gap: number): ActivityStack[] {
+  const stacks = segments
+    .map((s) => ({ value: s.seconds / 3600, color: s.color, marginBottom: gap }))
+    .filter((st) => st.value > 0);
+  const first = segments[0];
+  return stacks.length > 0 || !first ? stacks : [{ value: 0, color: first.color, marginBottom: 0 }];
+}
 
 function periodLabel(period: string, g: Granularity): string {
   if (g === 'mes') return formatMonth(period);
@@ -54,6 +75,8 @@ export function AdvisorActivity({ activity, loading, granularity, onGranularity,
   const colorOf = (c: number | 'others'): string => (c === 'others' ? colors.others : (colors.series[c] as string));
   const hasData = points.some((p) => Object.values(p.values).some((v) => v > 0));
   const several = series.length > 1;
+  const labelEvery = Math.max(1, Math.ceil(points.length / 6));
+  const axisLabelStyle = { color: colors.label, fontSize: 10, textAlign: 'center' as const };
 
   return (
     <ReportSection
@@ -80,11 +103,19 @@ export function AdvisorActivity({ activity, loading, granularity, onGranularity,
           {width > 0 ? (
             <ChartFrame testID="activity-chart">
               <BarChart
-                stackData={points.map((p) => ({
-                  label: granularity === 'mes' ? formatMonth(p.periodo) : formatDayShort(p.periodo),
-                  stacks: series
-                    .map((s) => ({ value: (p.values[s.key] ?? 0) / 3600, color: colorOf(s.color), marginBottom: several ? 2 : 0 }))
-                    .filter((st) => st.value > 0),
+                stackData={points.map((p, i): stackDataItem => ({
+                  // About six labels whatever the period, each with room beyond its bar (MOB-20 D5).
+                  ...(i % labelEvery === 0
+                    ? {
+                        label: granularity === 'mes' ? formatMonth(p.periodo) : formatDayShort(p.periodo),
+                        labelWidth: AXIS_LABEL_WIDTH,
+                        labelTextStyle: axisLabelStyle,
+                      }
+                    : {}),
+                  stacks: activityStacks(
+                    series.map((s) => ({ seconds: p.values[s.key] ?? 0, color: colorOf(s.color) })),
+                    several ? 2 : 0,
+                  ),
                 }))}
                 width={width - 40}
                 height={180}
@@ -97,7 +128,7 @@ export function AdvisorActivity({ activity, loading, granularity, onGranularity,
                 xAxisColor={colors.axis}
                 rulesColor={colors.rule}
                 yAxisTextStyle={{ color: colors.label, fontSize: 10 }}
-                xAxisLabelTextStyle={{ color: colors.label, fontSize: 10 }}
+                xAxisLabelTextStyle={axisLabelStyle}
                 formatYLabel={(v: string) => `${Math.round(Number(v))} h`}
                 isAnimated={false}
               />

@@ -22,7 +22,12 @@ switch), recordatorio en la app y push `pendiente.due`. **MOB-16**: Campañas (l
 progreso, detalle con audiencia, métricas y actividad diaria; pausar, reanudar, cancelar y
 reprogramar). **MOB-14**: Leads (lista con búsqueda y filtros, detalle, crear desde una conversación,
 etapa, semáforo y eliminar con motivo) y Embudo (una etapa por pantalla y «Mover a…»). **MOB-17**: Reportes (productividad, escalamiento, productos y horas pico) con el periodo
-de la web, la zona del teléfono y los valores de cada gráfico en texto.
+de la web, la zona del teléfono y los valores de cada gráfico en texto. **MOB-18**: Usuarios (lista
+por rol con cupo, acciones por fila según el backend, rol, contraseña, desactivar, reactivar, eliminar
+con resolución de conversaciones y equipo, formulario a pantalla completa y solicitudes de borrado).
+**MOB-19**: Asistente IA › Reportes (Pendientes y Revisados, abrir conversación y marcar como revisado).
+**MOB-20**: pulido de UX (franja de intención expandible, plantillas en tarjetas, filtros de la Bandeja
+en chips, números de reportes en columnas y ejes legibles).
 
 ## 1. Qué es y para quién
 
@@ -99,7 +104,7 @@ en la web.
      **genera** con `pnpm --filter @sofiapp/mobile brand` (`scripts/sync-mobile-brand.mjs`); el
      `lint` falla si queda desactualizado. `BrandLockup` (`src/brand/brand-lockup.tsx`) lo dibuja
      con las mismas capas del login web: en light los colores del SVG con su sombra morada; en dark
-     el arcoíris animado de `rainbow-fill.css` con su halo difuso; el barrido de luz en ambos temas.
+     el arcoíris animado de `rainbow-fill.css` con su halo difuso, sobre una base que siempre se pinta (ícono con su degradado y texto en blanco, MOB-20) para que el logo no desaparezca si el dispositivo no dibuja el arcoíris recortado; el barrido de luz en ambos temas.
      Con «reducir movimiento» nada se anima. Esos colores son del logo, no tokens de UI.
    - Ícono, ícono adaptativo de Android y splash (`assets/images/`) son `sofiapp-v1.svg` rasterizado
      a 1024×1024 (ícono opaco sobre blanco; los otros dos con transparencia). Si cambia el logo, se
@@ -372,6 +377,63 @@ módulos de «Más») se apila encima desde la pila de `app/(app)/_layout.tsx`, 
 - **Tamaño:** `/api/reports` responde con gzip (un año de tiempo activo por día pasa de 600 KB);
   medición en `docs/specs/MOB-17-reportes/plan.md`.
 
+**Usuarios (MOB-18).** Gestión del equipo; la matriz de permisos es del backend.
+
+- **Lo compartido:** la subruta `@sofiapp/shared/users` (`ManagedUserDTO` con `acciones`,
+  `SeatUsageDTO`, filtros, los esquemas Zod de los cuerpos que compone el backend y el cuerpo del 409).
+  En `@sofiapp/core`, `users` (`seatLabel`, `isSeatFull`, `seatLimitMessage`, `userSectionsByRole`,
+  `rowActions`, `coordinatorScopeFilter`, `retireNeeds`, `flowsNotice`). En `@sofiapp/api-client`,
+  `createUsersApi`, `usersKeys` (todo bajo `['users']`, como los selectores de la bandeja),
+  `createUsersHooks` y `userDependenciesFromError`. La web usa lo mismo.
+- **Rutas:** `app/(app)/users/index.tsx` (lista), `users/new.tsx` y `users/[id]/edit.tsx`, con cabecera
+  nativa, desde «Más» (`USER_MANAGEMENT_ROLES`) y desde el push de solicitud de borrado. El coordinador
+  ve «Mi equipo». Sin rol, o ante un 403, «La gestión de usuarios no está disponible para tu rol».
+- **Pantallas** en `src/users/`: `users-screen.tsx` (cupo, solicitudes, búsqueda, chips de estado y de
+  alcance del coordinador, secciones por rol, cuatro estados), `user-actions-sheet.tsx` (las opciones
+  salen **solo** de `acciones` vía `rowActions`; «Cambiar rol» se oculta si quien mira solo puede dar un
+  rol), `role-sheet.tsx`, `password-sheet.tsx`, `retire-flow.tsx` (diálogo destructivo y, ante el 409,
+  hoja con `resolution.tsx`), `deletion-requests.tsx` y `form/user-form-screen.tsx`.
+- **Sin dinero:** el cupo nunca dice «plan»; `mobileErrorMessage` traduce el 429 con `metric`
+  `usuarios`/`administradores` a un texto que solo dice cómo liberar un puesto.
+
+**Asistente IA › Reportes (MOB-19).** Lo que el equipo reportó de Sofi (MOB-07), en revisión.
+
+- **Lo compartido:** los tipos siguen en `@sofiapp/shared/inbox` (`MessageReportDTO`). En
+  `@sofiapp/core`, `message-reports` (`MESSAGE_REPORT_REASON_LABEL`, `formatReportDate`,
+  `reportAuthorLine`). En `@sofiapp/api-client`, `createMessageReportsApi`, `messageReportsKeys` (raíz
+  `['message-reports']`) y `createMessageReportsHooks` (`useList` de la web, `useListPages` del móvil,
+  `useReview`). La web usa lo mismo.
+- **Ruta:** `app/(app)/assistant-reports.tsx`, desde «Más» (`SETTINGS_ROLES`), con la cabecera
+  «Reportes de respuestas». Sin rol, o ante un 403, «Los reportes del asistente no están disponibles
+  para tu rol».
+- **Pantalla** en `src/assistant-reports/`: `assistant-reports-screen.tsx` (pestañas Pendientes y
+  Revisados con `Chips`, FlashList infinita, pull to refresh, cuatro estados) y `report-card.tsx`
+  (motivo con los tokens `destructive-subtle`/`warning-subtle`, contacto, fecha, texto de Sofi,
+  comentario y autoría; «Abrir conversación» va a `/conversations/[clienteId]`; «Marcar como
+  revisado» sin confirmación, como la web, y el reporte cambia de pestaña cuando el API confirma).
+
+**Pulido de UX (MOB-20).**
+
+- **Franja de intención** (`src/inbox/thread/intent-strip.tsx`): si el motivo no cabe en una línea
+  (lo mide una copia invisible con `onTextLayout`), tocarla lo muestra completo bajo la fila (tope de
+  6 líneas) y tocar de nuevo la pliega; `LinearTransition` de 200 ms, nada con «reducir movimiento».
+- **Plantillas** (`src/inbox/composer/template-picker.tsx`, `template-body.tsx`): tarjetas con
+  nombre legible, categoría (`category` del DTO) e idioma si no es español; el cuerpo se dibuja con
+  `templateSegments` de `@sofiapp/core` (negrita `*…*`/`**…**` y cursiva sin marcas, cada `{{n}}`
+  como «Variable n»). Las de ejemplo de Meta (`isMetaSampleTemplate`) van plegadas al final; con más de
+  6, buscador y chips de categoría. Lo que se envía no cambia (`fillTemplate` sigue dando el
+  `preview` de la cola).
+- **Filtros de la Bandeja** (`src/inbox/inbox-filters.tsx`, `InboxFilterBar`): un `FilterChip`
+  (`src/components/filter-chip.tsx`) por filtro, con su valor; cada uno abre un `Sheet` solo con sus
+  opciones y elegir aplica y cierra. Con más de 8 opciones, buscador (`matchesSearch` de `core`,
+  sin tildes). Con filtros activos, «N conversaciones» y «Limpiar filtros». `Chips` vive en
+  `src/components/chips.tsx`.
+- **Números en reportes:** dos números nunca comparten celda separados por «·». En una lista,
+  `ChartValues` con `columns` y `cells` (tabla con encabezados, números a la derecha); dentro de una
+  barra, «140 (36,8 %)» o con palabra («12 atendidas, 3 ventas»). El «·» queda solo para metadatos.
+- **Ejes:** solo algunas barras llevan etiqueta, cada una con `labelWidth` propio («0 h», «6 h»…;
+  unas seis fechas por periodo), para que no se corten.
+
 **Media.** Las URL firmadas caducan a la hora y no hay endpoint para volver a firmarlas: una imagen que
 no carga vuelve a pedir la página del hilo (como mucho una vez por minuto). El video se reproduce en
 el visor a pantalla completa, nunca dentro de la lista.
@@ -444,7 +506,7 @@ español, de «tú».
 | `pnpm --filter @sofiapp/mobile brand` | Regenera `src/brand/lockup-art.generated.ts` desde el lockup de la web |
 
 Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E): `apps/mobile/.maestro/` (MOB-05:
-`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`; MOB-13: `close-pending.yaml`; MOB-14: `move-lead-stage.yaml`; MOB-16: `campaign-control.yaml`; MOB-17: `reports.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
+`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`; MOB-13: `close-pending.yaml`; MOB-14: `move-lead-stage.yaml`; MOB-16: `campaign-control.yaml`; MOB-17: `reports.yaml`; MOB-18: `users.yaml`; MOB-19: `assistant-reports.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
 
 **Dev build, no Expo Go.** Hace falta Android Studio con un emulador (o un teléfono con depuración
 USB) y JDK 17 para `android`; iOS se compila en la nube con

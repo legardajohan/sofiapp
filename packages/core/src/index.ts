@@ -152,3 +152,29 @@ export {
   withLeadFirst,
   withoutLead,
 } from './leads.js';
+export {
+  seatLabel,
+  isSeatFull,
+  isSeatMetric,
+  SEAT_LIMIT_MESSAGE,
+  seatLimitMessage,
+  userSectionsByRole,
+  rowActions,
+  COORDINATOR_SCOPE_LABEL,
+  coordinatorScopeFilter,
+  retireNeeds,
+  dependenciesSummary,
+  flowsNotice,
+} from './users.js';
+export type { IManagedUserLike, ManagedUserSection, UserAction, CoordinatorScope } from './users.js';
+export { MESSAGE_REPORT_REASON_LABEL, formatReportDate, reportAuthorLine } from './message-reports.js';
+export { foldForSearch, matchesSearch } from './search.js';
+export {
+  TEMPLATE_CATEGORY_LABEL,
+  templateDisplayName,
+  isMetaSampleTemplate,
+  templateLanguageLabel,
+  splitTemplates,
+  templateSegments,
+} from './whatsapp-templates.js';
+export type { TemplateSegment } from './whatsapp-templates.js';
