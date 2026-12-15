@@ -25,6 +25,8 @@ de la web, la zona del teléfono y los valores de cada gráfico en texto. **MOB-
 por rol con cupo, acciones por fila según el backend, rol, contraseña, desactivar, reactivar, eliminar
 con resolución de conversaciones y equipo, formulario a pantalla completa y solicitudes de borrado).
 **MOB-19**: Asistente IA › Reportes (Pendientes y Revisados, abrir conversación y marcar como revisado).
+**MOB-20**: pulido de UX (franja de intención expandible, plantillas en tarjetas, filtros de la Bandeja
+en chips, números de reportes en columnas y ejes legibles).
 
 ## 1. Qué es y para quién
 
@@ -383,6 +385,28 @@ módulos de «Más») se apila encima desde la pila de `app/(app)/_layout.tsx`, 
   (motivo con los tokens `destructive-subtle`/`warning-subtle`, contacto, fecha, texto de Sofi,
   comentario y autoría; «Abrir conversación» va a `/conversations/[clienteId]`; «Marcar como
   revisado» sin confirmación, como la web, y el reporte cambia de pestaña cuando el API confirma).
+
+**Pulido de UX (MOB-20).**
+
+- **Franja de intención** (`src/inbox/thread/intent-strip.tsx`): si el motivo no cabe en una línea
+  (lo mide una copia invisible con `onTextLayout`), tocarla lo muestra completo bajo la fila (tope de
+  6 líneas) y tocar de nuevo la pliega; `LinearTransition` de 200 ms, nada con «reducir movimiento».
+- **Plantillas** (`src/inbox/composer/template-picker.tsx`, `template-body.tsx`): tarjetas con
+  nombre legible, categoría (`category` del DTO) e idioma si no es español; el cuerpo se dibuja con
+  `templateSegments` de `@sofiapp/core` (negrita `*…*`/`**…**` y cursiva sin marcas, cada `{{n}}`
+  como «Variable n»). Las de ejemplo de Meta (`isMetaSampleTemplate`) van plegadas al final; con más de
+  6, buscador y chips de categoría. Lo que se envía no cambia (`fillTemplate` sigue dando el
+  `preview` de la cola).
+- **Filtros de la Bandeja** (`src/inbox/inbox-filters.tsx`, `InboxFilterBar`): un `FilterChip`
+  (`src/components/filter-chip.tsx`) por filtro, con su valor; cada uno abre un `Sheet` solo con sus
+  opciones y elegir aplica y cierra. Con más de 8 opciones, buscador (`matchesSearch` de `core`,
+  sin tildes). Con filtros activos, «N conversaciones» y «Limpiar filtros». `Chips` vive en
+  `src/components/chips.tsx`.
+- **Números en reportes:** dos números nunca comparten celda separados por «·». En una lista,
+  `ChartValues` con `columns` y `cells` (tabla con encabezados, números a la derecha); dentro de una
+  barra, «140 (36,8 %)» o con palabra («12 atendidas, 3 ventas»). El «·» queda solo para metadatos.
+- **Ejes:** solo algunas barras llevan etiqueta, cada una con `labelWidth` propio («0 h», «6 h»…;
+  unas seis fechas por periodo), para que no se corten.
 
 **Media.** Las URL firmadas caducan a la hora y no hay endpoint para volver a firmarlas: una imagen que
 no carga vuelve a pedir la página del hilo (como mucho una vez por minuto). El video se reproduce en
