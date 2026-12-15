@@ -295,7 +295,7 @@ export interface TopProductRow {
   conversaciones: number;
   share: number;
   kind: TopProductRowKind;
-  /** «140 · 36,8 %»: the count and its share of the classified conversations. */
+  /** «140 (36,8 %)»: the count and, in parentheses, its share of the classified conversations. */
   label: string;
 }
 
@@ -320,7 +320,7 @@ export function topProductRows(report: TopProductsDTO): TopProductRow[] {
   if (report.otros.conversaciones > 0) {
     rows.push({ key: '__otros', nombre: 'Otros temas', ...report.otros, kind: 'otros' });
   }
-  return rows.map((r) => ({ ...r, label: `${formatInteger(r.conversaciones)} · ${formatPercent(r.share)}` }));
+  return rows.map((r) => ({ ...r, label: `${formatInteger(r.conversaciones)} (${formatPercent(r.share)})` }));
 }
 
 // --- Handoff rate and peak hours (HU-REP-02, HU-REP-04) ------------------------------------------

@@ -152,7 +152,7 @@ describe('top products, handoff and peak hours', () => {
     const rows = topProductRows(report);
     expect(rows.map((r) => r.kind)).toEqual(['producto', 'resto', 'otros']);
     expect(rows[1]?.nombre).toBe('Resto de productos (3)');
-    expect(rows[0]?.label).toMatch(/^50 · 55,6\s?%$/);
+    expect(rows[0]?.label).toMatch(/^50 \(55,6\s?%\)$/);
   });
 
   it('computes the small figures', () => {

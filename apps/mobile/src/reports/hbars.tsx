@@ -12,7 +12,7 @@ export interface HBarRow {
   label: string;
   /** One bar, or two side by side (atendidas y ventas) on the same scale. */
   series: HBarSeries[];
-  /** The values as text, at the end of the row («140 · 36,8 %»). */
+  /** The values as text, at the end of the row: «140 (36,8 %)», never two numbers split by «·». */
   valueLabel: string;
   /** The sentence for the screen reader. */
   a11y: string;
