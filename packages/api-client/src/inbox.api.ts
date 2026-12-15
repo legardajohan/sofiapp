@@ -56,6 +56,7 @@ export function createInboxApi(transport: HttpTransport): InboxApi {
           asignadoA: filters.asignadoA,
           estado: filters.estado,
           etiqueta: filters.etiqueta,
+          q: filters.q?.trim(),
           page,
           limit: CONVERSATIONS_PAGE_SIZE,
         })}`,

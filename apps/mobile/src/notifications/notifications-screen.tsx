@@ -2,6 +2,7 @@ import { FlashList } from '@shopify/flash-list';
 import { loadedNotifications } from '@sofiapp/api-client';
 import { formatRelativeTime } from '@sofiapp/core';
 import type { NotificationDTO, NotificationType } from '@sofiapp/shared/notifications';
+import type { OrganizerItemDTO } from '@sofiapp/shared/organizer';
 import { Stack, useRouter } from 'expo-router';
 import { Sparkles, UserCheck, UserX, type LucideIcon } from 'lucide-react-native';
 import { useCallback, type ReactElement } from 'react';
@@ -10,6 +11,8 @@ import { SkeletonRows, StateMessage } from '@/components/list-states';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
+import { organizerHooks, useRemindersOn } from '@/organizer/hooks';
+import { PendingRow } from '@/organizer/pending-row';
 import { useSessionStore } from '@/session/session.store';
 import { useThemeColors } from '@/theme/use-theme-colors';
 import { notificationsHooks } from './hooks';
@@ -50,6 +53,38 @@ function NotificationRow({ notification, onPress }: { notification: Notification
   );
 }
 
+/** Due reminders, the bell's other half (MOB-14 D16). Same query as the in-app reminder. */
+function useDueReminderItems(): OrganizerItemDTO[] {
+  const on = useRemindersOn();
+  const { data } = organizerHooks.useActive({ enabled: on });
+  return on ? (data?.items ?? []) : [];
+}
+
+function SectionLabel({ children }: { children: string }): ReactElement {
+  return (
+    <Text accessibilityRole="header" className="px-6 pb-1 pt-4 text-sm font-semibold text-muted-foreground">
+      {children}
+    </Text>
+  );
+}
+
+/** The reminders that are due, above the notifications; each one opens its pending task. */
+function DueReminders({ items, onOpen }: { items: OrganizerItemDTO[]; onOpen(item: OrganizerItemDTO): void }): ReactElement {
+  return (
+    <View testID="due-reminders">
+      <SectionLabel>Recordatorios</SectionLabel>
+      {items.map((item, index) => (
+        <View key={item.id}>
+          {index > 0 ? <View className="ml-6 h-px bg-border" /> : null}
+          <PendingRow item={item} onPress={onOpen} />
+        </View>
+      ))}
+      <View className="mt-2 h-px bg-border" />
+      <SectionLabel>Notificaciones</SectionLabel>
+    </View>
+  );
+}
+
 function MarkAllButton(): ReactElement {
   const { data: unread = 0 } = notificationsHooks.useUnreadCount();
   const markAll = notificationsHooks.useMarkAllNotificationsRead();
@@ -75,6 +110,8 @@ export function NotificationsScreen(): ReactElement {
   const query = notificationsHooks.useInfiniteNotifications();
   const markRead = notificationsHooks.useMarkNotificationRead();
   const notifications = loadedNotifications(query.data);
+  const reminders = useDueReminderItems();
+  const openReminder = useCallback((item: OrganizerItemDTO) => router.push(`/organizer/${item.id}`), [router]);
 
   const open = useCallback(
     (n: NotificationDTO) => {
@@ -92,7 +129,7 @@ export function NotificationsScreen(): ReactElement {
   let body: ReactElement;
   if (query.isPending) {
     body = <SkeletonRows label="Cargando notificaciones" />;
-  } else if (query.isError && notifications.length === 0) {
+  } else if (query.isError && notifications.length === 0 && reminders.length === 0) {
     body = (
       <StateMessage
         title="No se pudieron cargar las notificaciones"
@@ -100,7 +137,7 @@ export function NotificationsScreen(): ReactElement {
         action={{ label: 'Reintentar', onPress: () => void query.refetch() }}
       />
     );
-  } else if (notifications.length === 0) {
+  } else if (notifications.length === 0 && reminders.length === 0) {
     body = (
       <StateMessage
         title="No tienes notificaciones"
@@ -115,6 +152,12 @@ export function NotificationsScreen(): ReactElement {
         keyExtractor={(n) => n.id}
         renderItem={({ item }) => <NotificationRow notification={item} onPress={open} />}
         ItemSeparatorComponent={() => <View className="ml-[72px] h-px bg-border" />}
+        ListHeaderComponent={reminders.length > 0 ? <DueReminders items={reminders} onOpen={openReminder} /> : null}
+        ListEmptyComponent={
+          <Text className="px-6 py-3 text-sm text-muted-foreground">
+            {query.isError ? 'No se pudieron cargar las notificaciones.' : 'No tienes notificaciones.'}
+          </Text>
+        }
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
         refreshControl={

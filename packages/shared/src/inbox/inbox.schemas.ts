@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ESTADOS_COMERCIALES } from './inbox.types.js';
+import { searchTextSchema } from '../leads/leads.schemas.js';
 
 // Query schemas of the inbox and the thread (MOB-06). The API composes them in its `validation`
 // (`z.object({ body, params, query })`); the clients send the same params.
@@ -13,6 +14,8 @@ export const conversationListQuerySchema = z.object({
   asignadoA: z.union([objectId, z.literal('sin_asignar')]).optional(),
   estado: z.enum(ESTADOS_COMERCIALES).optional(),
   etiqueta: objectId.optional(),
+  /** Free text: contact name or phone (MOB-14 D3). The API escapes it before querying. */
+  q: searchTextSchema.optional(),
 });
 
 export const threadQuerySchema = z.object({

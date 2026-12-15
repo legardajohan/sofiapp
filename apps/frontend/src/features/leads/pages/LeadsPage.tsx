@@ -34,6 +34,8 @@ function leerFiltros(params: URLSearchParams): LeadsFiltros {
 
   return {
     page: Number.isInteger(page) && page > 0 ? page : 1,
+    // MOB-14: búsqueda por nombre o teléfono. Solo la tabla la usa.
+    q: params.get('q')?.trim() || undefined,
     // Ya no se valida contra una unión: los estados son del tenant. Si la clave no existe,
     // el backend responde página vacía (y el selector cae a "Todos los estados").
     estado: params.get('estado') ?? undefined,
@@ -95,7 +97,8 @@ export function LeadsPage(): React.ReactElement {
   }, [select]);
 
   const hayFiltros = Boolean(
-    filtros.estado ??
+    filtros.q ??
+      filtros.estado ??
       filtros.asesor ??
       filtros.semaforo ??
       filtros.etiqueta ??
@@ -118,6 +121,7 @@ export function LeadsPage(): React.ReactElement {
       // responsable no ha pedido volver a la tabla.
       if (vista === 'embudo') next.set('vista', 'embudo');
       if (siguiente.page > 1) next.set('page', String(siguiente.page));
+      if (siguiente.q) next.set('q', siguiente.q);
       if (siguiente.estado) next.set('estado', siguiente.estado);
       if (siguiente.semaforo) next.set('semaforo', siguiente.semaforo);
       if (siguiente.asesor) next.set('asesor', siguiente.asesor);
@@ -146,6 +150,8 @@ export function LeadsPage(): React.ReactElement {
         // sola etapa dejaria un tablero de una columna que la tabla ya dibuja mejor.
         next.delete('estado');
         next.delete('page');
+        // Ni búsqueda: el tablero no la admite y el campo no se ofrece ahí.
+        next.delete('q');
       } else {
         next.delete('vista');
       }
@@ -225,7 +231,7 @@ export function LeadsPage(): React.ReactElement {
         </div>
       </header>
 
-      <LeadsFilters filtros={filtros} onChange={aplicar} onClear={limpiar} />
+      <LeadsFilters filtros={filtros} onChange={aplicar} onClear={limpiar} conBusqueda={vista === 'tabla'} />
 
       {vista === 'embudo' ? (
         <PipelineBoard

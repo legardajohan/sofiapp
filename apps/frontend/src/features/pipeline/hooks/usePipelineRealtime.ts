@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { applyLeadEvent } from '@sofiapp/api-client';
+import { LEAD_STAGE_CHANGED, type LeadStageChangedEvent } from '@sofiapp/shared/leads';
 import { getSocket } from '../../../lib/socket.js';
 
 /**
@@ -19,15 +21,13 @@ export function usePipelineRealtime(): void {
   useEffect(() => {
     const socket = getSocket();
 
-    const onStageChanged = (): void => {
-      void qc.invalidateQueries({ queryKey: ['pipeline'] });
-      void qc.invalidateQueries({ queryKey: ['leads'] });
-    };
+    // MOB-14: the same refresh as the mobile app (`applyLeadEvent`).
+    const onStageChanged = (event?: LeadStageChangedEvent): void => applyLeadEvent(qc, event);
 
-    socket.on('lead:stage-changed', onStageChanged);
+    socket.on(LEAD_STAGE_CHANGED, onStageChanged);
 
     return () => {
-      socket.off('lead:stage-changed', onStageChanged);
+      socket.off(LEAD_STAGE_CHANGED, onStageChanged);
     };
   }, [qc]);
 }

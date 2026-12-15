@@ -1,12 +1,7 @@
 import type { ReactElement } from 'react';
-import { ComingSoon } from '@/components/coming-soon';
-import { Screen } from '@/components/screen';
+import { PipelineScreen } from '@/pipeline/pipeline-screen';
 
-// MOB-14 replaces this screen.
+// MOB-14: replaces MOB-10's placeholder. The «Más» entry opens the same board as the Leads tab.
 export default function Pipeline(): ReactElement {
-  return (
-    <Screen edges={['bottom']}>
-      <ComingSoon what="el embudo" />
-    </Screen>
-  );
+  return <PipelineScreen />;
 }

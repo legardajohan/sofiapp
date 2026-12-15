@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
+import { useToast } from '@/components/toast';
 import { conversationActionsApi, inboxApi } from '@/lib/api';
 import { useSessionStore } from '@/session/session.store';
 import { TestProviders, testQueryClient } from '@/test-utils';
@@ -81,6 +82,8 @@ describe('conversation actions', () => {
     await waitFor(() =>
       expect(api.createLead).toHaveBeenCalledWith({ clienteId: 'c1', nombre: 'Laura Gómez', telefono: '573001112233' }),
     );
+    // MOB-14 D17: «Lead creado» confirms it in the inbox, closable with the cross.
+    expect(useToast.getState().toast).toMatchObject({ title: 'Lead creado', description: 'Laura Gómez entró al embudo.' });
 
     await fireEvent.press(await screen.findByLabelText('Interesado'));
     await waitFor(() => expect(api.updateLeadStage).toHaveBeenCalledWith('l1', 'interesado'));

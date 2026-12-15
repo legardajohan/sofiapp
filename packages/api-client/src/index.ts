@@ -112,3 +112,9 @@ export type { ReportsApi, ReportsApiOptions } from './reports.api.js';
 export { reportsKeys } from './reports.keys.js';
 export { createReportsHooks, REPORTS_STALE_MS } from './reports.hooks.js';
 export type { ReportQueryOptions, ReportsHooks } from './reports.hooks.js';
+// MOB-14: leads and pipeline.
+export { createLeadsApi, LEADS_PAGE_SIZE } from './leads.api.js';
+export type { LeadsApi } from './leads.api.js';
+export { leadsKeys } from './leads.keys.js';
+export { applyLeadEvent, createLeadsHooks, invalidateLeads, refreshPipeline } from './leads.hooks.js';
+export type { LeadsHooks, MoveStageVariables } from './leads.hooks.js';

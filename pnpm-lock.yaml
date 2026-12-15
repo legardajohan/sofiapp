@@ -539,6 +539,9 @@ importers:
 
   packages/api-client:
     dependencies:
+      '@sofiapp/core':
+        specifier: workspace:*
+        version: link:../core
       '@sofiapp/shared':
         specifier: workspace:*
         version: link:../shared

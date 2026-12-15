@@ -3,6 +3,7 @@ import { Check } from 'lucide-react-native';
 import { useState, type ReactElement } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Sheet } from '@/components/sheet';
+import { showToast } from '@/components/toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -29,7 +30,11 @@ function CreateLeadForm({
     createLead.mutate(
       { conversationId: conversation.id, clienteId: conversation.id, nombre: name.trim(), telefono: phone },
       {
-        onSuccess: (lead) => onCreated(lead.id),
+        onSuccess: (lead) => {
+          // MOB-14 D17: the sheet moves on to the stage list; the toast confirms what happened.
+          showToast('Lead creado', `${lead.nombre} entró al embudo.`);
+          onCreated(lead.id);
+        },
         onError: (error) => showActionError('No se pudo crear el lead', error),
       },
     );

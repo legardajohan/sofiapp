@@ -1,4 +1,5 @@
 import {
+  createLeadsApi,
   createAccountApi,
   createActivityApi,
   createAppConfigApi,
@@ -72,3 +73,5 @@ export const organizerApi = createOrganizerApi(transport, { timeZone: deviceTime
 export const campaignsApi = createCampaignsApi(transport, { timeZone: deviceTimeZone });
 /** MOB-17: tenant reports; peak hours and active time cut hours and days in the phone's zone. */
 export const reportsApi = createReportsApi(transport, { timeZone: deviceTimeZone });
+// MOB-14: leads and the pipeline, the same API as the web.
+export const leadsApi = createLeadsApi(transport);
