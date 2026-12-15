@@ -136,6 +136,8 @@ jest.mock('react-native-reanimated', () => {
     withRepeat: toValue,
     withSequence: (...animations) => animations[animations.length - 1],
     withDelay: passthrough,
+    // MOB-20: layout transitions are a chainable builder; the static View ignores `layout`.
+    LinearTransition: { duration: () => ({ easing: () => ({}) }) },
   };
 });
 

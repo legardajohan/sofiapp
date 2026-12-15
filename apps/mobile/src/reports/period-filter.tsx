@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { DayField } from '@/organizer/date-field';
-import { Chips } from './chips';
+import { Chips } from '@/components/chips';
 import { usePeriodRange, useReportPeriod } from './period.store';
 
 const SHORT_LABEL: Readonly<Partial<Record<PeriodPreset, string>>> = {

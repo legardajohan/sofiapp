@@ -19,7 +19,7 @@ interface ChipsProps<T extends string | number> {
   scroll?: boolean;
 }
 
-/** A single choice among a few options: the period, the chart view, the granularity, the top. */
+/** A single choice among a few options shown at once: the period, a chart view, a status tab. */
 export function Chips<T extends string | number>({ options, value, onChange, label, testID, scroll }: ChipsProps<T>): ReactElement {
   const chips = options.map((o) => {
     const selected = o.value === value;

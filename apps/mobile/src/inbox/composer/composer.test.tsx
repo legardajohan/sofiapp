@@ -131,7 +131,7 @@ describe('Composer', () => {
 
     expect(screen.queryByLabelText('Mensaje')).toBeNull();
     await fireEvent.press(screen.getByText('Enviar plantilla'));
-    await fireEvent.press(await screen.findByLabelText('retomar_contacto'));
+    await fireEvent.press(await screen.findByLabelText('Retomar contacto'));
 
     const send = screen.getAllByText('Enviar plantilla').at(-1)!;
     // With an empty variable the button stays disabled.
@@ -146,6 +146,27 @@ describe('Composer', () => {
       { clienteId: 'c1', templateId: 't1', parametros: ['Laura'] },
       expect.objectContaining({ idempotencyKey: expect.any(String) }),
     );
+  });
+
+  it('shows templates as cards: readable name, category, preview without marks, samples folded (MOB-20)', async () => {
+    const base = { language: 'es', parametrosBody: 0, cabecera: 'NINGUNA' as const, imagen: null, obsoleta: false };
+    api.listApprovedTemplates.mockResolvedValue([
+      { ...base, id: 't1', name: 'promocion_octubre', category: 'MARKETING', cuerpo: '**Solo hoy** 20% para {{1}}', parametrosBody: 1 },
+      { ...base, id: 't2', name: 'hello_world', language: 'en_US', category: 'UTILITY', cuerpo: 'Hello World' },
+    ]);
+    await renderComposer(false);
+    await fireEvent.press(screen.getByText('Enviar plantilla'));
+
+    expect(await screen.findByLabelText('Promocion octubre, Promoción')).toBeTruthy();
+    expect(screen.getByText('Promoción')).toBeTruthy();
+    expect(screen.queryByText(/\*\*/)).toBeNull();
+    expect(screen.getByText(/Variable 1/)).toBeTruthy();
+    // Meta's sample waits folded at the end.
+    expect(screen.getByText('Ejemplos de Meta (1)')).toBeTruthy();
+    expect(screen.queryByText('Hello world')).toBeNull();
+    await fireEvent.press(screen.getByTestId('template-samples'));
+    expect(screen.getByText('Hello world')).toBeTruthy();
+    expect(screen.getByText('Inglés')).toBeTruthy();
   });
 
   it('records and sends a voice note as AAC', async () => {

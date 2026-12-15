@@ -232,11 +232,18 @@ export interface AudioConfigDTO {
 /** Header format of a WhatsApp template; only `NINGUNA`, `TEXT` and `IMAGE` can be sent today. */
 export type TemplateHeaderFormat = 'NINGUNA' | 'TEXT' | 'IMAGE' | 'VIDEO' | 'DOCUMENT';
 
+/** Meta's template category: promotion, transactional service or one-time code. */
+export type TemplateCategory = 'MARKETING' | 'UTILITY' | 'AUTHENTICATION';
+
 /** What a client needs to send an approved template (`GET /templates?status=APPROVED`). */
 export interface ApprovedTemplateDTO {
   id: string;
   name: string;
   language: string;
+  /** Optional for clients reading an older backend; the API has sent it since HT-WA-04 (MOB-20). */
+  category?: TemplateCategory;
+  /** Meta's sample value of each `{{n}}`, in order; empty when the template declared none. */
+  ejemplos?: string[];
   /** Body with `{{1}}`, `{{2}}`… placeholders; `null` if Meta did not return it. */
   cuerpo: string | null;
   /** How many `{{n}}` the body has: one value each, in order. */

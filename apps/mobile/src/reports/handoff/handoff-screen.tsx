@@ -78,10 +78,15 @@ function Proportion({ rate }: { rate: HandoffRateDTO }): ReactElement {
           </View>
           <Legend items={[{ label: 'Resueltas por Sofi', color: solved }, { label: 'Transferidas a un asesor', color: handed }]} />
           <ChartValues
+            columns={['Resultado', 'Conv.', '%']}
             rows={[
-              { key: 'solved', label: 'Resueltas por Sofi', color: solved, value: `${formatInteger(rate.resueltasPorIa)} · ${share(rate.resueltasPorIa)}` },
-              { key: 'handed', label: 'Transferidas a un asesor', color: handed, value: `${formatInteger(rate.transferidas)} · ${share(rate.transferidas)}` },
-            ]}
+              { key: 'solved', label: 'Resueltas por Sofi', color: solved, count: rate.resueltasPorIa },
+              { key: 'handed', label: 'Transferidas a un asesor', color: handed, count: rate.transferidas },
+            ].map(({ count, ...r }) => ({
+              ...r,
+              cells: [formatInteger(count), share(count)],
+              a11y: `${r.label}: ${formatInteger(count)} conversaciones, ${share(count)}`,
+            }))}
           />
         </View>
       )}
@@ -101,7 +106,7 @@ function Reasons({ rate }: { rate: HandoffRateDTO }): ReactElement {
         <HBars
           rows={rate.transferidasPorMotivo.map((r) => {
             const label = HANDOFF_REASON_LABEL[r.motivo];
-            const value = `${formatInteger(r.conversaciones)} · ${formatPercent(r.conversaciones / total)}`;
+            const value = `${formatInteger(r.conversaciones)} (${formatPercent(r.conversaciones / total)})`;
             return {
               key: r.motivo,
               label,

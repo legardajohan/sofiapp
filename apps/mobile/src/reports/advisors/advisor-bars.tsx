@@ -11,7 +11,7 @@ import type { AdvisorRowDTO } from '@sofiapp/shared/reports';
 import { useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useChartColors } from '../chart-colors';
-import { Chips } from '../chips';
+import { Chips } from '@/components/chips';
 import { HBars, Legend } from '../hbars';
 import { ReportSection, SectionEmpty } from '../kpi-grid';
 
@@ -67,7 +67,7 @@ export function AdvisorBars({ rows }: { rows: readonly AdvisorRowDTO[] }): React
                 { value: r.conversacionesAtendidas, color: handled },
                 { value: r.ventas, color: sales },
               ],
-              valueLabel: `${formatInteger(r.conversacionesAtendidas)} · ${formatInteger(r.ventas)}`,
+              valueLabel: `${formatInteger(r.conversacionesAtendidas)} ${r.conversacionesAtendidas === 1 ? 'atendida' : 'atendidas'}, ${formatInteger(r.ventas)} ${r.ventas === 1 ? 'venta' : 'ventas'}`,
               a11y: `${r.nombre}: ${formatInteger(r.conversacionesAtendidas)} atendidas, ${formatInteger(r.ventas)} ventas`,
             }))}
           />

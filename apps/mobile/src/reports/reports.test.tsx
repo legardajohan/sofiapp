@@ -182,8 +182,8 @@ describe('Productivity', () => {
 describe('Handoff', () => {
   it('shows the proportion and the reasons as text', async () => {
     await renderIn(<HandoffScreen />);
-    expect(await screen.findByLabelText(/^Resueltas por Sofi: 75 · 75,0\s?%$/)).toBeOnTheScreen();
-    expect(screen.getByLabelText(/^Transferidas a un asesor: 25 · 25,0\s?%$/)).toBeOnTheScreen();
+    expect(await screen.findByLabelText(/^Resueltas por Sofi: 75 conversaciones, 75,0\s?%$/)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Transferidas a un asesor: 25 conversaciones, 25,0\s?%$/)).toBeOnTheScreen();
     expect(screen.getByLabelText(/: 15 conversaciones, 60,0\s?%$/)).toBeOnTheScreen();
   });
 
@@ -227,7 +227,10 @@ describe('Peak hours', () => {
   it('shows the peak, the zone and every slot as text', async () => {
     await renderIn(<PeakHoursScreen />);
     expect(await screen.findByText(/Horas en tu zona: America\/Bogota/)).toBeOnTheScreen();
-    expect(screen.getAllByText(/\(pico\)/).length).toBe(2);
+    // One peak hour and one peak day, each marked and read with its two numbers apart.
+    expect(screen.getAllByText('Pico').length).toBe(2);
+    expect(screen.getAllByLabelText(/, pico: \d+ recibidos, \d+ enviados$/).length).toBe(2);
+    expect(screen.queryByText(/ · /)).toBeNull();
     // The chart is hidden from the screen reader: its values are the list above.
     expect(screen.getByTestId('peak-hours-chart', { includeHiddenElements: true })).toBeTruthy();
   });
