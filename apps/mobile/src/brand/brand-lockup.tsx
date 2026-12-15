@@ -18,7 +18,8 @@ import { LOCKUP_ART, type LockupPath } from './lockup-art.generated';
 
 // Mobile port of the web's SofiAppLogin (SofiAppLogin.css + rainbow-fill.css): the same lockup and
 // the same layers. Light: the SVG's own colors with its purple drop shadow. Dark: the silhouette is
-// filled with the moving rainbow and a blurred copy of it glows behind. A specular sheen sweeps
+// filled with the moving rainbow and a blurred copy of it glows behind, over a plain base (the icon's
+// gradient and a white wordmark) that keeps the lockup visible where the rainbow cannot be drawn. A specular sheen sweeps
 // across both themes. With reduced motion, nothing moves.
 // The colors below are part of the brand art (like the SVG's own), not UI tokens.
 
@@ -113,18 +114,26 @@ export function BrandLockup({ width }: BrandLockupProps): ReactElement {
           ))}
         </Defs>
 
-        {dark ? (
-          <RainbowFill rainbowX={rainbowX} />
-        ) : (
-          LOCKUP_ART.paths.map((p, i) => (
-            <LockupShape key={i} path={p} fill={p.gradient ? `url(#${p.gradient})` : '#000000'} />
-          ))
-        )}
+        {/* Always drawn (MOB-20): in dark the rainbow below covers it exactly, and if a device cannot
+            draw the clipped, animated rainbow, the lockup still shows instead of vanishing. */}
+        {LOCKUP_ART.paths.map((p, i) => (
+          <LockupShape key={i} path={p} fill={lockupFill(p, dark)} />
+        ))}
+        {dark ? <RainbowFill rainbowX={rainbowX} /> : null}
 
         {reduceMotion ? null : <Sheen sheenX={sheenX} />}
       </Svg>
     </View>
   );
+}
+
+/** The wordmark's ink on a dark background: the SVG's black would vanish there. Brand art, not a token. */
+export const DARK_WORDMARK_INK = '#ffffff';
+
+/** A path's own fill: its gradient (the icon), else the wordmark ink of the theme. */
+export function lockupFill(path: LockupPath, dark: boolean): string {
+  if (path.gradient) return `url(#${path.gradient})`;
+  return dark ? DARK_WORDMARK_INK : '#000000';
 }
 
 function LockupShape({ path, fill }: { path: LockupPath; fill: string }): ReactElement {

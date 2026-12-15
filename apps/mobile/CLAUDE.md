@@ -103,7 +103,7 @@ en la web.
      **genera** con `pnpm --filter @sofiapp/mobile brand` (`scripts/sync-mobile-brand.mjs`); el
      `lint` falla si queda desactualizado. `BrandLockup` (`src/brand/brand-lockup.tsx`) lo dibuja
      con las mismas capas del login web: en light los colores del SVG con su sombra morada; en dark
-     el arcoíris animado de `rainbow-fill.css` con su halo difuso; el barrido de luz en ambos temas.
+     el arcoíris animado de `rainbow-fill.css` con su halo difuso, sobre una base que siempre se pinta (ícono con su degradado y texto en blanco, MOB-20) para que el logo no desaparezca si el dispositivo no dibuja el arcoíris recortado; el barrido de luz en ambos temas.
      Con «reducir movimiento» nada se anima. Esos colores son del logo, no tokens de UI.
    - Ícono, ícono adaptativo de Android y splash (`assets/images/`) son `sofiapp-v1.svg` rasterizado
      a 1024×1024 (ícono opaco sobre blanco; los otros dos con transparencia). Si cambia el logo, se

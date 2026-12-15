@@ -25,6 +25,9 @@ Cuatro roces detectados al usar la app, más uno extra:
    muestra la vista; el resto de filtros se esconde en un panel largo.
 4. **Reportes**: el «·» separa números sin decir qué es cada uno («2 · 100,0%», «1 · 5»).
 5. **Extra:** las etiquetas del eje X de los gráficos de barras se cortan («0…»).
+6. **Extra (hallado al probar):** en modo oscuro el logo de SofiApp no se ve en la carga ni en el
+   login. En oscuro solo existía como el arcoíris recortado por la silueta y animado; donde el
+   dispositivo no lo dibuja, no quedaba nada.
 
 No cambia la lógica de envío, filtrado ni cálculo, ni el backend: el API de plantillas ya devuelve
 `category` y `ejemplos` (`mapToResponse` en `whatsapp-template.service.ts`); solo faltaban en el DTO
@@ -56,6 +59,10 @@ compartido.
 - **D5. Ejes.** Solo algunas barras llevan etiqueta (horas 0, 6, 12, 18 como «0 h»; días con el
   raleo de «Por día»), con ancho de etiqueta propio para que no se corten.
 
+- **D6. Logo en oscuro.** Debajo del arcoíris siempre se pintan los trazos del logo: el ícono con su
+  degradado y el texto en blanco. Si el arcoíris se dibuja, la cubre exactamente; si no, el logo se
+  sigue viendo. El tema elegido sigue siendo de la instalación (MOB-10): el login lo respeta.
+
 ## Criterios de aceptación
 
 1. Una franja con motivo largo se expande y se pliega al tocarla; con motivo corto no es tocable.
@@ -65,7 +72,8 @@ compartido.
    activos se ve el total y «Limpiar filtros».
 4. Ningún reporte separa dos números con «·»; las listas de Escalamiento y Horas pico son tablas.
 5. Las etiquetas del eje X se leen completas.
-6. Typecheck, lint y tests del móvil, `core` y la web en verde. Light y dark.
+6. En modo oscuro el logo se ve en la pantalla de carga y en el login.
+7. Typecheck, lint y tests del móvil, `core` y la web en verde. Light y dark.
 
 ## Tasks
 
@@ -80,4 +88,5 @@ compartido.
 - [x] T9. `@sofiapp/core` `whatsapp-templates.ts` (nombre legible, ejemplos de Meta, categorías, segmentos) con tests.
 - [x] T10. `TemplatePicker` con tarjetas, buscador, categorías y sección de ejemplos; formulario con vista previa formateada (D2); tests.
 - [x] T11. `apps/mobile/CLAUDE.md` actualizado.
+- [x] T13. Capa base del logo en oscuro (D6) con tests.
 - [x] T12. Verde: core, api-client, mobile (typecheck, lint, test) y web (build, lint, test).
