@@ -8,6 +8,7 @@ import {
 } from './estado.service.js';
 import type {
   CreateEstadoBody,
+  DeleteEstadoQuery,
   ListEstadosQuery,
   ReorderEstadosBody,
   UpdateEstadoBody,
@@ -54,7 +55,8 @@ export const updateEstadoController: RequestHandler = async (req, res) => {
 export const deleteEstadoController: RequestHandler = async (req, res) => {
   const tenantId = req.user!.tenantId!.toString();
   const id = req.params['id'] as string;
+  const { moveTo } = req.validatedQuery as unknown as DeleteEstadoQuery;
 
-  await deleteEstado(tenantId, id);
+  await deleteEstado(tenantId, id, moveTo ? { moveTo, actorId: req.user!.sub } : undefined);
   res.status(204).send();
 };

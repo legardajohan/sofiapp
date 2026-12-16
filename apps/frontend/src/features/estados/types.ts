@@ -1,52 +1,17 @@
-/** Una etapa del pipeline de leads. Es dato del tenant, no un enum del código (HU-CRM-03). */
-export interface EstadoDTO {
-  id: string;
-  /** Clave estable: es lo que queda grabado en `Lead.estado`. No cambia al renombrar. */
-  key: string;
-  label: string;
-  /** `#RRGGBB` elegido por la empresa. Nunca un token de diseño. */
-  color: string;
-  orden: number;
-  activo: boolean;
-  esDefecto: boolean;
-  /**
-   * Etapa terminal del embudo (HU-PIPE-01): de fábrica, «Perdido» y «Declinado».
-   *
-   * Es descriptivo, no restrictivo: no impide mover un lead fuera de ella. Solo sirve para que el
-   * tablero señale qué columnas cierran el recorrido.
-   */
-  esSalida: boolean;
-  /**
-   * Cuenta como venta en las métricas de campañas (HU-MARK-04): un lead que entra aquí poco después
-   * de recibir una campaña la suma como conversión. De fábrica, «Pagado».
-   */
-  esConversion: boolean;
-  /**
-   * Cuántos leads la tienen grabada. Solo llega con `fetchEstados({ uso: true })`, que es lo que
-   * pide la pantalla de gestión: es la cifra que explica por qué una etapa no se puede eliminar.
-   * `undefined` = no se preguntó, que no es lo mismo que cero.
-   */
-  leads?: number;
-}
-
-export interface CreateEstadoPayload {
-  label: string;
-  color?: string;
-}
+import type {
+  CreateStageBody,
+  ManagedStageDTO,
+  UpdateStageBody,
+} from '@sofiapp/shared/catalog';
 
 /**
- * Cambios admitidos sobre una etapa ya creada. **`key` no está**: es el vínculo con los leads que ya
- * la tienen grabada, así que renombrar cambia el `label` y deja la clave quieta.
+ * A stage of the lead pipeline, as the management screen sees it. Since MOB-15 it is the shared
+ * contract (`@sofiapp/shared/catalog`); the Spanish names stay for the screens that use them.
  */
-export interface UpdateEstadoPayload {
-  label?: string;
-  color?: string;
-  orden?: number;
-  /** `false` archiva la etapa (sale del tablero y de los selectores); `true` la recupera. */
-  activo?: boolean;
-  esSalida?: boolean;
-  esConversion?: boolean;
-}
+export type EstadoDTO = ManagedStageDTO;
+export type CreateEstadoPayload = CreateStageBody;
+/** `key` is not editable: it is the link with the leads that already have it. */
+export type UpdateEstadoPayload = UpdateStageBody;
 
 /**
  * Por qué el backend rechazó un borrado, tal como viaja en `AppError.details`.
@@ -62,18 +27,8 @@ export interface BloqueoBorrado {
   enUso: number;
 }
 
-/**
- * Clave de la etapa donde nacen los leads convertidos.
- *
- * Espejo de `KEY_ESTADO_ENTRADA` en `apps/backend/src/features/estado/estado.types.ts`, igual que
- * `EstadoDTO` es espejo de `IEstadoResponse`: el repositorio no comparte tipos entre apps todavía.
- * El backend es quien manda —rechaza borrarla y archivarla—; esto solo sirve para no ofrecer aquí
- * un botón que allí siempre va a fallar.
- */
-export const KEY_ETAPA_ENTRADA = 'nuevo';
+/** Key of the stage where converted leads are born (`@sofiapp/shared/catalog`). */
+export { ENTRY_STAGE_KEY as KEY_ETAPA_ENTRADA } from '@sofiapp/shared/catalog';
 
-/**
- * Color de una etapa creada sin elegir uno. Gris neutro: no hereda significado hasta que se lo den.
- * Espejo de `COLOR_ESTADO_DEFECTO` del backend, que es quien lo aplica si el alta no manda color.
- */
-export const COLOR_ETAPA_DEFECTO = '#475569';
+/** Color of a stage created without one (`@sofiapp/shared/catalog`). */
+export { DEFAULT_STAGE_COLOR as COLOR_ETAPA_DEFECTO } from '@sofiapp/shared/catalog';

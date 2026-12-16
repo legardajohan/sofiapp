@@ -21,7 +21,9 @@ completa, extracción y resumen con IA, y notas que pueden ser pendientes con fe
 switch), recordatorio en la app y push `pendiente.due`. **MOB-16**: Campañas (lista con estado y
 progreso, detalle con audiencia, métricas y actividad diaria; pausar, reanudar, cancelar y
 reprogramar). **MOB-14**: Leads (lista con búsqueda y filtros, detalle, crear desde una conversación,
-etapa, semáforo y eliminar con motivo) y Embudo (una etapa por pantalla y «Mover a…»). **MOB-17**: Reportes (productividad, escalamiento, productos y horas pico) con el periodo
+etapa, semáforo y eliminar con motivo) y Embudo (una etapa por pantalla y «Mover a…»). **MOB-15**:
+Etapas (crear, editar, archivar, ordenar con «Subir» y «Bajar», eliminar eligiendo a dónde van sus leads)
+y Etiquetas (crear, editar y eliminar), con los colores de la web. **MOB-17**: Reportes (productividad, escalamiento, productos y horas pico) con el periodo
 de la web, la zona del teléfono y los valores de cada gráfico en texto. **MOB-18**: Usuarios (lista
 por rol con cupo, acciones por fila según el backend, rol, contraseña, desactivar, reactivar, eliminar
 con resolución de conversaciones y equipo, formulario a pantalla completa y solicitudes de borrado).
@@ -341,8 +343,18 @@ módulos de «Más») se apila encima desde la pila de `app/(app)/_layout.tsx`, 
   confirmar datos) y `pipeline.tsx` (el mismo tablero, con cabecera nativa).
 - **Pantallas** en `src/leads/` (`leads-tab`, `leads-list`, `filters-sheet`, `lead-detail`,
   `choice-sheet` para etapa, semáforo y «Mover a…», `delete-lead-sheet`, `traffic-light-history`,
-  `new-lead/`) y `src/pipeline/` (`pipeline-screen` con FlashList horizontal paginada y puntos,
-  `stage-page`, `pipeline-card`).
+  `new-lead/`) y `src/pipeline/` (`pipeline-screen` con FlashList horizontal paginada, `stage-banners` (franja de
+  banners: barra de color, nombre y total de cada etapa; tocar uno salta a ella, mantenerlo pulsado abre
+  sus opciones), `stage-page`, `pipeline-card` (abrir,
+  «Mover a…» y eliminar con motivo y confirmación) y
+  `lead-pendings` (botón con los recordatorios abiertos de las notas del lead y su hoja; el contacto del
+  lead es su `conversacionId`)). Cada etapa recibe la altura medida del tablero: una lista vertical
+  dentro de una horizontal sin altura fija entra en un bucle de renders. Nada de `shadow-*` que se
+  ponga y quite según el estado: NativeWind reconstruye el componente y en desarrollo falla. En la vista
+  Embudo, el + crea etapas y el lápiz edita, archiva o elimina la etapa de enfrente con
+  `useStagePanels` (`src/stages/stage-panels.tsx`, el mismo flujo de Más › Etapas). La primera página
+  del tablero es «Pendientes» (`agenda-page.tsx`, banner ámbar): los recordatorios abiertos de las notas
+  de los leads por día y hora, para quien puede ver el Organizador.
 - **Embudo:** la primera página de cada etapa sale de `GET /pipeline` (semilla, sin pedirla otra vez) y
   «cargar más» va a `GET /leads?estado=`. «Mover a…» es optimista sobre el tablero y las dos etapas, y
   se revierte con el mensaje del API. Sin arrastrar y soltar.
@@ -350,6 +362,27 @@ módulos de «Más») se apila encima desde la pila de `app/(app)/_layout.tsx`, 
   primer plano, `invalidateLeads`.
 - **Sin conexión:** se ve lo último cargado y crear, cambiar etapa o semáforo, mover y eliminar quedan
   deshabilitados con el aviso; no se encolan.
+
+**Etapas y Etiquetas (MOB-15).** Desde «Más» (`SETTINGS_ROLES`).
+
+- **Lo compartido:** la subruta `@sofiapp/shared/catalog` (`ManagedStageDTO` con `leads?`, los cuerpos,
+  `DeleteStageBlock`, `TAG_NAME_MAX`, `STAGE_NAME_MAX`, `ENTRY_STAGE_KEY`, `DEFAULT_STAGE_COLOR`). En
+  `@sofiapp/core`, `catalog` (`orderLike`, `moveUp`, `moveDown`, `stagesForManagement`,
+  `canDeleteStage`, `reassignTargets`, `CATALOG_COLOR_PRESETS`, `tagColors`, `contrastRatio`). En
+  `@sofiapp/api-client`, `createCatalogApi`, `catalogKeys` (`['estados']`, `['estados','uso']`,
+  `['tags']`), `createCatalogHooks`, `invalidateCatalog` (también refresca Embudo y leads) y
+  `deleteBlockFromError`. La web usa lo mismo.
+- **Reasignar:** `DELETE /api/estados/:id?moveTo=<id>` mueve los leads a otra etapa activa y luego la
+  borra; sin `moveTo` y con leads, `409 en_uso`. Un 409 tardío (entró un lead) convierte la
+  confirmación en la elección de destino.
+- **Rutas:** `app/(app)/stages.tsx` y `tags.tsx`, con cabecera nativa y «+» a la derecha. Sin rol, o
+  ante un 403, «Esta configuración no está disponible para tu rol».
+- **Pantallas:** `src/stages/` (`stages-screen`, `stage-row` con «Subir»/«Bajar» optimistas y
+  revertidos con el mensaje del API, `stage-actions-sheet`, `stage-form-sheet`, `delete-stage-sheet`,
+  `choice-rows`) y `src/tags/` (`tags-screen`, `tag-sheets`). `src/catalog/` tiene los hooks,
+  `ColorPicker` (los 8 colores, radios de 44 pt, vista previa) y `CatalogChip` (color de la empresa con
+  contraste AA en cada tema).
+- **Sin conexión:** se ve la caché y crear, editar, ordenar y eliminar quedan deshabilitados.
 
 **Reportes (MOB-17).** Los cuatro de la web, en lectura.
 
@@ -506,7 +539,7 @@ español, de «tú».
 | `pnpm --filter @sofiapp/mobile brand` | Regenera `src/brand/lockup-art.generated.ts` desde el lockup de la web |
 
 Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E): `apps/mobile/.maestro/` (MOB-05:
-`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`; MOB-13: `close-pending.yaml`; MOB-14: `move-lead-stage.yaml`; MOB-16: `campaign-control.yaml`; MOB-17: `reports.yaml`; MOB-18: `users.yaml`; MOB-19: `assistant-reports.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
+`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`; MOB-13: `close-pending.yaml`; MOB-14: `move-lead-stage.yaml`; MOB-15: `stages-and-tags.yaml`; MOB-16: `campaign-control.yaml`; MOB-17: `reports.yaml`; MOB-18: `users.yaml`; MOB-19: `assistant-reports.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
 
 **Dev build, no Expo Go.** Hace falta Android Studio con un emulador (o un teléfono con depuración
 USB) y JDK 17 para `android`; iOS se compila en la nube con

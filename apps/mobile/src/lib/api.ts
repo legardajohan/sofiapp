@@ -1,4 +1,5 @@
 import {
+  createCatalogApi,
   createLeadsApi,
   createAccountApi,
   createActivityApi,
@@ -81,3 +82,5 @@ export const leadsApi = createLeadsApi(transport);
 export const usersApi = createUsersApi(transport);
 /** MOB-19: reports of Sofi's answers, reviewed by the company. */
 export const messageReportsApi = createMessageReportsApi(transport);
+/** MOB-15: managing pipeline stages and tags, the same calls as the web. */
+export const catalogApi = createCatalogApi(transport);

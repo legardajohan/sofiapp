@@ -42,7 +42,8 @@ export interface MoreEntry {
 }
 
 export const MORE_ENTRIES: readonly MoreEntry[] = [
-  { key: 'pipeline', label: 'Embudo', href: '/pipeline', icon: Filter },
+  // The board lives in the Leads tab: opening it there keeps the tab bar (see `more-screen.tsx`).
+  { key: 'pipeline', label: 'Embudo', href: '/leads', icon: Filter },
   { key: 'stages', label: 'Etapas', href: '/stages', icon: Layers, rolesEmpresa: SETTINGS_ROLES },
   { key: 'tags', label: 'Etiquetas', href: '/tags', icon: Tag, rolesEmpresa: SETTINGS_ROLES },
   { key: 'campaigns', label: 'Campañas', href: '/campaigns', icon: Megaphone, rolesEmpresa: SETTINGS_ROLES },

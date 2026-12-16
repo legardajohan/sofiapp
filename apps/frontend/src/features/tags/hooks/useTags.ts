@@ -1,16 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import axios from 'axios';
+import { invalidateCatalog } from '@sofiapp/api-client';
 import { createTag, deleteTag, fetchTags, updateTag } from '../api.js';
+// The same reader of the API message as the leads screens: it understands the shared `ApiError`.
+import { motivo } from '../../leads/lib/errors.js';
 import type { CreateTagPayload, TagDTO, UpdateTagPayload } from '../types.js';
-
-/** Mensaje del backend si lo hay: "Ya existe una etiqueta con ese nombre" dice más que un genérico. */
-function motivo(error: unknown, fallback: string): string {
-  if (axios.isAxiosError(error) && typeof error.response?.data?.message === 'string') {
-    return error.response.data.message;
-  }
-  return fallback;
-}
 
 export function useTags() {
   return useQuery<TagDTO[]>({ queryKey: ['tags'], queryFn: fetchTags });
@@ -20,7 +14,8 @@ export function useTags() {
 function useInvalidarEtiquetas(): () => void {
   const qc = useQueryClient();
   return () => {
-    void qc.invalidateQueries({ queryKey: ['tags'] });
+    // MOB-15: tags, stages, the board and leads, as in the mobile app; and the inbox.
+    invalidateCatalog(qc);
     void qc.invalidateQueries({ queryKey: ['conversations'] });
   };
 }
