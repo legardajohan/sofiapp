@@ -136,3 +136,15 @@ export type { MessageReportsApi } from './message-reports.api.js';
 export { messageReportsKeys } from './message-reports.keys.js';
 export { createMessageReportsHooks } from './message-reports.hooks.js';
 export type { MessageReportsHooks } from './message-reports.hooks.js';
+// MOB-15: pipeline stages and tags management.
+export { createCatalogApi, deleteBlockFromError } from './catalog.api.js';
+export type { CatalogApi } from './catalog.api.js';
+export { catalogKeys } from './catalog.keys.js';
+export { createCatalogHooks, invalidateCatalog, reorderStagesOptions } from './catalog.hooks.js';
+export type {
+  CatalogHooks,
+  DeleteStageVariables,
+  ReorderSnapshot,
+  UpdateStageVariables,
+  UpdateTagVariables,
+} from './catalog.hooks.js';

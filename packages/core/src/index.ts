@@ -178,3 +178,19 @@ export {
   templateSegments,
 } from './whatsapp-templates.js';
 export type { TemplateSegment } from './whatsapp-templates.js';
+// MOB-15: stages and tags management.
+export {
+  CATALOG_COLOR_PRESETS,
+  ENTRY_STAGE_REASON,
+  canDeleteStage,
+  contrastRatio,
+  moveDown,
+  moveUp,
+  orderLike,
+  reassignTargets,
+  sortByOrder,
+  stagesForManagement,
+  tagColors,
+  tagContrast,
+} from './catalog.js';
+export type { ColorTheme, TagColors } from './catalog.js';

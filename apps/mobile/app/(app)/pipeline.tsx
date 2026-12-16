@@ -1,7 +1,14 @@
-import type { ReactElement } from 'react';
-import { PipelineScreen } from '@/pipeline/pipeline-screen';
+import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
+import { useLeadsView } from '@/leads/leads-view.store';
 
-// MOB-14: replaces MOB-10's placeholder. The «Más» entry opens the same board as the Leads tab.
-export default function Pipeline(): ReactElement {
-  return <PipelineScreen />;
+// MOB-14: the board lives in the Leads tab (with the tab bar). This route stays for deep links and
+// sends them there, already on the board.
+export default function Pipeline(): null {
+  const router = useRouter();
+  useEffect(() => {
+    useLeadsView.getState().setView('board');
+    router.replace('/leads');
+  }, [router]);
+  return null;
 }

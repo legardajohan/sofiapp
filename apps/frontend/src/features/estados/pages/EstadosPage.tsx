@@ -32,6 +32,7 @@ import {
   useReorderEstados,
   useUpdateEstado,
 } from '../hooks/useEstados.js';
+import { reassignTargets } from '@sofiapp/core';
 import { bloqueoEnError } from '../lib/bloqueo.js';
 import type { EstadoDTO } from '../types.js';
 
@@ -183,9 +184,9 @@ export function EstadosPage(): React.ReactElement {
     setPorEliminar(estado);
   }
 
-  function confirmarEliminar(): void {
+  function confirmarEliminar(moveTo?: string): void {
     if (!porEliminar) return;
-    borrar.mutate(porEliminar.id, { onSuccess: () => setPorEliminar(null) });
+    borrar.mutate({ id: porEliminar.id, moveTo }, { onSuccess: () => setPorEliminar(null) });
   }
 
   function archivar(estado: EstadoDTO, alTerminar?: () => void): void {
@@ -335,6 +336,7 @@ export function EstadosPage(): React.ReactElement {
       <EliminarEtapaDialog
         etapa={porEliminar}
         bloqueo={bloqueoEnError(borrar.error)}
+        destinos={porEliminar ? reassignTargets(activas, porEliminar) : []}
         borrando={borrar.isPending}
         archivando={actualizar.isPending}
         onOpenChange={(abierto) => {

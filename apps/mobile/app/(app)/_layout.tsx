@@ -50,7 +50,8 @@ export default function AppLayout(): ReactElement {
           <Stack.Screen name="notifications" options={{ ...HEADER, title: 'Notificaciones' }} />
           <Stack.Screen name="settings/index" options={{ ...HEADER, title: 'Ajustes' }} />
           <Stack.Screen name="settings/password" options={{ ...HEADER, title: 'Cambiar mi contraseña' }} />
-          <Stack.Screen name="pipeline" options={{ ...HEADER, title: 'Embudo' }} />
+          {/* Only a redirect to the Leads tab on its board (keeps the tab bar). */}
+          <Stack.Screen name="pipeline" options={{ headerShown: false }} />
           {/* MOB-14: a lead, and a new one from a conversation. */}
           <Stack.Screen name="leads/[id]" options={{ ...HEADER, title: 'Lead' }} />
           <Stack.Screen name="leads/new" options={{ ...HEADER, title: 'Nuevo lead' }} />

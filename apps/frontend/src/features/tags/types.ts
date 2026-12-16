@@ -12,15 +12,10 @@ export interface TagDTO {
   campaignId?: string | null;
 }
 
-/** Tope del nombre de una etiqueta (HU-MARK-07: antes 30, no cabía «Campaña {nombre} - {fecha}»). */
-export const TAG_NOMBRE_MAX = 60;
+/** Tope del nombre de una etiqueta (HU-MARK-07). Since MOB-15, from `@sofiapp/shared/catalog`. */
+export { TAG_NAME_MAX as TAG_NOMBRE_MAX } from '@sofiapp/shared/catalog';
 
-export interface CreateTagPayload {
-  nombre: string;
-  color: string;
-}
-
-export interface UpdateTagPayload {
-  nombre?: string;
-  color?: string;
-}
+export type {
+  CreateTagBody as CreateTagPayload,
+  UpdateTagBody as UpdateTagPayload,
+} from '@sofiapp/shared/catalog';

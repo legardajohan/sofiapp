@@ -154,6 +154,11 @@ cerrado.
   `createUsersApi` de `@sofiapp/api-client`) con las mismas firmas; los tipos son alias de
   `@sofiapp/shared/users` y los errores se leen con `apiErrorMessage` y `userDependenciesFromError`
   (ya no `axios.isAxiosError`). Las claves siguen bajo `['users']` (`usersKeys`).
+- **Etapas y Etiquetas (MOB-15):** `features/estados/api.ts` y `features/tags/api.ts` delegan en
+  `catalogApi` (`createCatalogApi`, en `src/api/inbox-client.ts`) con las mismas firmas; los tipos son
+  alias de `@sofiapp/shared/catalog`, el orden y la paleta con contraste salen de `@sofiapp/core` y las
+  mutaciones invalidan con `invalidateCatalog`. Eliminar una etapa con leads pide la etapa de destino
+  (`?moveTo`), y «Archivar» sigue como alternativa.
 - La lógica compartida con el móvil (roles, formato, moneda, agenda, grupos de usuarios) se importa
   de `@sofiapp/core`, no de `src/lib/`. Guía de extracción: `apps/mobile/CLAUDE.md` §6.
 - **El JWT viaja en una cookie `httpOnly`** que el navegador envía solo (`withCredentials: true`).

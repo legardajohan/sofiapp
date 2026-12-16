@@ -9,6 +9,8 @@ import {
 } from '../api.js';
 // Un solo extractor del mensaje del backend para toda la pantalla de leads (HU-PIPE-01).
 import { motivo } from '../../leads/lib/errors.js';
+import { orderLike } from '@sofiapp/core';
+import { invalidateCatalog } from '@sofiapp/api-client';
 import { bloqueoEnError } from '../lib/bloqueo.js';
 import type { CreateEstadoPayload, EstadoDTO, UpdateEstadoPayload } from '../types.js';
 
@@ -43,11 +45,8 @@ export function useEstadosConUso() {
  */
 function useInvalidarCatalogo(): () => void {
   const qc = useQueryClient();
-  return () => {
-    void qc.invalidateQueries({ queryKey: ['estados'] });
-    void qc.invalidateQueries({ queryKey: ['pipeline'] });
-    void qc.invalidateQueries({ queryKey: ['leads'] });
-  };
+  // MOB-15: the same invalidation as the mobile app (`@sofiapp/api-client`), tags included.
+  return () => invalidateCatalog(qc);
 }
 
 export function useCreateEstado() {
@@ -79,13 +78,14 @@ export function useUpdateEstado() {
   });
 }
 
+/** `moveTo`: where the stage's leads go before it is deleted (MOB-15 D1). */
 export function useDeleteEstado() {
   const invalidar = useInvalidarCatalogo();
   return useMutation({
-    mutationFn: (id: string) => deleteEstado(id),
-    onSuccess: () => {
+    mutationFn: ({ id, moveTo }: { id: string; moveTo?: string }) => deleteEstado(id, moveTo),
+    onSuccess: (_data, { moveTo }) => {
       invalidar();
-      toast.success('Etapa eliminada');
+      toast.success(moveTo ? 'Leads movidos y etapa eliminada' : 'Etapa eliminada');
     },
     onError: (error) => {
       // Un borrado bloqueado no es un fallo que anunciar de refilón: el diálogo se queda abierto
@@ -105,11 +105,7 @@ export function useDeleteEstado() {
  * sería un fallo mucho peor que verla desplazada.
  */
 export function ordenarComo(estados: EstadoDTO[], ids: string[]): EstadoDTO[] {
-  const porId = new Map(estados.map((e) => [e.id, e]));
-  const ordenadas = ids.flatMap((id) => porId.get(id) ?? []);
-  const fuera = estados.filter((e) => !ids.includes(e.id));
-
-  return [...ordenadas, ...fuera].map((estado, orden) => ({ ...estado, orden }));
+  return orderLike(estados, ids);
 }
 
 /**

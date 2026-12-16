@@ -670,6 +670,13 @@ hacia la web ya existía (`lead:stage-changed`). Sin conexión, todo queda en le
 
 **MOB-15 — Etapas y Etiquetas.** CRUD de etapas (color, activo, eliminar con reasignación, orden con
 «Subir» y «Bajar») y de etiquetas.
+Lo que decidió la spec (`docs/specs/MOB-15-etapas-etiquetas/`): el backend no reasignaba, así que
+`DELETE /api/estados/:id` acepta ahora `?moveTo=<id>` (mueve los leads con su historial, sin contar
+conversión de campaña) con tests de aislamiento, y la web ganó el mismo selector de destino en su
+diálogo. Sin tiempo real nuevo: el Embudo del teléfono se actualiza al instante y la web al refrescar.
+Contratos en `@sofiapp/shared/catalog`, lógica (orden, destinos, paleta y contraste AA de los colores
+de la empresa) en `@sofiapp/core` (`catalog`) y API, claves e hooks en `@sofiapp/api-client`, con la
+web migrada. El teléfono ofrece solo los 8 colores de la web (sin hex libre) y nada de arrastrar.
 
 **MOB-16 — Campañas: seguir y controlar.** Lista con estado y progreso, detalle con métricas, audiencia
 y actividad diaria; pausar, reanudar, cancelar y reprogramar.

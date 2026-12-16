@@ -1,12 +1,16 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { CompanyRole } from '@sofiapp/shared/auth';
+import { useLeadsView } from '@/leads/leads-view.store';
 import { useSessionStore } from '@/session/session.store';
 import { TestProviders, testQueryClient } from '@/test-utils';
 import { MoreScreen } from './more-screen';
 
 // MOB-10 criteria 1 and 2: «Más» by company role, and each entry opens its screen.
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn() }) }));
+const mockNavigate = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush, navigate: mockNavigate, back: jest.fn() }),
+}));
 
 function signIn(rolEmpresa: CompanyRole): void {
   useSessionStore.setState({
@@ -48,6 +52,16 @@ describe('MoreScreen', () => {
     expect(screen.queryByText('Usuarios')).toBeNull();
     expect(screen.getByText('Embudo')).toBeOnTheScreen();
     expect(screen.getByText('Asistente IA › Reportes')).toBeOnTheScreen();
+  });
+
+  it('opens Embudo in the Leads tab on its board, keeping the tab bar', async () => {
+    useLeadsView.setState({ view: 'list' });
+    signIn('asesor');
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Embudo'));
+    expect(useLeadsView.getState().view).toBe('board');
+    expect(mockNavigate).toHaveBeenCalledWith('/leads');
+    expect(mockPush).not.toHaveBeenCalledWith('/pipeline');
   });
 
   // MOB-16 criterion 7: Campañas follows SETTINGS_ROLES (every company role today).

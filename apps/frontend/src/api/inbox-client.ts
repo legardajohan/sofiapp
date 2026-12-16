@@ -1,4 +1,6 @@
 import {
+  createCatalogApi,
+  type CatalogApi,
   createLeadsApi,
   type LeadsApi,
   createCampaignsApi,
@@ -52,3 +54,5 @@ export const leadsApi: LeadsApi = createLeadsApi(webTransport);
 export const usersApi: UsersApi = createUsersApi(webTransport);
 // MOB-19: reports of Sofi's answers, the same calls the mobile app makes.
 export const messageReportsApi: MessageReportsApi = createMessageReportsApi(webTransport);
+// MOB-15: managing pipeline stages and tags, the same calls the mobile app makes.
+export const catalogApi: CatalogApi = createCatalogApi(webTransport);

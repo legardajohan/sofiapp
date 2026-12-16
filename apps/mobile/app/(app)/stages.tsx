@@ -1,12 +1,7 @@
 import type { ReactElement } from 'react';
-import { ComingSoon } from '@/components/coming-soon';
-import { Screen } from '@/components/screen';
+import { StagesScreen } from '@/stages/stages-screen';
 
-// MOB-15 replaces this screen.
+// MOB-15: replaces MOB-10's placeholder. The «Más» entry still points to `/stages`.
 export default function Stages(): ReactElement {
-  return (
-    <Screen edges={['bottom']}>
-      <ComingSoon what="las etapas" />
-    </Screen>
-  );
+  return <StagesScreen />;
 }
