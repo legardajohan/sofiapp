@@ -659,6 +659,14 @@ Con la app abierta, `pendiente.due` no muestra franja: lo muestra el recordatori
 campañas), crear, editar, cambiar estado y eliminar. Embudo con una etapa por página deslizando en
 horizontal y «Mover a…»; si `GET /pipeline` trae las columnas completas, se agrega paginación por
 etapa.
+Lo que decidió la spec (`docs/specs/MOB-14-leads-embudo/`): `GET /pipeline` ya traía la primera
+página y el `total` real por etapa, así que **no** hubo paginación nueva en el backend: «cargar más»
+usa `GET /leads?estado=`. Lo único nuevo del API es `?q=` (nombre o teléfono) en `/leads` y
+`/conversations`, con tests de aislamiento; la web de Leads ganó el campo de búsqueda. «Editar» es
+etapa y semáforo, como la web; el lead se crea eligiendo una conversación. Contratos en
+`@sofiapp/shared/leads`, lógica en `@sofiapp/core` (`leads`) y API, claves, hooks y
+`applyLeadEvent` en `@sofiapp/api-client`, con la web migrada. «Mover a…» es optimista; el tiempo real
+hacia la web ya existía (`lead:stage-changed`). Sin conexión, todo queda en lectura.
 
 **MOB-15 — Etapas y Etiquetas.** CRUD de etapas (color, activo, eliminar con reasignación, orden con
 «Subir» y «Bajar») y de etiquetas.

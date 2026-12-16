@@ -26,7 +26,16 @@ export function newNoteBody(draft: NoteDraft): NewNoteBody {
  * The contact's notes, which can also be pending items (MOB-12 D10). Without permission the card
  * does not exist: it is not an error, these notes are just not for this user.
  */
-export function NotesCard({ contactId, allowed }: { contactId: string; allowed: boolean }): ReactElement | null {
+export function NotesCard({
+  contactId,
+  allowed,
+  disabled = false,
+}: {
+  contactId: string;
+  allowed: boolean;
+  /** Saving is off (offline, from the lead detail): the editor keeps the draft. */
+  disabled?: boolean;
+}): ReactElement | null {
   const colors = useThemeColors();
   const notes = contactsHooks.useNotes(contactId, allowed);
   const create = contactsHooks.useCreateNote(contactId);
@@ -47,6 +56,7 @@ export function NotesCard({ contactId, allowed }: { contactId: string; allowed: 
         initial={EMPTY_DRAFT}
         submitLabel="Guardar nota"
         submitting={create.isPending}
+        disabled={disabled}
         onSubmit={(draft) =>
           create.mutate(newNoteBody(draft), {
             onSuccess: () => setEditorKey((k) => k + 1),

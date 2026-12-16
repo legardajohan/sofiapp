@@ -3,6 +3,7 @@ import { useEffect, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useActivityHeartbeat } from '@/activity/use-activity-heartbeat';
 import { startSendQueue } from '@/inbox/composer/send-runner';
+import { Toast } from '@/components/toast';
 import { ForegroundBanner } from '@/notifications/foreground-banner';
 import { usePushSession } from '@/notifications/use-push-handlers';
 import { ManagePendingSheets } from '@/organizer/manage-pending-sheets';
@@ -50,6 +51,9 @@ export default function AppLayout(): ReactElement {
           <Stack.Screen name="settings/index" options={{ ...HEADER, title: 'Ajustes' }} />
           <Stack.Screen name="settings/password" options={{ ...HEADER, title: 'Cambiar mi contraseña' }} />
           <Stack.Screen name="pipeline" options={{ ...HEADER, title: 'Embudo' }} />
+          {/* MOB-14: a lead, and a new one from a conversation. */}
+          <Stack.Screen name="leads/[id]" options={{ ...HEADER, title: 'Lead' }} />
+          <Stack.Screen name="leads/new" options={{ ...HEADER, title: 'Nuevo lead' }} />
           <Stack.Screen name="stages" options={{ ...HEADER, title: 'Etapas' }} />
           <Stack.Screen name="tags" options={{ ...HEADER, title: 'Etiquetas' }} />
           <Stack.Screen name="campaigns/index" options={{ ...HEADER, title: 'Campañas' }} />
@@ -70,6 +74,8 @@ export default function AppLayout(): ReactElement {
       {signedIn ? <ReminderDock /> : null}
       {signedIn ? <ManagePendingSheets /> : null}
       {signedIn ? <ForegroundBanner /> : null}
+      {/* MOB-14 D17: confirmations such as «Lead creado», closable with the cross. */}
+      {signedIn ? <Toast /> : null}
     </View>
   );
 }

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -32,6 +32,57 @@ interface Props {
   filtros: LeadsFiltros;
   onChange: (cambio: Partial<LeadsFiltros>) => void;
   onClear: () => void;
+  /** La tabla busca por texto (MOB-14); el embudo no, así que ahí el campo no se ofrece. */
+  conBusqueda?: boolean;
+}
+
+/** Espera tras la última tecla antes de buscar: una consulta por palabra, no por letra. */
+const ESPERA_BUSQUEDA_MS = 300;
+
+/**
+ * Búsqueda por nombre o teléfono (MOB-14). El texto vive en local mientras se escribe y se aplica
+ * al dejar de teclear; si la URL cambia por fuera («Limpiar filtros»), el campo la sigue.
+ */
+function CampoBusqueda({
+  valor,
+  onBuscar,
+}: {
+  valor: string | undefined;
+  onBuscar: (q: string | undefined) => void;
+}): React.ReactElement {
+  const [texto, setTexto] = useState(valor ?? '');
+  // Un cambio de fuera («Limpiar filtros») gana a lo tecleado; se ajusta al renderizar, no en un
+  // efecto, para no pintar un render con el texto viejo.
+  const [sincronizado, setSincronizado] = useState(valor);
+  if (valor !== sincronizado) {
+    setSincronizado(valor);
+    setTexto(valor ?? '');
+  }
+
+  useEffect(() => {
+    const limpio = texto.trim();
+    if (limpio === (valor ?? '')) return;
+    const id = setTimeout(() => onBuscar(limpio === '' ? undefined : limpio), ESPERA_BUSQUEDA_MS);
+    return () => clearTimeout(id);
+  }, [texto, valor, onBuscar]);
+
+  return (
+    <div className="relative">
+      <Search
+        aria-hidden
+        className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+      />
+      <Input
+        id="filtro-busqueda"
+        type="search"
+        value={texto}
+        maxLength={80}
+        onChange={(e) => setTexto(e.target.value)}
+        placeholder="Nombre o teléfono"
+        className="h-9 w-56 pl-8"
+      />
+    </div>
+  );
 }
 
 /** Campo con su etiqueta encima. Ancho fijo para que la barra no baile al cambiar de opción. */
@@ -54,7 +105,7 @@ function Campo({
   );
 }
 
-export function LeadsFilters({ filtros, onChange, onClear }: Props): React.ReactElement {
+export function LeadsFilters({ filtros, onChange, onClear, conBusqueda = true }: Props): React.ReactElement {
   const usuarios = useTenantUsersConInactivos();
   const gestionaCatalogos = canConfigure(useAuthStore((s) => s.user));
   const estados = useEstados();
@@ -70,7 +121,8 @@ export function LeadsFilters({ filtros, onChange, onClear }: Props): React.React
   const rangoDeFechas = fechasARango({ desde: filtros.desde, hasta: filtros.hasta });
   const rango: RangoKey = personalizado ? 'personalizado' : rangoDeFechas;
   const hayFiltros = Boolean(
-    filtros.estado ??
+    filtros.q ??
+      filtros.estado ??
       filtros.asesor ??
       filtros.semaforo ??
       filtros.etiqueta ??
@@ -91,6 +143,11 @@ export function LeadsFilters({ filtros, onChange, onClear }: Props): React.React
 
   return (
     <div className="flex flex-wrap items-end gap-3">
+      {conBusqueda && (
+        <Campo label="Buscar" htmlFor="filtro-busqueda">
+          <CampoBusqueda valor={filtros.q} onBuscar={(q) => onChange({ q })} />
+        </Campo>
+      )}
       <Campo label="Estado" htmlFor="filtro-estado">
         <Select
           value={filtros.estado ?? TODOS}

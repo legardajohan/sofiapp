@@ -44,6 +44,11 @@
       "import": "./dist/reports/index.js",
       "default": "./dist/reports/index.js"
     },
+    "./leads": {
+      "types": "./dist/leads/index.d.ts",
+      "import": "./dist/leads/index.js",
+      "default": "./dist/leads/index.js"
+    },
     "./users": {
       "types": "./dist/users/index.d.ts",
       "import": "./dist/users/index.js",

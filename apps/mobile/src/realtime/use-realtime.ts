@@ -1,5 +1,8 @@
+import { LEAD_STAGE_CHANGED, type LeadStageChangedEvent } from '@sofiapp/shared/leads';
 import {
   applyCampaignProgress,
+  applyLeadEvent,
+  invalidateLeads,
   applyInboxEvent,
   campaignsKeys,
   inboxKeys,
@@ -77,6 +80,8 @@ export function useRealtime(enabled: boolean, options: () => RealtimeOptions = d
     socket.on('pendiente:updated', () => refreshOrganizer(queryClient));
     // MOB-16 D8: a campaign's progress, once per batch, to the tenant room.
     socket.on('campaign:progress', (event: CampaignProgressEvent) => applyCampaignProgress(queryClient, event));
+    // MOB-14 D11: someone moved a lead (here or in the web): the same refresh as the web.
+    socket.on(LEAD_STAGE_CHANGED, (event: LeadStageChangedEvent) => applyLeadEvent(queryClient, event));
     // The first connection follows the initial fetch; only a REconnection may have missed events.
     socket.on('connect', () => {
       if (connectedBefore) {
@@ -84,6 +89,7 @@ export function useRealtime(enabled: boolean, options: () => RealtimeOptions = d
         invalidateNotifications(queryClient);
         void queryClient.invalidateQueries({ queryKey: organizerKeys.active });
         refreshCampaigns(queryClient);
+        invalidateLeads(queryClient);
       }
       connectedBefore = true;
     });
@@ -93,6 +99,7 @@ export function useRealtime(enabled: boolean, options: () => RealtimeOptions = d
       // MOB-13: what fell due while in the background shows on return.
       void queryClient.invalidateQueries({ queryKey: organizerKeys.active });
       refreshCampaigns(queryClient);
+      invalidateLeads(queryClient);
       if (!socket.connected) socket.connect();
     });
 

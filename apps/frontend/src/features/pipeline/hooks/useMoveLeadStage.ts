@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { moveCardBetweenColumns } from '@sofiapp/core';
 import { motivo } from '../../leads/lib/errors.js';
 import { moveLeadStage } from '../api.js';
 import { pipelineKey } from './usePipeline.js';
@@ -11,43 +12,11 @@ interface Variables {
 }
 
 /**
- * Mueve la tarjeta entre columnas en la caché, ajustando **los dos `total`**.
- *
- * Ajustar los totales importa tanto como mover la tarjeta: la cabecera de cada columna los pinta,
- * y dejarlos quietos haría que el tablero se contradijera a sí mismo durante el round-trip.
- *
- * Pura y exportada para poder probarla sin montar el tablero.
+ * Mueve la tarjeta entre columnas en la caché, ajustando **los dos `total`**. Desde MOB-14 es la
+ * misma función que usa el móvil (`moveCardBetweenColumns` de `@sofiapp/core`).
  */
 export function moverEnCache(pipeline: PipelineDTO, id: string, destino: string): PipelineDTO {
-  const origen = pipeline.columnas.find((c) => c.leads.some((l) => l.id === id));
-  const lead = origen?.leads.find((l) => l.id === id);
-
-  // La tarjeta no está en el tablero (llegó por socket, o la columna la tiene fuera de su primera
-  // página): no hay nada que mover a mano, y el refetch de `onSettled` pondrá la verdad.
-  if (!origen || !lead || origen.etapa.key === destino) return pipeline;
-
-  return {
-    ...pipeline,
-    columnas: pipeline.columnas.map((columna) => {
-      if (columna.etapa.key === origen.etapa.key) {
-        return {
-          ...columna,
-          total: Math.max(0, columna.total - 1),
-          leads: columna.leads.filter((l) => l.id !== id),
-        };
-      }
-      if (columna.etapa.key === destino) {
-        return {
-          ...columna,
-          total: columna.total + 1,
-          // Al principio: es la posición que le toca por `createdAt` descendente solo si es el más
-          // reciente, pero es también donde el usuario acaba de soltarla y donde espera verla.
-          leads: [{ ...lead, estado: destino }, ...columna.leads],
-        };
-      }
-      return columna;
-    }),
-  };
+  return moveCardBetweenColumns(pipeline, id, destino);
 }
 
 /**

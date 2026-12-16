@@ -20,7 +20,8 @@ completa, extracción y resumen con IA, y notas que pueden ser pendientes con fe
 **MOB-13**: Organizador (pendientes por estado, filtros, historial, cerrar, posponer, reabrir y
 switch), recordatorio en la app y push `pendiente.due`. **MOB-16**: Campañas (lista con estado y
 progreso, detalle con audiencia, métricas y actividad diaria; pausar, reanudar, cancelar y
-reprogramar). **MOB-17**: Reportes (productividad, escalamiento, productos y horas pico) con el periodo
+reprogramar). **MOB-14**: Leads (lista con búsqueda y filtros, detalle, crear desde una conversación,
+etapa, semáforo y eliminar con motivo) y Embudo (una etapa por pantalla y «Mover a…»). **MOB-17**: Reportes (productividad, escalamiento, productos y horas pico) con el periodo
 de la web, la zona del teléfono y los valores de cada gráfico en texto. **MOB-18**: Usuarios (lista
 por rol con cupo, acciones por fila según el backend, rol, contraseña, desactivar, reactivar, eliminar
 con resolución de conversaciones y equipo, formulario a pantalla completa y solicitudes de borrado).
@@ -325,6 +326,31 @@ módulos de «Más») se apila encima desde la pila de `app/(app)/_layout.tsx`, 
   campaña sigue viva.
 - **Sin dinero:** nunca se muestra `presupuesto` (tier, calidad o límite diario de Meta), costos ni cupos.
 
+**Leads y Embudo (MOB-14).** La pestaña Leads con «Lista | Embudo»; el Embudo también desde «Más».
+
+- **Lo compartido:** la subruta `@sofiapp/shared/leads` (DTOs de lead, fila, tablero y semáforo,
+  `LeadsFilters`, `DELETE_REASONS`, `LEAD_STAGE_CHANGED` y `leadListQuerySchema`, que también compone
+  el backend). En `@sofiapp/core`, `leads` (`DELETE_REASON_LABEL`, `activeLeadFilters`,
+  `countActiveFilters`, `isInvertedRange`, `nextPageOf`, `moveCardBetweenColumns`, `withoutLead`,
+  `withLeadFirst`, `validateLeadForm`, `leadFormToPayload`). En `@sofiapp/api-client`, `createLeadsApi`,
+  `leadsKeys` (prefijos de la web: `['leads']`, `['lead', id]`, `['pipeline']`,
+  `['historial-semaforo', id]`, `['semaforos']`), `createLeadsHooks`, `applyLeadEvent`,
+  `invalidateLeads` y `refreshPipeline`. `api-client` depende de `core` desde aquí. La web usa lo mismo.
+- **Búsqueda:** `?q=` en `GET /api/leads` y `GET /api/conversations` (nombre o teléfono, escapada).
+- **Rutas:** `(tabs)/leads.tsx`, `leads/[id].tsx` (detalle), `leads/new.tsx` (elegir conversación y
+  confirmar datos) y `pipeline.tsx` (el mismo tablero, con cabecera nativa).
+- **Pantallas** en `src/leads/` (`leads-tab`, `leads-list`, `filters-sheet`, `lead-detail`,
+  `choice-sheet` para etapa, semáforo y «Mover a…», `delete-lead-sheet`, `traffic-light-history`,
+  `new-lead/`) y `src/pipeline/` (`pipeline-screen` con FlashList horizontal paginada y puntos,
+  `stage-page`, `pipeline-card`).
+- **Embudo:** la primera página de cada etapa sale de `GET /pipeline` (semilla, sin pedirla otra vez) y
+  «cargar más» va a `GET /leads?estado=`. «Mover a…» es optimista sobre el tablero y las dos etapas, y
+  se revierte con el mensaje del API. Sin arrastrar y soltar.
+- **Tiempo real:** `lead:stage-changed` → `applyLeadEvent` en `useRealtime`; al reconectar y al volver a
+  primer plano, `invalidateLeads`.
+- **Sin conexión:** se ve lo último cargado y crear, cambiar etapa o semáforo, mover y eliminar quedan
+  deshabilitados con el aviso; no se encolan.
+
 **Reportes (MOB-17).** Los cuatro de la web, en lectura.
 
 - **Lo compartido:** la subruta `@sofiapp/shared/reports` (DTOs, params, `GRANULARITIES`,
@@ -480,7 +506,7 @@ español, de «tú».
 | `pnpm --filter @sofiapp/mobile brand` | Regenera `src/brand/lockup-art.generated.ts` desde el lockup de la web |
 
 Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E): `apps/mobile/.maestro/` (MOB-05:
-`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`; MOB-13: `close-pending.yaml`; MOB-16: `campaign-control.yaml`; MOB-17: `reports.yaml`; MOB-18: `users.yaml`; MOB-19: `assistant-reports.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
+`login-logout.yaml`; MOB-06: `open-conversation.yaml`; MOB-07: `send-text-and-voice.yaml`; MOB-08: `push-deep-link.yaml`; MOB-10: `tabs-and-bell.yaml`; MOB-11: `sofi-and-notices.yaml`; MOB-12: `contact-card.yaml`; MOB-13: `close-pending.yaml`; MOB-14: `move-lead-stage.yaml`; MOB-16: `campaign-control.yaml`; MOB-17: `reports.yaml`; MOB-18: `users.yaml`; MOB-19: `assistant-reports.yaml`. Se corren a mano contra un dev build y un usuario de prueba; no va en el CI). En RNTL 14, `render`, `fireEvent` y `renderHook` son **async**: siempre con `await`.
 
 **Dev build, no Expo Go.** Hace falta Android Studio con un emulador (o un teléfono con depuración
 USB) y JDK 17 para `android`; iOS se compila en la nube con

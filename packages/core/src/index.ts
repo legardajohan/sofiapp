@@ -138,6 +138,21 @@ export {
   type TopProductRowKind,
 } from './reports.js';
 export {
+  DELETE_REASON_LABEL,
+  activeLeadFilters,
+  countActiveFilters,
+  isInvertedRange,
+  leadFormToPayload,
+  moveCardBetweenColumns,
+  validateLeadForm,
+  type LeadFormErrors,
+  type LeadFormValues,
+  nextPageOf,
+  stageHasMore,
+  withLeadFirst,
+  withoutLead,
+} from './leads.js';
+export {
   seatLabel,
   isSeatFull,
   isSeatMetric,

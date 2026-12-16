@@ -355,3 +355,60 @@ describe('HU-PIPE-01 — aislamiento multi-tenant del cambio de etapa', () => {
     expect(movido.estado).toBe('pagado');
   });
 });
+
+describe('MOB-14 — the text search never crosses tenants', () => {
+  let leadA: string;
+
+  beforeEach(async () => {
+    await Lead.deleteMany({});
+    await Cliente.deleteMany({});
+    await User.deleteMany({});
+    await Lead.syncIndexes();
+
+    // Same name and phone in both companies: only the token decides which one comes back.
+    const clienteA = await crearCliente(tenantA, 'wa_q_a');
+    const clienteB = await crearCliente(tenantB, 'wa_q_b');
+    const asesorA = await crearAsesor(tenantA, 'a@q-a.test');
+    const asesorB = await crearAsesor(tenantB, 'b@q-b.test');
+
+    leadA = (
+      await createLeadFromConversation(tenantA.toString(), asesorA, {
+        nombre: 'Laura Gómez',
+        telefono: '573001112233',
+        clienteId: clienteA,
+      })
+    ).id;
+    await createLeadFromConversation(tenantB.toString(), asesorB, {
+      nombre: 'Laura Gómez',
+      telefono: '573001112233',
+      clienteId: clienteB,
+    });
+  });
+
+  it('a name search returns and counts only the leads of the token tenant', async () => {
+    const result = await listLeads(tenantA.toString(), { page: 1, limit: 20, q: 'laura' });
+    expect(result.data.map((l) => l.id)).toEqual([leadA]);
+    expect(result.total).toBe(1);
+  });
+
+  it('a phone search returns only the leads of the token tenant', async () => {
+    const result = await listLeads(tenantA.toString(), { page: 1, limit: 20, q: '300 111' });
+    expect(result.data.map((l) => l.id)).toEqual([leadA]);
+    expect(result.total).toBe(1);
+  });
+
+  it('a tenant with no match gets an empty page, never foreign data', async () => {
+    const tenantC = new Types.ObjectId();
+    const result = await listLeads(tenantC.toString(), { page: 1, limit: 20, q: 'Laura' });
+    expect(result.data).toHaveLength(0);
+    expect(result.total).toBe(0);
+  });
+
+  it('the conversation search of tenantB only sees its own contacts', async () => {
+    await Cliente.updateMany({}, { $set: { nombre: 'Laura Gómez' } });
+    const asesor = new Types.ObjectId().toString();
+    const page = await listConversations(tenantB.toString(), asesor, { ...queryBase, q: 'laura' });
+    expect(page.total).toBe(1);
+    expect(page.data.every((c) => c.leadId !== leadA)).toBe(true);
+  });
+});

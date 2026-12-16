@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { leadListQuerySchema } from '@sofiapp/shared/leads';
 import { ESTADOS_COMERCIALES } from '../cliente/cliente.types.js';
 import { MOTIVOS_ELIMINACION_LEAD } from './lead.types.js';
 
@@ -83,31 +84,14 @@ export const updateLeadSchema = z.object({
 
 export type UpdateLeadBody = z.infer<typeof updateLeadSchema>['body'];
 
+/**
+ * El esquema de la query vive en `@sofiapp/shared/leads` (MOB-14): lo comparten la web y el móvil.
+ * Trae `q` (nombre o teléfono), que el service escapa antes de consultar.
+ */
 export const listLeadsSchema = z.object({
   body: empty,
   params: empty,
-  query: z
-    .object({
-      page: z.coerce.number().int().positive().default(1),
-      limit: z.coerce.number().int().positive().max(100).default(20),
-      // Ya no es un enum cerrado: las etapas son un catálogo por tenant (HU-CRM-03), así que Zod
-      // solo comprueba la forma. Que la clave exista en ESTE tenant lo valida el service, que es
-      // quien puede consultarlo — el validador no tiene tenantId ni debe pegarle a Mongo.
-      estado: z.string().trim().min(1).max(40).optional(),
-      // Es un userId (`Lead.responsableId`). No hay rol "Asesor": ver AUTH-02.
-      asesor: objectId.optional(),
-      // Ya no es un enum cerrado: los semaforos son un catalogo por tenant (HU-CRM-04). Zod solo
-      // comprueba la forma; que la clave exista en ESTE tenant lo valida el service.
-      semaforo: z.string().trim().min(1).max(40).optional(),
-      // HU-MARK-07: un `tagId`. Que sea de ESTE tenant lo garantiza la consulta scoped del service.
-      etiqueta: objectId.optional(),
-      desde: z.coerce.date({ invalid_type_error: 'Fecha «desde» inválida.' }).optional(),
-      hasta: z.coerce.date({ invalid_type_error: 'Fecha «hasta» inválida.' }).optional(),
-    })
-    .refine((q) => !q.desde || !q.hasta || q.desde <= q.hasta, {
-      message: 'El rango está invertido: «desde» no puede ser posterior a «hasta».',
-      path: ['desde'],
-    }),
+  query: leadListQuerySchema,
 });
 
 // ─── Embudo (HU-PIPE-01) ────────────────────────────────────────────────────────

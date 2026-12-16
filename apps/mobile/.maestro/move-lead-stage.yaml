@@ -1,0 +1,42 @@
+# MOB-14 E2E: Leads → «Embudo» → the first stage → «Mover a…» on its first lead → the second stage →
+# swipe to the second stage → the lead is there. Then back to the first stage with «Mover a…», so the
+# flow leaves the data as it found it.
+# Needs a dev build installed on the emulator and an API reachable at EXPO_PUBLIC_API_URL, with a
+# test tenant whose first active stage has at least one lead (convert a test conversation from the
+# web). With the web open on Leads › Embudo, the card also changes column there (criterion 5).
+# Run: maestro test apps/mobile/.maestro/move-lead-stage.yaml -e EMAIL=<user> -e PASSWORD=<password> -e STAGE_FROM=<first stage label> -e STAGE_TO=<second stage label> -e LEAD=<lead name>
+# Use a company user of a test tenant (never real data).
+appId: co.sofiapp.app.dev
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Correo'
+- inputText: ${EMAIL}
+- tapOn: 'Contraseña'
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: 'Entrar'
+- runFlow:
+    when:
+      visible: 'Cómo usamos la inteligencia artificial'
+    commands:
+      - tapOn: 'Aceptar y continuar'
+- assertVisible: 'Bandeja'
+- tapOn: 'Leads'
+- tapOn:
+    id: 'leads-view-board'
+- assertVisible: ${STAGE_FROM}
+- tapOn: 'Mover a «${LEAD}» a otra etapa'
+- assertVisible: 'Mover a…'
+- tapOn: ${STAGE_TO}
+# Swipe to the next stage: the lead is there now.
+- swipe:
+    direction: LEFT
+- assertVisible: ${STAGE_TO}
+- assertVisible: ${LEAD}
+# Put it back.
+- tapOn: 'Mover a «${LEAD}» a otra etapa'
+- tapOn: ${STAGE_FROM}
+- swipe:
+    direction: RIGHT
+- assertVisible: ${LEAD}

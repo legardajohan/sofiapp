@@ -84,6 +84,8 @@ export interface InboxFilters {
   estado?: EstadoComercial;
   /** Id of the tag to filter by. */
   etiqueta?: string;
+  /** Free text: contact name or phone (MOB-14). */
+  q?: string;
 }
 
 export type EstadoMedia = 'pendiente' | 'disponible' | 'fallida';

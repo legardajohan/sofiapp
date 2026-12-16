@@ -30,6 +30,8 @@ interface NoteEditorProps {
   allowPendingToggle?: boolean;
   /** Whether the draft differs from what is saved; without it, «Guardar» stays off. */
   isDirty?: (draft: NoteDraft) => boolean;
+  /** Typing is allowed but saving is not (offline, MOB-14 D15): the draft waits for the network. */
+  disabled?: boolean;
 }
 
 /** Text of a note and, when it is pending, its schedule (MOB-12 D10). */
@@ -41,11 +43,13 @@ export function NoteEditor({
   onCancel,
   allowPendingToggle = true,
   isDirty,
+  disabled = false,
 }: NoteEditorProps): ReactElement {
   const colors = useThemeColors();
   const [draft, setDraft] = useState<NoteDraft>(initial);
   const set = (patch: Partial<NoteDraft>): void => setDraft((d) => ({ ...d, ...patch }));
-  const canSubmit = draft.text.trim().length > 0 && !submitting && (isDirty ? isDirty(draft) : true);
+  const canSubmit =
+    draft.text.trim().length > 0 && !submitting && !disabled && (isDirty ? isDirty(draft) : true);
 
   return (
     <View className="gap-3">

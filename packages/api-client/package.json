@@ -19,6 +19,7 @@
     "lint": "node ../../scripts/check-shared-packages.mjs src"
   },
   "dependencies": {
+    "@sofiapp/core": "workspace:*",
     "@sofiapp/shared": "workspace:*"
   },
   "devDependencies": {

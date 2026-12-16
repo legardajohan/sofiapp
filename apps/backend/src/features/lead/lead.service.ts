@@ -28,6 +28,7 @@ import type { AuditAccion } from '../audit/audit.types.js';
 import { publishRealtime } from '../../realtime/realtime.publisher.js';
 import { Lead } from './lead.model.js';
 import { filtroLeadsReales } from './lead.filters.js';
+import { searchClauses } from '../../utils/search-filter.util.js';
 import { registrarConversionCampana } from '../campaign/campaign.metrics.service.js';
 import { clavesDeConversion, existeEstado, existeEstadoActivo } from '../estado/estado.service.js';
 import { KEY_ESTADO_ENTRADA } from '../estado/estado.types.js';
@@ -500,6 +501,12 @@ export function buildLeadFilter(query: ListLeadsQuery): FilterQuery<ILeadDocumen
   // `{ tenantId, semaforo, createdAt }`, en vez de las dos consultas que costaba resolverlo a
   // través de las etiquetas de la conversación.
   if (query.semaforo) filter.semaforo = query.semaforo;
+
+  // MOB-14: búsqueda por nombre o teléfono. Entra escapada (nunca una regex del usuario) y viaja
+  // dentro del filtro, así que `findScoped`/`countScoped` le anteponen el `tenantId` igual que al
+  // resto: no puede cruzar empresas.
+  const busqueda = searchClauses<ILeadDocument>(query.q);
+  if (busqueda) filter.$or = busqueda;
 
   if (query.desde || query.hasta) {
     const rango: { $gte?: Date; $lte?: Date } = {};

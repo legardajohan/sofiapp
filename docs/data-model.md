@@ -788,6 +788,11 @@ CRM-04, IA-05 y MARK-01 las resuelven.
 - `{ tenantId: 1, responsableId: 1, createdAt: -1 }` — `GET /api/leads?asesor=`.
 - `{ tenantId: 1, semaforo: 1, createdAt: -1 }` — `GET /api/leads?semaforo=` (HU-CRM-04).
 
+> **Búsqueda por texto (MOB-14).** `GET /api/leads?q=` y `GET /api/conversations?q=` buscan por
+> `nombre` (regex escapada, sin distinguir mayúsculas) o por los dígitos de `telefono`. **Sin índice
+> nuevo**: la consulta va acotada por `tenantId` (prefijo de todos los índices) y paginada. Si las
+> métricas lo pidieran, se evaluaría un índice de texto por tenant.
+
 > **Los cuatro índices del listado cierran con `createdAt: -1`**, que es como ordena la tabla,
 > para que Mongo resuelva filtro y orden con el mismo índice en vez de ordenar en memoria.
 

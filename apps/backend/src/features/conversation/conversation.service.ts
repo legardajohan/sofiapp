@@ -46,6 +46,7 @@ import { enqueuePush } from '../../services/push/push.enqueue.js';
 import { publishRealtime } from '../../realtime/realtime.publisher.js';
 import { withIdempotency, type IdempotencyScope } from '../../services/idempotency/idempotency.service.js';
 import { getNombresCampanas } from '../campaign/campaign.service.js';
+import { searchClauses } from '../../utils/search-filter.util.js';
 import {
   toAssignmentResponse,
   toConversationResponse,
@@ -98,6 +99,7 @@ function buildFiltro(
   asignadoA?: string,
   estado?: EstadoComercial,
   etiqueta?: string,
+  q?: string,
 ): FilterQuery<IClienteDocument> {
   const f: FilterQuery<IClienteDocument> = {};
   if (filtro === 'mios') f.asesorId = new Types.ObjectId(asesorId);
@@ -113,6 +115,11 @@ function buildFiltro(
   // Un ObjectId suelto contra un campo array significa "contiene" en Mongo: no hace falta `$in`.
   // Cubierto por el índice { tenantId, tagIds }.
   if (etiqueta) f.tagIds = new Types.ObjectId(etiqueta);
+
+  // MOB-14: búsqueda por nombre o teléfono del contacto (el selector de «Nuevo lead»). Escapada y
+  // dentro del filtro scoped, como en el listado de leads.
+  const busqueda = searchClauses<IClienteDocument>(q);
+  if (busqueda) f.$or = busqueda;
 
   // Los clientes sembrados por el seed de desarrollo (seed-inbox-demo.ts) usan metaUserId con
   // prefijo 'demo-'. Nunca deben aparecer en la bandeja real: exclusión incondicional.
@@ -190,8 +197,8 @@ export async function listConversations(
   asesorId: string,
   query: ListConversationsQuery,
 ): Promise<IPaginated<IConversationResponse>> {
-  const { page, limit, filtro, asignadoA, estado, etiqueta } = query;
-  const filtroMongo = buildFiltro(filtro, asesorId, asignadoA, estado, etiqueta);
+  const { page, limit, filtro, asignadoA, estado, etiqueta, q } = query;
+  const filtroMongo = buildFiltro(filtro, asesorId, asignadoA, estado, etiqueta, q);
 
   const clientes = await findScoped(Cliente, tenantId, filtroMongo)
     .sort({ ultimoMensajeAt: -1 })

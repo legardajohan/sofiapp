@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LeadsFilters } from './LeadsFilters.js';
@@ -195,5 +195,20 @@ describe('LeadsFilters', () => {
     const conFiltros = renderFilters({ estado: 'nuevo' });
     await userEvent.click(screen.getByRole('button', { name: /Limpiar filtros/ }));
     expect(conFiltros.onClear).toHaveBeenCalled();
+  });
+
+  it('MOB-14: la búsqueda se aplica al dejar de escribir y viaja recortada', async () => {
+    const { onChange } = renderFilters();
+
+    await userEvent.type(screen.getByLabelText('Buscar'), '  ana ');
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith({ q: 'ana' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('MOB-14: con texto, «Limpiar filtros» aparece aunque no haya otro filtro', () => {
+    renderFilters({ q: 'ana' });
+    expect(screen.getByLabelText('Buscar')).toHaveValue('ana');
+    expect(screen.getByRole('button', { name: /Limpiar filtros/ })).toBeInTheDocument();
   });
 });

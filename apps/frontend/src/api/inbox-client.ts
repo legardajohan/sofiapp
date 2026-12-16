@@ -1,4 +1,6 @@
 import {
+  createLeadsApi,
+  type LeadsApi,
   createCampaignsApi,
   createReportsApi,
   type CampaignsApi,
@@ -44,6 +46,8 @@ export const campaignsApi: CampaignsApi = createCampaignsApi(webTransport, { tim
 // MOB-17: tenant reports. The pages pass the browser's zone themselves (`ZONA_DEL_VISOR`).
 export const reportsApi: ReportsApi = createReportsApi(webTransport);
 
+// MOB-14: leads and the pipeline, shared with the mobile app.
+export const leadsApi: LeadsApi = createLeadsApi(webTransport);
 // MOB-18: users management and account deletion requests, the same calls the mobile app makes.
 export const usersApi: UsersApi = createUsersApi(webTransport);
 // MOB-19: reports of Sofi's answers, the same calls the mobile app makes.
