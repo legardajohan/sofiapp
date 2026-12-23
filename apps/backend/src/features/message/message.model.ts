@@ -103,7 +103,10 @@ const MessageSchema = new Schema<IMessageDocument>(
   { timestamps: { createdAt: true, updatedAt: false } },
 );
 
-MessageSchema.index({ tenantId: 1, clienteId: 1, createdAt: 1 });
+// Thread of a conversation. `_id` closes the `(createdAt, _id)` order of the MOB-06 cursor, so the
+// sort runs on the index (walked backwards) instead of in memory. Same prefix as the previous
+// `{ tenantId, clienteId, createdAt }`, which it replaces: drop that one by hand where it exists.
+MessageSchema.index({ tenantId: 1, clienteId: 1, createdAt: 1, _id: 1 });
 // Único (HU-MARK-05): Meta reenvía webhooks y dos jobs pueden procesar el mismo mensaje a la vez;
 // la comprobación de `saveMessage` sola no cierra esa carrera. PARCIAL y no `sparse`: con `sparse`
 // un índice compuesto sigue indexando los documentos que tienen `tenantId`, así que todos los

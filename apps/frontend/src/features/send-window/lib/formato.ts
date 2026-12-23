@@ -1,27 +1,12 @@
-import { fechaLocal, sumarDias } from './zona-horaria.js';
+import { formatOpeningTime } from '@sofiapp/core';
 
 /**
  * «hoy a las 8:00», «mañana a las 8:00» o «el lunes, 9 de nov. a las 8:00». La hora se muestra en
  * la zona de la POLÍTICA, no en la del navegador: es la que el admin configuró y la que manda.
+ * MOB-11: shared with the mobile app through `@sofiapp/core`.
  */
 export function cuandoAbre(iso: string | Date, zonaHoraria: string, ahora: Date = new Date()): string {
-  const fecha = typeof iso === 'string' ? new Date(iso) : iso;
-  const hora = new Intl.DateTimeFormat('es-CO', {
-    timeZone: zonaHoraria,
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(fecha);
-  const dia = fechaLocal(fecha, zonaHoraria);
-  const hoy = fechaLocal(ahora, zonaHoraria);
-  if (dia === hoy) return `hoy a las ${hora}`;
-  if (dia === sumarDias(hoy, 1)) return `mañana a las ${hora}`;
-  const nombre = new Intl.DateTimeFormat('es-CO', {
-    timeZone: zonaHoraria,
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-  }).format(fecha);
-  return `el ${nombre} a las ${hora}`;
+  return formatOpeningTime(iso, zonaHoraria, ahora);
 }
 
 /** `YYYY-MM-DD` → «jue, 25 dic 2026» (fecha de calendario, sin zona). */

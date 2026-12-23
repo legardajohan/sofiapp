@@ -47,6 +47,7 @@ import {
   type UpdateUserDTO,
 } from './user.types.js';
 import type { ListUsersQuery } from './user.validation.js';
+import { completeDeletionRequests } from '../account/account.service.js';
 
 type TenantId = string | Types.ObjectId;
 
@@ -745,6 +746,8 @@ async function retirarUsuario(
     ).lean<IUserSource>();
     if (!actualizado) throw new AppError('Usuario no encontrado.', 404);
     await revokeUserSessions(tenantId, id, session);
+    // MOB-05 D1: deleting the user closes the deletion request they made from the app.
+    if (modo === 'eliminar') await completeDeletionRequests(tenantId, id, actor.sub, session);
     return { doc: actualizado, movidas: ids, equipoMovido: movidos };
   });
 

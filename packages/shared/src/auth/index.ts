@@ -7,16 +7,24 @@ export {
   mobileLoginBodySchema,
   refreshTokenBodySchema,
   changeOwnPasswordBodySchema,
+  mobileChangePasswordBodySchema,
+  PASSWORD_MIN_LENGTH,
 } from './auth.schemas.js';
 export type {
   LoginRequest,
   MobileLoginRequest,
   RefreshTokenRequest,
   ChangeOwnPasswordRequest,
+  MobileChangePasswordRequest,
   ISessionUser,
   ISessionProfile,
   IMobileTokens,
   IMobileLoginResponse,
 } from './auth.schemas.js';
-export { SUBSCRIPTION_REQUIRED_CODE } from '../access-errors.js';
-export type { AccessErrorCode } from '../access-errors.js';
+export {
+  SUBSCRIPTION_REQUIRED_CODE,
+  SESSION_REVOKED_CODE,
+  SOCKET_ERROR_CODES,
+  USAGE_LIMIT_CODE,
+} from '../access-errors.js';
+export type { AccessErrorCode, SocketErrorCode } from '../access-errors.js';

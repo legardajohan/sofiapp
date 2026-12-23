@@ -47,6 +47,8 @@ dev/
 
 # Capturas/imágenes sueltas (no deben commitearse por error)
 *.png
+# Excepción: ícono y splash de la app móvil (assets de la build, no capturas)
+!apps/mobile/assets/images/*.png
 
 # MCP de Open Code
 opencode.json

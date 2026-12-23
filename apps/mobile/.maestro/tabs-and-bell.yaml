@@ -1,0 +1,38 @@
+# MOB-10 E2E: login → the four tabs → «Más» → Ajustes → back → the bell → the notifications list.
+# Needs a dev build installed on the emulator (rebuilt after MOB-10: @expo/ui and
+# expo-linear-gradient) and an API reachable at EXPO_PUBLIC_API_URL.
+# Run: maestro test apps/mobile/.maestro/tabs-and-bell.yaml -e EMAIL=<user> -e PASSWORD=<password>
+# Use a company user of a test tenant (never real data).
+appId: co.sofiapp.app.dev
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Correo'
+- inputText: ${EMAIL}
+- tapOn: 'Contraseña'
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: 'Entrar'
+- runFlow:
+    when:
+      visible: 'Cómo usamos la inteligencia artificial'
+    commands:
+      - tapOn: 'Aceptar y continuar'
+- assertVisible: 'Bandeja'
+- assertVisible: 'Leads'
+- assertVisible: 'Organizador'
+- tapOn: 'Leads'
+- assertVisible: 'Muy pronto en la app'
+- tapOn: 'Más'
+- assertVisible: 'Embudo'
+- tapOn:
+    id: 'more-settings'
+- assertVisible: 'Cambiar mi contraseña'
+- back
+- tapOn: 'Bandeja'
+- tapOn:
+    id: 'notification-bell'
+- assertVisible: 'Notificaciones'
+# Either the list or its empty state: both mean the bell loaded.
+- assertVisible:
+    text: '(No tienes notificaciones|Hace .*|Ahora|Ayer)'

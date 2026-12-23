@@ -1,45 +1,34 @@
+import {
+  formatRate,
+  hasResults,
+  isBeforeMeasurement,
+  liveResults,
+  MEASUREMENT_START,
+} from '@sofiapp/core';
 import type { CampaignDetalleDTO, EstadoCampana } from '../types.js';
 
-const FORMATO_TASA = new Intl.NumberFormat('es-CO', {
-  style: 'percent',
-  maximumFractionDigits: 1,
-});
+// MOB-16: the rules moved to `@sofiapp/core` (shared with the mobile app); same names here.
 
 /** `0.4231` → «42,3 %». Sin base para calcularla, una raya: un 0 % diría algo que no pasó. */
-export function formatearTasa(tasa: number | null): string {
-  return tasa === null ? '—' : FORMATO_TASA.format(tasa);
-}
+export const formatearTasa = formatRate;
 
-/**
- * Desde cuándo se miden lecturas, respuestas y conversiones (despliegue de HU-MARK-04). Una campaña
- * que salió antes las tiene en cero porque nadie las registró, no porque no ocurrieran.
- */
-export const INICIO_MEDICION = new Date('2026-10-10T00:00:00-05:00');
+/** Desde cuándo se miden lecturas, respuestas y conversiones (despliegue de HU-MARK-04). */
+export const INICIO_MEDICION = MEASUREMENT_START;
 
 export function esAnteriorALaMedicion(campana: Pick<CampaignDetalleDTO, 'iniciadaAt'>): boolean {
-  return campana.iniciadaAt !== null && new Date(campana.iniciadaAt) < INICIO_MEDICION;
+  return isBeforeMeasurement(campana);
 }
-
-/** Estados en los que todavía no salió ningún mensaje: no hay resultados que mostrar. */
-const SIN_ENVIOS: readonly EstadoCampana[] = ['borrador', 'programada'];
 
 export function tieneResultados(estado: EstadoCampana): boolean {
-  return !SIN_ENVIOS.includes(estado);
+  return hasResults(estado);
 }
 
-const MS_DIA = 86_400_000;
-
-/**
- * Si los resultados pueden seguir moviéndose. Mientras envía, obviamente; y después, durante la
- * ventana de conversión, porque las respuestas y las ventas llegan días más tarde.
- */
+/** Si los resultados pueden seguir moviéndose: mientras envía y durante la ventana de conversión. */
 export function resultadosVivos(
   campana: Pick<CampaignDetalleDTO, 'estado' | 'iniciadaAt'>,
   conversionDias: number,
 ): boolean {
-  if (campana.estado === 'en_curso' || campana.estado === 'pausada') return true;
-  if (!campana.iniciadaAt) return false;
-  return Date.now() - new Date(campana.iniciadaAt).getTime() < (conversionDias + 1) * MS_DIA;
+  return liveResults(campana, conversionDias);
 }
 
 /** `'2026-10-03'` → la fecha local de ese día, sin pasar por UTC (que la correría un día atrás). */

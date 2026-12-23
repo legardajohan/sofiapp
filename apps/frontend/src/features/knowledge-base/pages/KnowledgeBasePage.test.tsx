@@ -500,7 +500,7 @@ describe('KnowledgeBasePage — modo legado y estructurado (HU-KB-07)', () => {
     expect(within(dialog).queryByLabelText('Información adicional')).toBeNull();
   });
 
-  it('el tope del modo legado subió a 10.000', async () => {
+  it('el tope del modo legado subió a 15.000 (HU-REP-05-V2)', async () => {
     const user = userEvent.setup();
     mockGetKbDocuments.mockResolvedValue(listado([makeDoc({ titulo: LIBRE })]));
     renderPage();
@@ -508,7 +508,7 @@ describe('KnowledgeBasePage — modo legado y estructurado (HU-KB-07)', () => {
     const dialog = await abrir(user, /Editar Convenios con empresas/);
 
     expect(within(dialog).getByLabelText('Contenido')).toHaveAttribute('maxlength', '15000');
-    expect(within(dialog).getByText(/\/ 10\.000/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/\/ 15\.000/)).toBeInTheDocument();
   });
 
   it('guardar en modo legado sigue enviando solo el contenido, sin estructura', async () => {
@@ -578,7 +578,7 @@ describe('KnowledgeBasePage — modo legado y estructurado (HU-KB-07)', () => {
     await user.type(within(dialog).getByLabelText('Información adicional'), 'Hola');
 
     // 4 tecleados + los 25 del encabezado «## Información adicional\n» que añade el serializer.
-    expect(within(dialog).getByText('29 / 10.000')).toBeInTheDocument();
+    expect(within(dialog).getByText('29 / 15.000')).toBeInTheDocument();
   });
 
   it('guardar en estructurado envía contenido Y estructura en el mismo payload', async () => {

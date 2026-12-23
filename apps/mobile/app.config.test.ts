@@ -1,0 +1,102 @@
+import type { ConfigContext } from 'expo/config';
+import buildConfig, { readExternalServices, resolveVariant, VARIANTS } from './app.config';
+
+function configFor(variant: string | undefined): ReturnType<typeof buildConfig> {
+  const previous = process.env.APP_VARIANT;
+  if (variant === undefined) delete process.env.APP_VARIANT;
+  else process.env.APP_VARIANT = variant;
+  try {
+    return buildConfig({ config: {} } as ConfigContext);
+  } finally {
+    if (previous === undefined) delete process.env.APP_VARIANT;
+    else process.env.APP_VARIANT = previous;
+  }
+}
+
+describe('app.config', () => {
+  it.each([
+    ['development', 'SofiApp (Dev)', 'co.sofiapp.app.dev', 'sofiapp-dev'],
+    ['staging', 'SofiApp (Staging)', 'co.sofiapp.app.staging', 'sofiapp-staging'],
+    ['production', 'SofiApp', 'co.sofiapp.app', 'sofiapp'],
+  ])('builds the %s variant with its own name, identifiers and scheme', (variant, name, id, scheme) => {
+    const config = configFor(variant);
+    expect(config.name).toBe(name);
+    expect(config.ios?.bundleIdentifier).toBe(id);
+    expect(config.android?.package).toBe(id);
+    expect(config.scheme).toBe(scheme);
+    expect(config.extra?.appVariant).toBe(variant);
+  });
+
+  it('gives every variant a different identifier', () => {
+    const ids = Object.values(VARIANTS).map((v) => v.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('falls back to development without a value', () => {
+    expect(resolveVariant(undefined)).toBe('development');
+    expect(resolveVariant('')).toBe('development');
+    expect(configFor(undefined).ios?.bundleIdentifier).toBe('co.sofiapp.app.dev');
+  });
+
+  it('ships the brand icon, adaptive icon and splash in every variant', () => {
+    for (const variant of Object.keys(VARIANTS)) {
+      const config = configFor(variant);
+      expect(config.icon).toBe('./assets/images/icon.png');
+      expect(config.android?.adaptiveIcon?.foregroundImage).toBe('./assets/images/adaptive-icon.png');
+      const splash = config.plugins?.find((p) => Array.isArray(p) && p[0] === 'expo-splash-screen');
+      expect(splash).toBeDefined();
+    }
+  });
+
+  it('asks for microphone, camera and photos with a reason in Spanish (MOB-07)', () => {
+    const plugins = configFor('production').plugins ?? [];
+    const options = (name: string): Record<string, unknown> => {
+      const entry = plugins.find((p) => Array.isArray(p) && p[0] === name);
+      return (Array.isArray(entry) ? entry[1] : {}) as Record<string, unknown>;
+    };
+    expect(options('expo-audio')).toMatchObject({ recordAudioAndroid: true, microphonePermission: expect.stringMatching(/notas de voz/) });
+    expect(options('expo-image-picker')).toMatchObject({
+      cameraPermission: expect.stringMatching(/cámara/),
+      photosPermission: expect.stringMatching(/fotos/),
+    });
+  });
+
+  it('wires push and Sentry, with the brand notification icon (MOB-08)', () => {
+    const plugins = configFor('production').plugins ?? [];
+    const names = plugins.map((p) => (Array.isArray(p) ? p[0] : p));
+    expect(names).toEqual(expect.arrayContaining(['expo-notifications', '@sentry/react-native/expo']));
+    const push = plugins.find((p) => Array.isArray(p) && p[0] === 'expo-notifications') as [string, Record<string, unknown>];
+    expect(push[1]).toMatchObject({ icon: './assets/images/notification-icon.png', color: '#2563eb' });
+  });
+
+  it('reads the external services from the environment and ignores blanks (MOB-08)', () => {
+    expect(readExternalServices({})).toEqual({
+      easProjectId: null,
+      googleServicesFile: undefined,
+      sentryOrg: undefined,
+      sentryProject: undefined,
+    });
+    expect(
+      readExternalServices({ EAS_PROJECT_ID: 'abc', GOOGLE_SERVICES_JSON: '/tmp/g.json', SENTRY_ORG: '', SENTRY_PROJECT: 'm' }),
+    ).toEqual({ easProjectId: 'abc', googleServicesFile: '/tmp/g.json', sentryOrg: undefined, sentryProject: 'm' });
+  });
+
+  it('puts the EAS project id and the Firebase file in the config only when given (MOB-08)', () => {
+    const previous = { ...process.env };
+    process.env.EAS_PROJECT_ID = 'project-1';
+    process.env.GOOGLE_SERVICES_JSON = './google-services.json';
+    try {
+      const config = buildConfig({ config: {} } as ConfigContext);
+      expect(config.extra?.eas).toEqual({ projectId: 'project-1' });
+      expect(config.android?.googleServicesFile).toBe('./google-services.json');
+    } finally {
+      process.env = previous;
+    }
+    expect(configFor('development').extra?.eas).toBeUndefined();
+  });
+
+  it('throws on an unknown variant', () => {
+    expect(() => resolveVariant('prod')).toThrow(/Unknown APP_VARIANT "prod"/);
+    expect(() => resolveVariant('toString')).toThrow(/Unknown APP_VARIANT/);
+  });
+});

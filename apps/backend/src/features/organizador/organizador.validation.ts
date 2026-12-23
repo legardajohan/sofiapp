@@ -72,6 +72,9 @@ export const activosSchema = z.object({ body: empty, params: empty, query: empty
 
 export const historialPendienteSchema = z.object({ body: empty, params: idParams, query: empty });
 
+/** MOB-13: one pending task by id (the mobile detail, opened from a push). */
+export const getPendienteSchema = z.object({ body: empty, params: idParams, query: empty });
+
 export const actividadSchema = z.object({
   body: empty,
   params: empty,

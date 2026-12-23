@@ -81,10 +81,13 @@ export const reorderEstadosSchema = z.object({
 export const deleteEstadoSchema = z.object({
   body: empty,
   params: z.object({ id: objectId }),
-  query: empty,
+  // MOB-15 D1: where the stage's leads go before it is deleted. Without it, a stage with leads is
+  // still refused with `409 en_uso`.
+  query: z.object({ moveTo: objectId.optional() }),
 });
 
 export type ListEstadosQuery = z.infer<typeof listEstadosSchema>['query'];
 export type CreateEstadoBody = z.infer<typeof createEstadoSchema>['body'];
 export type UpdateEstadoBody = z.infer<typeof updateEstadoSchema>['body'];
 export type ReorderEstadosBody = z.infer<typeof reorderEstadosSchema>['body'];
+export type DeleteEstadoQuery = z.infer<typeof deleteEstadoSchema>['query'];

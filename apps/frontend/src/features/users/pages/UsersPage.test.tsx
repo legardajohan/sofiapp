@@ -2,9 +2,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AxiosError, AxiosHeaders } from 'axios';
+import { createApiError, type ApiError } from '@sofiapp/api-client';
 import { UsersPage } from './UsersPage.js';
-import { deleteUser, fetchCupoUsuarios, fetchManageUsers, fetchTenantUsers, setUserEstado } from '../api.js';
+import {
+  deleteUser,
+  dismissDeletionRequest,
+  fetchCupoUsuarios,
+  fetchDeletionRequests,
+  fetchManageUsers,
+  fetchTenantUsers,
+  setUserEstado,
+} from '../api.js';
 import { useAuthStore } from '@/stores/authStore';
 import type { AccionesUsuario, ManageUsersFilters, UserDTO } from '../types.js';
 
@@ -18,6 +26,8 @@ vi.mock('../api.js', () => ({
   deleteUser: vi.fn(),
   resetUserPassword: vi.fn(),
   changeOwnPassword: vi.fn(),
+  fetchDeletionRequests: vi.fn(),
+  dismissDeletionRequest: vi.fn(),
 }));
 
 const mockManage = vi.mocked(fetchManageUsers);
@@ -25,6 +35,8 @@ const mockActivos = vi.mocked(fetchTenantUsers);
 const mockEstado = vi.mocked(setUserEstado);
 const mockEliminar = vi.mocked(deleteUser);
 const mockCupo = vi.mocked(fetchCupoUsuarios);
+const mockSolicitudes = vi.mocked(fetchDeletionRequests);
+const mockDescartar = vi.mocked(dismissDeletionRequest);
 
 const TODAS: AccionesUsuario = { editar: true, contrasena: true, estado: true, eliminar: true };
 const NINGUNA: AccionesUsuario = { editar: false, contrasena: false, estado: false, eliminar: false };
@@ -48,15 +60,9 @@ const ANDRES: UserDTO = {
 const BEA: UserDTO = { ...base, id: 'u-bea', nombre: 'Bea', email: 'b@t.com', rolEmpresa: 'asesor' };
 const TODOS = [ANA, CARLA, ANDRES, BEA];
 
-function dependencias409(data: { asignadas: number; flujos: number; asesores: number }): AxiosError {
-  const headers = new AxiosHeaders();
-  return new AxiosError('409', 'ERR_BAD_REQUEST', { headers }, null, {
-    status: 409,
-    statusText: 'Conflict',
-    headers: {},
-    config: { headers },
-    data: { code: 'USER_HAS_DEPENDENCIES', message: 'Pendiente.', ...data },
-  });
+// MOB-18: the users calls go through `@sofiapp/api-client`, so a refusal is an `ApiError`.
+function dependencias409(data: { asignadas: number; flujos: number; asesores: number }): ApiError {
+  return createApiError(409, { code: 'USER_HAS_DEPENDENCIES', message: 'Pendiente.', ...data });
 }
 
 function renderPage(): void {
@@ -83,6 +89,7 @@ beforeEach(() => {
     f.rolEmpresa === 'coordinador' ? [CARLA] : TODOS,
   );
   mockActivos.mockResolvedValue(TODOS);
+  mockSolicitudes.mockResolvedValue([]);
   mockCupo.mockResolvedValue({
     usuarios: { usado: 4, limite: 10 },
     administradores: { usado: 1, limite: 2 },
@@ -217,5 +224,53 @@ describe('UsersPage — AUTH-03 / AUTH-04 / AUTH-05', () => {
         equipo: { accion: 'liberar' },
       }),
     );
+  });
+});
+
+describe('UsersPage — MOB-05 deletion requests', () => {
+  const SOLICITUD = {
+    id: 'r1',
+    status: 'pending' as const,
+    requestedAt: '2026-12-10T15:00:00.000Z',
+    userId: BEA.id,
+    userName: 'Bea',
+    userEmail: BEA.email,
+    companyRole: 'asesor' as const,
+  };
+
+  it('without requests shows nothing', async () => {
+    renderPage();
+    expect(await screen.findByText('Bea')).toBeInTheDocument();
+    expect(screen.queryByText(/Solicitudes de eliminación/)).not.toBeInTheDocument();
+  });
+
+  it('lists the pending requests and «Eliminar usuario» opens the AUTH-05 dialog', async () => {
+    mockSolicitudes.mockResolvedValue([SOLICITUD]);
+    renderPage();
+    const seccion = (await screen.findByText('Solicitudes de eliminación (1)')).closest('section') as HTMLElement;
+    expect(within(seccion).getByText('Bea')).toBeInTheDocument();
+    await userEvent.click(within(seccion).getByRole('button', { name: 'Eliminar usuario' }));
+    const dialogo = await screen.findByRole('alertdialog');
+    expect(within(dialogo).getByText(/No se puede deshacer/)).toBeInTheDocument();
+  });
+
+  it('«Descartar» asks for confirmation and dismisses the request', async () => {
+    mockSolicitudes.mockResolvedValue([SOLICITUD]);
+    mockDescartar.mockResolvedValue({ id: 'r1', status: 'dismissed', requestedAt: SOLICITUD.requestedAt });
+    renderPage();
+    const seccion = (await screen.findByText('Solicitudes de eliminación (1)')).closest('section') as HTMLElement;
+    await userEvent.click(within(seccion).getByRole('button', { name: 'Descartar' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Descartar solicitud' }));
+    await waitFor(() => expect(mockDescartar).toHaveBeenCalledWith('r1'));
+  });
+
+  it('a coordinator does not ask for them', async () => {
+    useAuthStore.setState({
+      user: { sub: CARLA.id, rol: 'admin', rolEmpresa: 'coordinador' },
+      status: 'authenticated',
+    });
+    renderPage();
+    expect(await screen.findByText('Mi equipo')).toBeInTheDocument();
+    expect(mockSolicitudes).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,5 @@
 import type { ClientSession, Types } from 'mongoose';
+import { USAGE_LIMIT_CODE } from '@sofiapp/shared/auth';
 import { AppError } from '../../utils/AppError.js';
 import {
   countScoped,
@@ -93,7 +94,9 @@ export async function assertWithinQuota(
   if (!limites) return; // sin plan → sin límites
   const usado = await getMetricUsed(tenantId, metric);
   if (usado >= limites[metric]) {
-    throw new AppError(`Límite del plan alcanzado para "${metric}".`, 429);
+    // MOB-08: the code lets the mobile app show a neutral text instead of this message, which
+    // speaks about the plan (ADR 0027 D6). The web keeps showing the message.
+    throw new AppError(`Límite del plan alcanzado para "${metric}".`, 429, { code: USAGE_LIMIT_CODE, metric });
   }
 }
 

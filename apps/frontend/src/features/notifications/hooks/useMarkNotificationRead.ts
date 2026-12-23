@@ -1,26 +1,11 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { markAllNotificationsRead, markNotificationRead } from '../api.js';
+import type { UseMutationResult } from '@tanstack/react-query';
+import type { NotificationDTO } from '@sofiapp/shared/notifications';
+import { notificationsHooks } from '@/api/notifications-client';
 
-function useInvalidateNotifications() {
-  const qc = useQueryClient();
-  return () => {
-    void qc.invalidateQueries({ queryKey: ['notifications', 'list'] });
-    void qc.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
-  };
+export function useMarkNotificationRead(): UseMutationResult<NotificationDTO, unknown, string> {
+  return notificationsHooks.useMarkNotificationRead();
 }
 
-export function useMarkNotificationRead() {
-  const invalidate = useInvalidateNotifications();
-  return useMutation({
-    mutationFn: (id: string) => markNotificationRead(id),
-    onSuccess: invalidate,
-  });
-}
-
-export function useMarkAllNotificationsRead() {
-  const invalidate = useInvalidateNotifications();
-  return useMutation({
-    mutationFn: markAllNotificationsRead,
-    onSuccess: invalidate,
-  });
+export function useMarkAllNotificationsRead(): UseMutationResult<void, unknown, void> {
+  return notificationsHooks.useMarkAllNotificationsRead();
 }

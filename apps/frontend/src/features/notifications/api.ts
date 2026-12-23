@@ -1,24 +1,20 @@
-import { apiClient } from '../../api/apiClient.js';
-import type { NotificationDTO } from './types.js';
-import type { Paginated } from '../inbox/types.js';
+import type { Paginated } from '@sofiapp/shared/inbox';
+import type { NotificationDTO } from '@sofiapp/shared/notifications';
+import { notificationsApi } from '@/api/notifications-client';
 
-export async function fetchNotifications(page = 1, limit = 20): Promise<Paginated<NotificationDTO>> {
-  const { data } = await apiClient.get<Paginated<NotificationDTO>>('/notifications', {
-    params: { page, limit },
-  });
-  return data;
+// MOB-10: same signatures as before, now over `@sofiapp/api-client`.
+export function fetchNotifications(page = 1, limit = 20): Promise<Paginated<NotificationDTO>> {
+  return notificationsApi.list(page, limit);
 }
 
-export async function fetchUnreadCount(): Promise<number> {
-  const { data } = await apiClient.get<{ count: number }>('/notifications/unread-count');
-  return data.count;
+export function fetchUnreadCount(): Promise<number> {
+  return notificationsApi.unreadCount();
 }
 
-export async function markNotificationRead(id: string): Promise<NotificationDTO> {
-  const { data } = await apiClient.patch<NotificationDTO>(`/notifications/${id}/read`);
-  return data;
+export function markNotificationRead(id: string): Promise<NotificationDTO> {
+  return notificationsApi.markRead(id);
 }
 
-export async function markAllNotificationsRead(): Promise<void> {
-  await apiClient.patch('/notifications/read-all');
+export function markAllNotificationsRead(): Promise<void> {
+  return notificationsApi.markAllRead();
 }

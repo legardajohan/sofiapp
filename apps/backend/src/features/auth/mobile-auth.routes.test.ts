@@ -211,6 +211,38 @@ describe('POST /api/auth/mobile/refresh (CA-4, CA-5)', () => {
     expect((await refresh(tb.refreshToken)).status).toBe(401);
   });
 
+  it('MOB-05 D6: inactive user or revoked session → 401 with SESSION_REVOKED', async () => {
+    const a = await mobileUser();
+    const ta = await loginOk(a.email);
+    await UserModel.updateOne({ _id: a.id }, { $set: { activo: false } });
+    const inactive = await refresh(ta.refreshToken);
+    expect(inactive.status).toBe(401);
+    expect(inactive.body.code).toBe('SESSION_REVOKED');
+
+    // Never used but revoked (logout from elsewhere, ADR 0016 revocation).
+    const b = await mobileUser();
+    const tb = await loginOk(b.email);
+    await RefreshToken.updateMany({ userId: new Types.ObjectId(b.id) }, { $set: { revokedAt: new Date() } });
+    const revoked = await refresh(tb.refreshToken);
+    expect(revoked.status).toBe(401);
+    expect(revoked.body.code).toBe('SESSION_REVOKED');
+  });
+
+  it('MOB-05 D6: reused, unknown or expired refresh → 401 without a code', async () => {
+    const u = await mobileUser();
+    const first = await loginOk(u.email);
+    await refresh(first.refreshToken);
+    const reused = await refresh(first.refreshToken);
+    expect(reused.status).toBe(401);
+    expect(reused.body.code).toBeUndefined();
+
+    const base = { sub: u.id, tenantId: u.tenantId, fam: randomUUID(), jti: randomUUID(), typ: 'refresh' };
+    const unknown = jwt.sign(base, SECRET, { audience: 'sofiapp-refresh', expiresIn: 60 });
+    expect((await refresh(unknown)).body.code).toBeUndefined();
+    const expired = jwt.sign({ ...base, exp: Math.floor(Date.now() / 1000) - 10 }, SECRET, { audience: 'sofiapp-refresh' });
+    expect((await refresh(expired)).body.code).toBeUndefined();
+  });
+
   it('changing the own password revokes refresh tokens (CA-6)', async () => {
     const u = await mobileUser();
     const t = await loginOk(u.email);

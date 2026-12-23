@@ -38,7 +38,7 @@ una app nativa funcione hoy:
 | D6 | **Cero facturación en el móvil**: aplica M1–M3 de `02-movil.md` (M3 precisado por D7). Ni pantallas, hooks, llamadas a `/api/billing/*` ni textos de precio o plan. Control en CI (MOB-04). |
 | D7 | **Mensaje único de acceso**: ante empresa no habilitada (402 `SUBSCRIPTION_REQUIRED` o `subscriptionRequired` en `/auth/me`: sin plan, plan vencido o empresa suspendida, ADR 0025), usuario desactivado o sesión revocada, *«Tu acceso no está disponible. Contacta al administrador de tu empresa.»* con solo «Cerrar sesión». Nunca se muestra el `message` del 402 (habla de plan). *Enmendada el 2026-12-07, ver «Enmienda».* |
 | D8 | **Push mínimo**: payload solo con tipo de evento e IDs (ADR 0006, Ley 1581), detrás de `IPushProvider`. Nunca push de cobro. |
-| D9 | **Audiencia**: todos los roles de empresa (`rol: 'admin'` con `rolEmpresa` administrador, coordinador o asesor), por el ADR 0018. El superadmin no usa el móvil. La administración del tenant queda en la web. |
+| D9 | **Audiencia**: todos los roles de empresa (`rol: 'admin'` con `rolEmpresa` administrador, coordinador o asesor), por el ADR 0018. El superadmin no usa el móvil. La administración del tenant queda en la web. *Enmendada el 2026-12-11, ver «Enmienda 2».* |
 | D10 | **Versión mínima** (`minAppVersion` por plataforma) expuesta por el backend; los cambios del API para el móvil son retrocompatibles. |
 | D11 | **Envíos idempotentes**: el envío de mensajes acepta `Idempotency-Key` con alcance por empresa y usuario. |
 | D12 | **Idioma**: regla 8 del `CLAUDE.md` (código en inglés; UI y documentación en español). |
@@ -87,3 +87,23 @@ Mientras la ruta móvil estaba abierta, develop aceptó el [ADR 0025](0025-pago-
   haberse emitido nunca: la suspensión responde el mismo 402.
 - Este ADR se numeró 0025 durante su redacción; pasó a 0027 porque develop ya usaba 0025 y 0026.
 
+## Enmienda 2 (2026-12-11)
+
+Con MOB-07 terminado, se decidió llevar al móvil la operación diaria completa y parte de la gestión,
+para que el equipo no dependa del computador. **D9** cambia así:
+
+- **Entran al móvil:** el resto de la bandeja (Sofi activa o apagada por conversación, ficha de
+  contacto con extracción y resumen de IA, notas y pendientes, campana de notificaciones), Leads,
+  Embudo, Organizador, Etapas del embudo, Etiquetas, Campañas (solo seguir y controlar), los cuatro
+  Reportes, Usuarios y Asistente IA › Reportes.
+- **Siguen solo en la web:** crear campañas, Flujos, WhatsApp y Embedded Signup, Plantillas, Base de
+  conocimiento, el resto de Asistente IA (comportamiento, prueba, transferencia), Horarios de envío,
+  Fuentes y contexto, y el panel de superadmin.
+- **Sin cambios:** D6 y D7 (cero facturación). Lo nuevo no puede mostrar textos de plan: el `429` de
+  límite de uso gana un `code: 'USAGE_LIMIT'` que el móvil traduce a un mensaje neutro, y el cupo de
+  usuarios se muestra sin mencionar el plan.
+- **Accesos:** los mismos de la web por rol de empresa (ADR 0018), con las constantes de
+  `@sofiapp/core/roles`; Usuarios solo para administrador y coordinador.
+- **Publicación:** la primera versión en tiendas (MOB-09) sale con todo lo anterior.
+
+Ruta y alcance: `docs/plans/07-app-movil.md` §4 y §5.2 (MOB-10 a MOB-19).

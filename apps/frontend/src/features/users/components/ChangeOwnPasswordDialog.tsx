@@ -1,5 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { isApiError } from '@sofiapp/api-client';
+import { validatePasswordChange } from '@sofiapp/core';
+import { PASSWORD_MIN_LENGTH } from '@sofiapp/shared/auth';
 import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,8 +15,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { motivoError, useChangeOwnPassword } from '../hooks/useManageUsers.js';
-
-const MIN_PASSWORD = 8;
 
 interface Props {
   open: boolean;
@@ -48,16 +48,9 @@ export function ChangeOwnPasswordDialog({ open, onOpenChange }: Props): React.Re
     setErrorGeneral(null);
   }, [open]);
 
-  const errores = {
-    actual: actual.length === 0 ? 'Escribe tu contraseña actual.' : errorActual,
-    nueva:
-      nueva.length < MIN_PASSWORD
-        ? `Usa al menos ${MIN_PASSWORD} caracteres.`
-        : nueva === actual
-          ? 'La contraseña nueva tiene que ser distinta de la actual.'
-          : null,
-    confirmacion: confirmacion !== nueva ? 'Las contraseñas no coinciden.' : null,
-  };
+  // MOB-10 D9: the same rules as the mobile app, from `@sofiapp/core`.
+  const reglas = validatePasswordChange({ actual, nueva, confirmacion });
+  const errores = { ...reglas, actual: reglas.actual ?? errorActual };
   const mostrar = (campo: keyof typeof errores): string | null =>
     campo === 'actual' && errorActual ? errorActual : intentado ? errores[campo] : null;
 
@@ -115,7 +108,7 @@ export function ChangeOwnPasswordDialog({ open, onOpenChange }: Props): React.Re
           <Campo
             id={`${id}-nueva`}
             label="Contraseña nueva"
-            hint={`Mínimo ${MIN_PASSWORD} caracteres.`}
+            hint={`Mínimo ${PASSWORD_MIN_LENGTH} caracteres.`}
             error={mostrar('nueva')}
           >
             <div className="relative">

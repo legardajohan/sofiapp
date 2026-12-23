@@ -1,16 +1,12 @@
+import { formatDuration } from '@sofiapp/core';
+
 /**
  * Utilidades puras de audio (HU-OMNI-07): formato de duración, forma de onda decorativa y elección
  * del formato de grabación.
  */
 
 /** `m:ss`, como lo muestra WhatsApp. Valores no finitos o negativos se muestran como `0:00`. */
-export function formatearDuracion(segundos: number): string {
-  if (!Number.isFinite(segundos) || segundos < 0) return '0:00';
-  const total = Math.floor(segundos);
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${s.toString().padStart(2, '0')}`;
-}
+export const formatearDuracion: (segundos: number) => string = formatDuration;
 
 /**
  * Alturas (0.2–1) de una onda **decorativa** y estable para un audio.

@@ -105,6 +105,12 @@ Sus reglas son deliberadamente más simples:
   El campo es **descriptivo, no restrictivo**: señala qué columnas cierran el recorrido, pero no
   impide sacar un lead de ellas. Reabrir una oportunidad es una decisión legítima del asesor.
 
+- **Eliminar una etapa con leads exige decir a dónde van** (MOB-15). Sin destino, el borrado se
+  rechaza (`409 en_uso`); con uno, todos sus leads pasan a esa etapa activa y luego se borra. Cada
+  lead registra el cambio en su historial de etapa, pero **no** cuenta como conversión de campaña:
+  reorganizar el embudo es limpieza administrativa, no una venta. Archivar sigue siendo la otra
+  salida: los leads conservan su etapa. La etapa de entrada (`nuevo`) no se borra ni se archiva.
+
 ## 4. Captura por IA — datos genéricos vs. personalizados
 
 **Lo que la IA captura hoy (HU-IA-06)** son cuatro campos, en `Cliente.datosExtraidos`:

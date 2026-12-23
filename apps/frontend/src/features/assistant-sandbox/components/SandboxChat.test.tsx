@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { MessageDTO } from '../../inbox/types.js';
+import type { MessageDTO } from '@sofiapp/shared/inbox';
 import type { SandboxSession } from '../types.js';
 
 type Handler = (evt: unknown) => void;

@@ -134,6 +134,31 @@ cerrado.
   `SUBSCRIPTION_REQUIRED` (`notifySubscriptionRequired()`, nunca cierra la sesión). La convivencia
   es temporal y por feature: un feature usa uno u otro, nunca ambos. Los errores de los extraídos
   son `ApiError` (`isApiError`, `apiErrorMessage` de `@sofiapp/api-client`), no `AxiosError`.
+- **Bandeja (MOB-06):** la lectura (lista, hilo, marcar leída, `fetchTags`, `fetchTenantUsers*`) va
+  por `src/api/inbox-client.ts` (`inboxApi`, `inboxHooks` de `@sofiapp/api-client`, el mismo código
+  que el móvil). Desde **MOB-07** también el envío (texto, archivo, nota de voz, plantilla), la
+  asignación, las etiquetas y el límite de audio (`conversationActionsApi`). Las subidas reportan su
+  progreso por `XMLHttpRequest` (`upload` del `webTransport`). `features/inbox/lib/media.ts` toma
+  tipos y topes de `@sofiapp/shared/inbox` y la validación de `@sofiapp/core`. `aperturaDeVentanaCerrada`
+  reconoce el 423 tanto de axios como de `ApiError`. La subida de la imagen de cabecera
+  (`uploadHeaderImage`) sigue en axios.
+  Las claves siguen siendo `['conversations', …]` y `['thread', id]`, pero ahora son
+  **`InfiniteData`**: quien escriba en esa caché con `setQueryData` debe recorrer `pages` (ver
+  `applyInboxEvent`). `useInboxRealtime` delega en `applyInboxEvent`.
+- **Reportes de la IA (MOB-07):** `/settings/assistant/reports` (Asistente IA › Reportes,
+  `features/message-reports/`) lista lo que el equipo reportó desde el móvil, con pestañas Pendientes
+  y Revisados, «Abrir conversación» y «Marcar como revisado». Desde MOB-19 va por `messageReportsApi`
+  (`createMessageReportsApi` de `@sofiapp/api-client`, en `src/api/inbox-client.ts`), y las etiquetas,
+  la fecha y la línea de autoría salen de `@sofiapp/core` (las mismas del móvil).
+- **Usuarios (MOB-18):** `features/users/api.ts` delega en `usersApi` (`src/api/inbox-client.ts`,
+  `createUsersApi` de `@sofiapp/api-client`) con las mismas firmas; los tipos son alias de
+  `@sofiapp/shared/users` y los errores se leen con `apiErrorMessage` y `userDependenciesFromError`
+  (ya no `axios.isAxiosError`). Las claves siguen bajo `['users']` (`usersKeys`).
+- **Etapas y Etiquetas (MOB-15):** `features/estados/api.ts` y `features/tags/api.ts` delegan en
+  `catalogApi` (`createCatalogApi`, en `src/api/inbox-client.ts`) con las mismas firmas; los tipos son
+  alias de `@sofiapp/shared/catalog`, el orden y la paleta con contraste salen de `@sofiapp/core` y las
+  mutaciones invalidan con `invalidateCatalog`. Eliminar una etapa con leads pide la etapa de destino
+  (`?moveTo`), y «Archivar» sigue como alternativa.
 - La lógica compartida con el móvil (roles, formato, moneda, agenda, grupos de usuarios) se importa
   de `@sofiapp/core`, no de `src/lib/`. Guía de extracción: `apps/mobile/CLAUDE.md` §6.
 - **El JWT viaja en una cookie `httpOnly`** que el navegador envía solo (`withCredentials: true`).

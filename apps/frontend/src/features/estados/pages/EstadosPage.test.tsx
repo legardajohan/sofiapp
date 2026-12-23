@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -93,7 +93,7 @@ describe('EstadosPage — CRUD de las etapas del embudo', () => {
     expect(mockDelete).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('button', { name: 'Eliminar etapa' }));
-    await waitFor(() => expect(mockDelete).toHaveBeenCalledWith('e2'));
+    await waitFor(() => expect(mockDelete).toHaveBeenCalledWith('e2', undefined));
   });
 
   it('cancelar deja la etapa intacta', async () => {
@@ -106,37 +106,52 @@ describe('EstadosPage — CRUD de las etapas del embudo', () => {
     expect(mockDelete).not.toHaveBeenCalled();
   });
 
-  it('una etapa con leads no se puede eliminar: lo dice y ofrece archivar', async () => {
+  it('una etapa con leads pide a qué etapa pasan y la elimina con `moveTo` (MOB-15 D1)', async () => {
     renderPage();
 
     await userEvent.click(await screen.findByLabelText('Eliminar la etapa En gestión'));
 
     const dialogo = await screen.findByRole('alertdialog');
-    expect(dialogo).toHaveTextContent('No se puede eliminar «En gestión»');
     expect(dialogo).toHaveTextContent('Hay 2 leads en esta etapa');
-    // Sin botón de borrado: el bloqueo se anuncia antes de intentarlo, con la cuenta del listado.
-    expect(screen.queryByRole('button', { name: 'Eliminar etapa' })).not.toBeInTheDocument();
+    // Los destinos son las otras etapas activas; ni ella misma ni las archivadas.
+    const grupo = screen.getByRole('radiogroup', { name: 'Mover los 2 leads a…' });
+    expect(within(grupo).getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual([
+      'Nuevo',
+      'Visita agendada',
+    ]);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Archivar etapa' }));
+    const mover = screen.getByRole('button', { name: 'Mover y eliminar' });
+    // Sin destino elegido no se puede confirmar.
+    expect(mover).toBeDisabled();
 
-    await waitFor(() =>
-      expect(mockUpdate).toHaveBeenCalledWith('e3', { activo: false }),
-    );
+    await userEvent.click(screen.getByRole('radio', { name: 'Visita agendada' }));
+    await userEvent.click(mover);
+
+    await waitFor(() => expect(mockDelete).toHaveBeenCalledWith('e3', 'e2'));
+  });
+
+  it('una etapa con leads también se puede archivar en vez de eliminar', async () => {
+    renderPage();
+
+    await userEvent.click(await screen.findByLabelText('Eliminar la etapa En gestión'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Archivar etapa' }));
+
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('e3', { activo: false }));
     expect(mockDelete).not.toHaveBeenCalled();
   });
 
-  it('si un lead entra entre la carga y el clic, el 409 convierte el diálogo en el bloqueo', async () => {
+  it('si un lead entra entre la carga y el clic, el 409 convierte el diálogo en la elección de destino', async () => {
     // El listado dice que está vacía, el servidor dice que ya no lo está.
-    mockDelete.mockRejectedValue(error409({ motivo: 'en_uso', enUso: 1, message: 'no' }));
+    mockDelete.mockRejectedValueOnce(error409({ motivo: 'en_uso', enUso: 1, message: 'no' }));
     renderPage();
 
     await userEvent.click(await screen.findByLabelText('Eliminar la etapa Visita agendada'));
     await userEvent.click(await screen.findByRole('button', { name: 'Eliminar etapa' }));
 
     const dialogo = await screen.findByRole('alertdialog');
-    // Sigue abierto —no desaparece como si hubiera funcionado— y ahora explica el bloqueo.
-    await waitFor(() => expect(dialogo).toHaveTextContent('No se puede eliminar'));
-    expect(dialogo).toHaveTextContent('Hay 1 lead en esta etapa');
+    // Sigue abierto —no desaparece como si hubiera funcionado— y ahora pide el destino.
+    await waitFor(() => expect(dialogo).toHaveTextContent('Hay 1 lead en esta etapa'));
+    expect(screen.getByRole('radiogroup', { name: 'Mover el lead a…' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Archivar etapa' })).toBeInTheDocument();
   });
 

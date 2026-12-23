@@ -32,12 +32,14 @@ import { publishRealtime } from '../../realtime/realtime.publisher.js';
 import { toMessageResponse, type IMessageSource } from '../conversation/conversation.mapper.js';
 import { Cliente } from '../cliente/cliente.model.js';
 import { Message } from './message.model.js';
+import { withIdempotency, type IdempotencyScope } from '../../services/idempotency/idempotency.service.js';
 import type {
   ContenidoOutbound,
   ContextoEnvio,
   ICreateMessageDto,
   IMessageDocument,
   ISendMessageDto,
+  ISendTemplateDto,
   MessageStatus,
   Sender,
 } from './message.types.js';
@@ -432,4 +434,45 @@ export async function updateDeliveryStatus(
   // destinatario de campaña se actualiza aquí en vez de duplicar el parseo en otro sitio. Es un
   // no-op para los mensajes que no pertenecen a ninguna campaña, que son la mayoría (HU-MARK-01).
   await applyDeliveryStatusToRecipient(tenantId, metaMessageId, status);
+}
+
+export interface ITemplateSendResult {
+  id: string;
+  status: string;
+}
+
+/**
+ * Manual send of an approved template from the inbox (HT-WA-04). Moved here from the controller in
+ * MOB-07 so it can be idempotent: a repeated `Idempotency-Key` answers with the message already sent.
+ */
+export async function sendTemplateMessage(
+  tenantId: string,
+  dto: ISendTemplateDto,
+  idempotency: IdempotencyScope | null = null,
+): Promise<ITemplateSendResult> {
+  return withIdempotency(
+    idempotency,
+    async () => {
+      const message = await sendOutbound(
+        tenantId,
+        dto.clienteId,
+        {
+          modo: 'plantilla',
+          templateId: dto.templateId,
+          parametros: dto.parametros,
+          ...(dto.imagenHeaderUploadId ? { imagenHeaderUploadId: dto.imagenHeaderUploadId } : {}),
+        },
+        'agent',
+        { categoria: 'plantilla_manual' },
+      );
+      return { id: String(message._id), status: message.status };
+    },
+    async (messageId) => {
+      const sent = Types.ObjectId.isValid(messageId)
+        ? await findOneScoped(Message, tenantId, { _id: new Types.ObjectId(messageId) }).lean()
+        : null;
+      if (!sent) throw new AppError('El mensaje ya no existe.', 404);
+      return { id: String(sent._id), status: sent.status };
+    },
+  );
 }

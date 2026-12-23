@@ -1,20 +1,26 @@
+import type { PushData } from '@sofiapp/shared/notifications';
+
 /**
  * Push notifications (MOB-02, ADR 0027 D8). Whoever sends depends on this interface, never on a
  * concrete provider: switching from Expo to FCM/APNs is a new implementation.
  *
- * Closed list of events: a billing event does not compile (store rules M2, `02-movil.md` §5.4).
+ * Closed list of events, shared with the app (`@sofiapp/shared/notifications`, MOB-13): a billing
+ * event does not compile (store rules M2, `02-movil.md` §5.4).
  */
-export const PUSH_EVENT_TYPES = ['message.new', 'conversation.assigned', 'conversation.handoff'] as const;
-export type PushEventType = (typeof PUSH_EVENT_TYPES)[number];
+export { PUSH_EVENT_TYPES } from '@sofiapp/shared/notifications';
+export type { PushData, PushEventType } from '@sofiapp/shared/notifications';
 
 /**
- * The only data that leaves to the provider besides a fixed text: event type and IDs. Never the
- * message text, contact data or actor name (ADR 0006, Ley 1581).
+ * The only data that leaves to the provider besides a fixed text: event type and one id. Never the
+ * message text, contact data, the note or the actor name (ADR 0006, Ley 1581).
  */
-export interface IPushPayload {
-  type: PushEventType;
-  conversationId: string;
-}
+export type IPushPayload = PushData & {
+  /**
+   * App icon badge (MOB-08): conversations assigned to the recipient with unread messages. A number,
+   * not personal data. Set by the worker right before sending, never stored in the job.
+   */
+  badge?: number;
+};
 
 export interface IPushTicket {
   token: string;

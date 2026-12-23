@@ -1,5 +1,6 @@
 import { authApi } from '../../api/auth-client.js';
-import { apiClient } from '@/api/apiClient';
+import { inboxApi, usersApi } from '@/api/inbox-client';
+import type { IDeletionRequest, IDeletionRequestListItem } from '@sofiapp/shared/account';
 import type {
   CupoUsuarios,
   DeleteUserPayload,
@@ -11,61 +12,60 @@ import type {
 } from './types.js';
 
 /** Administradores activos del propio tenant (alimenta el selector de asignación de HU-OMNI-02). */
-export async function fetchTenantUsers(): Promise<UserDTO[]> {
-  const { data } = await apiClient.get<UserDTO[]>('/users');
-  return data;
+export function fetchTenantUsers(): Promise<UserDTO[]> {
+  return inboxApi.listTenantUsers<UserDTO>();
 }
 
 /** AUTH-06: los desactivados, solo para filtros (no se puede asignar a ellos). */
-export async function fetchTenantUsersInactivos(): Promise<UserDTO[]> {
-  const { data } = await apiClient.get<UserDTO[]>('/users', { params: { activo: 'false' } });
-  return data;
+export function fetchTenantUsersInactivos(): Promise<UserDTO[]> {
+  return inboxApi.listTenantUsers<UserDTO>({ active: false });
 }
 
 // ── Gestión (AUTH-03/AUTH-04). Administrador, y coordinador sobre su equipo; el backend lo exige.
+// MOB-18: every call goes through `@sofiapp/api-client` (`usersApi`), the same as the mobile app.
 
-export async function fetchManageUsers(filters: ManageUsersFilters): Promise<UserDTO[]> {
-  const params: Record<string, string> = { activo: filters.activo };
-  if (filters.rolEmpresa) params['rolEmpresa'] = filters.rolEmpresa;
-  if (filters.coordinadorId) params['coordinadorId'] = filters.coordinadorId;
-  if (filters.q) params['q'] = filters.q;
-  const { data } = await apiClient.get<UserDTO[]>('/users/manage', { params });
-  return data;
+export function fetchManageUsers(filters: ManageUsersFilters): Promise<UserDTO[]> {
+  return usersApi.manage(filters);
 }
 
-export async function createUser(payload: CreateUserPayload): Promise<UserDTO> {
-  const { data } = await apiClient.post<UserDTO>('/users', payload);
-  return data;
+export function createUser(payload: CreateUserPayload): Promise<UserDTO> {
+  return usersApi.create(payload);
 }
 
-export async function updateUser(id: string, payload: UpdateUserPayload): Promise<UserDTO> {
-  const { data } = await apiClient.patch<UserDTO>(`/users/${id}`, payload);
-  return data;
+export function updateUser(id: string, payload: UpdateUserPayload): Promise<UserDTO> {
+  return usersApi.update(id, payload);
 }
 
-export async function setUserEstado(id: string, payload: SetUserEstadoPayload): Promise<UserDTO> {
-  const { data } = await apiClient.patch<UserDTO>(`/users/${id}/estado`, payload);
-  return data;
+export function setUserEstado(id: string, payload: SetUserEstadoPayload): Promise<UserDTO> {
+  return usersApi.setState(id, payload);
 }
 
-export async function resetUserPassword(id: string, password: string): Promise<void> {
-  await apiClient.post(`/users/${id}/password`, { password });
+export function resetUserPassword(id: string, password: string): Promise<void> {
+  return usersApi.resetPassword(id, password);
 }
 
 // ── AUTH-05 ─────────────────────────────────────────────────────────────────────────────────
 
-export async function deleteUser(id: string, payload: DeleteUserPayload): Promise<UserDTO> {
-  const { data } = await apiClient.delete<UserDTO>(`/users/${id}`, { data: payload });
-  return data;
+export function deleteUser(id: string, payload: DeleteUserPayload): Promise<UserDTO> {
+  return usersApi.remove(id, payload);
 }
 
-export async function fetchCupoUsuarios(): Promise<CupoUsuarios> {
-  const { data } = await apiClient.get<CupoUsuarios>('/users/cupo');
-  return data;
+export function fetchCupoUsuarios(): Promise<CupoUsuarios> {
+  return usersApi.seatUsage();
 }
 
 /** La propia contraseña, siempre con la actual. El backend reemite la cookie de la sesión. */
 export function changeOwnPassword(actual: string, nueva: string): Promise<void> {
   // MOB-03: auth and session go through `@sofiapp/api-client`.
   return authApi.changeOwnPassword({ actual, nueva });
+}
+
+// ── MOB-05: account deletion requests made from the mobile app (administrators only) ───────────
+
+export function fetchDeletionRequests(): Promise<IDeletionRequestListItem[]> {
+  return usersApi.deletionRequests();
+}
+
+export function dismissDeletionRequest(id: string): Promise<IDeletionRequest> {
+  return usersApi.dismissDeletionRequest(id);
 }

@@ -123,6 +123,9 @@ siendo manuales para todo el equipo.
 
 - Backend: `pnpm --filter @sofiapp/api typecheck` (`tsc --noEmit`) · `pnpm --filter @sofiapp/api test`
 - Frontend: `pnpm --filter @sofiapp/web build && pnpm --filter @sofiapp/web lint`
+- Móvil: `pnpm turbo run typecheck lint test --filter @sofiapp/mobile` (el `lint` incluye el control
+  anti-billing y la verificación de tokens; ver `apps/mobile/CLAUDE.md` §9)
+- Todo el monorepo (lo mismo que corre el CI): `pnpm turbo run build typecheck lint test`
 
 ## Capturas de pantalla (Playwright / verificación visual)
 

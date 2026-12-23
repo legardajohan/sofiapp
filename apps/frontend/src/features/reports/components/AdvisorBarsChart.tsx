@@ -10,9 +10,16 @@ import {
 } from '@/components/ui/chart';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import type { RolEmpresa } from '@/stores/authStore';
 import { ChartCard, ChartEmpty } from '@/components/charts/ChartCard';
-import { formatInteger, formatPercent } from '@sofiapp/core';
+import {
+  formatInteger,
+  formatPercent,
+  ROLE_SECTIONS,
+  rolesPresent,
+  rowsForRole,
+  rowsWithFigures,
+  type ChartRole,
+} from '@sofiapp/core';
 import type { AdvisorRow } from '../types/index.js';
 
 interface Props {
@@ -22,13 +29,8 @@ interface Props {
 
 type Vista = 'comparar' | 'tasa';
 
-/** AUTH-06: se compara a cada quien con los de su rol; «todos» solo si se pide explícitamente. */
-const ROLES_GRAFICA: Array<{ rol: RolEmpresa; etiqueta: string }> = [
-  { rol: 'asesor', etiqueta: 'Asesores' },
-  { rol: 'coordinador', etiqueta: 'Coordinadores' },
-  { rol: 'administrador', etiqueta: 'Administradores' },
-];
-type RolGrafica = RolEmpresa | 'todos';
+/** AUTH-06: se compara a cada quien con los de su rol; «todos» solo si se pide explícitamente (MOB-17: en core). */
+type RolGrafica = ChartRole;
 
 /** Con más asesores que esto, las barras van horizontales: los nombres no caben bajo el eje X. */
 const MAX_VERTICAL = 8;
@@ -50,11 +52,12 @@ const recortar = (v: string): string => (v.length > 16 ? `${v.slice(0, 15)}…` 
 export function AdvisorBarsChart({ asesores, isLoading }: Props): React.ReactElement {
   const [vista, setVista] = useState<Vista>('comparar');
   const [rolElegido, setRolElegido] = useState<RolGrafica | null>(null);
-  const conCifras = (asesores ?? []).filter((a) => a.conversacionesAtendidas > 0 || a.ventas > 0);
-  const rolesPresentes = ROLES_GRAFICA.filter((r) => conCifras.some((a) => (a.rolEmpresa ?? 'asesor') === r.rol));
+  const conCifras = rowsWithFigures(asesores ?? []);
+  const presentes = rolesPresent(conCifras);
+  const rolesPresentes = ROLE_SECTIONS.filter((s) => presentes.includes(s.role)).map((s) => ({ rol: s.role, etiqueta: s.label }));
   // Por defecto, el primer rol con cifras (asesores antes que nadie): nunca asesores contra administradores.
   const rol: RolGrafica = rolElegido ?? rolesPresentes[0]?.rol ?? 'todos';
-  const filas = rol === 'todos' ? conCifras : conCifras.filter((a) => (a.rolEmpresa ?? 'asesor') === rol);
+  const filas = rowsForRole(conCifras, rol);
   const horizontal = filas.length > MAX_VERTICAL;
   const alto = horizontal ? Math.max(filas.length * ALTO_FILA + 48, 240) : 280;
 

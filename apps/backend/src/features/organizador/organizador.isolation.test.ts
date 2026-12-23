@@ -67,7 +67,9 @@ describe('HU-PDF-02 — aislamiento del Organizador', () => {
     expect((await svc.listActivos(tenantA, autorB)).total).toBe(0);
   });
 
-  it('historial, cerrar y posponer un pendiente de B desde A → 404 y B intacto', async () => {
+  it('detalle, historial, cerrar y posponer un pendiente de B desde A → 404 y B intacto', async () => {
+    await expect(svc.getPendiente(tenantA, notaB)).rejects.toMatchObject({ statusCode: 404 });
+    expect((await svc.getPendiente(tenantB, notaB)).descripcion).toBe('Pendiente de B');
     await expect(svc.historialPendiente(tenantA, notaB)).rejects.toMatchObject({ statusCode: 404 });
     await expect(
       svc.cerrarConMotivo(tenantA, anaA, notaB, {

@@ -7,9 +7,33 @@ export interface HttpRequest {
   method: HttpMethod;
   /** Relative to the API base, without `/api`: `'/auth/me'`. */
   path: string;
+  /** JSON body, or a `MultipartBody` (`FormData`) for uploads. */
   body?: unknown;
   /** `false`: no session credentials and never a refresh (login, refresh). Default `true`. */
   authenticated?: boolean;
+  /** Extra headers, such as `Idempotency-Key` (MOB-07). */
+  headers?: Record<string, string>;
+  /** Upload progress (0–100) of a multipart body; needs the transport's `upload`. */
+  onUploadProgress?: (percent: number) => void;
+  /** Overrides the transport's timeout: an upload over a mobile network takes minutes. */
+  timeoutMs?: number;
+}
+
+/**
+ * A `FormData` of the browser or of React Native (both provide it). Opaque on purpose: this package
+ * only passes it along and lets the platform set the multipart `Content-Type` with its boundary.
+ */
+export interface MultipartBody {
+  append(name: string, value: unknown, fileName?: string): void;
+}
+
+export function isMultipartBody(body: unknown): body is MultipartBody {
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    typeof (body as { append?: unknown }).append === 'function' &&
+    !Array.isArray(body)
+  );
 }
 
 /** The single way api-client talks to the API (ADR 0027 D3). */
@@ -25,7 +49,7 @@ export interface AbortSignalLike {
 export interface FetchInit {
   method: HttpMethod;
   headers: Record<string, string>;
-  body?: string;
+  body?: string | MultipartBody;
   credentials?: 'include' | 'omit' | 'same-origin';
   signal?: AbortSignalLike;
 }
@@ -38,6 +62,17 @@ export interface ResponseLike {
 /** The `fetch` of the platform, injected (the web and React Native both have one). */
 export type FetchLike = (url: string, init: FetchInit) => Promise<ResponseLike>;
 
+/**
+ * Sends a multipart body reporting upload progress (`fetch` cannot). The apps build it with
+ * `createXhrUpload` over their `XMLHttpRequest`. Rejects on network failure; `{ timeout: true }` on
+ * timeout.
+ */
+export type UploadLike = (
+  url: string,
+  init: FetchInit,
+  options: { onProgress: (percent: number) => void; timeoutMs: number },
+) => Promise<ResponseLike>;
+
 export interface BaseTransportOptions {
   /** API base: the web uses its `API_BASE_URL`, the mobile app its API URL. */
   baseUrl: string;
@@ -45,6 +80,8 @@ export interface BaseTransportOptions {
   onAccessEvent?: AccessEventListener;
   /** Same default as the web's axios client. */
   timeoutMs?: number;
+  /** Optional: uploads with progress. Without it, multipart bodies go through `fetch` silently. */
+  upload?: UploadLike;
 }
 
 export const DEFAULT_TIMEOUT_MS = 10_000;
@@ -77,13 +114,29 @@ export async function sendRequest(
   req: HttpRequest,
   extra: { headers?: Record<string, string>; credentials?: FetchInit['credentials'] } = {},
 ): Promise<RawResponse> {
-  const headers: Record<string, string> = { Accept: 'application/json', ...extra.headers };
+  const headers: Record<string, string> = { Accept: 'application/json', ...req.headers, ...extra.headers };
   const init: FetchInit = { method: req.method, headers };
-  if (req.body !== undefined) {
+  const multipart = isMultipartBody(req.body);
+  if (multipart) {
+    // No `Content-Type`: the platform adds it with the multipart boundary.
+    init.body = req.body as MultipartBody;
+  } else if (req.body !== undefined) {
     headers['Content-Type'] = 'application/json';
     init.body = JSON.stringify(req.body);
   }
   if (extra.credentials) init.credentials = extra.credentials;
+  const timeoutMs = req.timeoutMs ?? options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const url = buildUrl(options.baseUrl, req.path);
+
+  if (multipart && req.onUploadProgress && options.upload) {
+    try {
+      const res = await options.upload(url, init, { onProgress: req.onUploadProgress, timeoutMs });
+      return { status: res.status, data: parseBody(await res.text()) };
+    } catch (error) {
+      const timedOut = (error as { timeout?: unknown } | null)?.timeout === true;
+      throw createApiError(0, undefined, timedOut ? TIMEOUT_MESSAGE : NETWORK_MESSAGE);
+    }
+  }
 
   const controller = new AbortController();
   init.signal = controller.signal;
@@ -91,10 +144,10 @@ export async function sendRequest(
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  }, timeoutMs);
 
   try {
-    const res = await options.fetch(buildUrl(options.baseUrl, req.path), init);
+    const res = await options.fetch(url, init);
     return { status: res.status, data: parseBody(await res.text()) };
   } catch {
     throw createApiError(0, undefined, timedOut ? TIMEOUT_MESSAGE : NETWORK_MESSAGE);

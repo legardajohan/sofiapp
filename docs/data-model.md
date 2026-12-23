@@ -788,6 +788,11 @@ CRM-04, IA-05 y MARK-01 las resuelven.
 - `{ tenantId: 1, responsableId: 1, createdAt: -1 }` — `GET /api/leads?asesor=`.
 - `{ tenantId: 1, semaforo: 1, createdAt: -1 }` — `GET /api/leads?semaforo=` (HU-CRM-04).
 
+> **Búsqueda por texto (MOB-14).** `GET /api/leads?q=` y `GET /api/conversations?q=` buscan por
+> `nombre` (regex escapada, sin distinguir mayúsculas) o por los dígitos de `telefono`. **Sin índice
+> nuevo**: la consulta va acotada por `tenantId` (prefijo de todos los índices) y paginada. Si las
+> métricas lo pidieran, se evaluaría un índice de texto por tenant.
+
 > **Los cuatro índices del listado cierran con `createdAt: -1`**, que es como ordena la tabla,
 > para que Mongo resuelva filtro y orden con el mismo índice en vez de ordenar en memoria.
 
@@ -1182,8 +1187,8 @@ activo**. Una rama sin destino en un flujo en borrador (chat de prueba) termina 
   _id: ObjectId,
   tenantId: ObjectId,
   userId: ObjectId,               // ref User — destinatario
-  tipo: String,                   // "handoff" | "assignment"
-  conversacionId: ObjectId,        // ref Cliente
+  tipo: String,                   // "handoff" | "assignment" | "account_deletion_request" (MOB-05)
+  conversacionId: ObjectId | null, // ref Cliente; obligatorio en handoff/assignment, null en account_deletion_request
   clienteResumen: String,         // snapshot: nombre ?? telefono al momento de crearse
   actorId: ObjectId | null,       // ref User; null = Sofi (handoff automático, HU-IA-03)
   actorNombre: String,
@@ -1202,8 +1207,68 @@ activo**. Una rama sin destino en un flujo en borrador (chat de prueba) termina 
 >
 > El filtro por `userId` —además del `tenantId` que ya impone el repositorio `*Scoped`— es lo que
 > impide que un admin lea o marque como leída la notificación de **otro** admin del mismo tenant.
-> `tipo` queda abierto a futuros disparadores, pero hoy solo escriben `handoffConversation()` y
-> `assignConversation()` (`conversation.service.ts`).
+> `tipo` queda abierto a futuros disparadores. Escriben `handoffConversation()` y
+> `assignConversation()` (`conversation.service.ts`) y, desde MOB-05, `requestAccountDeletion()`
+> (`account.service.ts`): `account_deletion_request` va a los administradores activos y al usuario
+> principal, sin conversación (`clienteResumen` y `actorNombre` = nombre de quien lo pide).
+
+## ai_consents  (aceptación del aviso de IA del móvil — MOB-05)
+```js
+{
+  _id: ObjectId,
+  tenantId: ObjectId,
+  userId: ObjectId,               // ref User — quien acepta
+  textVersion: String,            // AI_DISCLOSURE_VERSION de @sofiapp/shared/account al aceptar
+  acceptedAt: Date,               // primera aceptación de esa versión (no se reescribe)
+  platform: "ios" | "android",
+  appVersion: String              // x.y.z de la app que aceptó
+}
+// Índices: { tenantId: 1, userId: 1, textVersion: 1 } único · { tenantId: 1, userId: 1, acceptedAt: -1 }
+```
+> Evidencia del consentimiento de Apple 5.1.2 (`docs/plans/02-movil.md` §4): qué versión del texto
+> aceptó cada usuario y cuándo. Es por usuario, no por dispositivo. Al cambiar el texto se sube la
+> versión y la app vuelve a pedirlo. Aceptar de nuevo la misma versión no crea otra fila.
+
+## account_deletion_requests  (solicitudes de borrado de cuenta desde el móvil — MOB-05)
+```js
+{
+  _id: ObjectId,
+  tenantId: ObjectId,
+  userId: ObjectId,               // ref User — quien pide borrar su propia cuenta
+  status: "pending" | "completed" | "dismissed",
+  requestedAt: Date,
+  source: "mobile",
+  resolvedAt: Date | null,
+  resolvedBy: ObjectId | null     // ref User — administrador que eliminó o descartó
+}
+// Índices: { tenantId: 1, userId: 1 } único parcial con status "pending" · { tenantId: 1, status: 1, requestedAt: -1 }
+```
+> Cierra la pregunta §7.1 de `02-movil.md` (MOB-05 D1). La solicitud no borra nada: la atiende un
+> administrador en la web con el borrado lógico de AUTH-05, que la pasa a `completed` en la misma
+> transacción. Se borran el acceso, el nombre en uso y el email; conversaciones, leads, notas y
+> auditoría se quedan porque son datos de la empresa. El usuario principal no puede pedirla (`403`).
+
+## message_reports  (reportes de respuestas de la IA — MOB-07)
+```js
+{
+  _id: ObjectId,
+  tenantId: ObjectId,
+  messageId: ObjectId,            // ref Message — siempre con sender "bot"
+  clienteId: ObjectId,            // ref Cliente — para abrir la conversación desde la lista
+  reportedBy: ObjectId,           // ref User — quien reporta (del token)
+  reason: "offensive" | "incorrect",
+  comment: String,                // opcional, ≤ 500
+  status: "open" | "reviewed",    // default "open"
+  reviewedBy: ObjectId,           // ref User — opcional
+  reviewedAt: Date,               // opcional
+  createdAt: Date,
+  updatedAt: Date
+}
+// Índices: { tenantId: 1, status: 1, createdAt: -1 } · { tenantId: 1, messageId: 1, reportedBy: 1 } único
+```
+> Política de Google Play para contenido generado por IA: el móvil permite reportar una respuesta de
+> Sofi como ofensiva o incorrecta y la empresa la revisa en la web (Asistente IA › Reportes). Un
+> reporte por persona y mensaje; el segundo devuelve el primero.
 
 ## actividad_asesores  (tiempo activo del asesor por hora — HU-REP-06)
 ```js

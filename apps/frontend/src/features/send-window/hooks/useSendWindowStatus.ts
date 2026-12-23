@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
+import { sendWindowKeys } from '@sofiapp/api-client';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { fetchSendWindowStatus } from '../api.js';
 import type { SendWindowStatus } from '../types.js';
 
-export const STATUS_KEY = ['send-window', 'status'] as const;
+/** MOB-11: the shared key, the same one the mobile app caches. */
+export const STATUS_KEY = sendWindowKeys.status;
 
 /**
  * Estado actual de la ventana por categoría. Se refresca cada minuto: una franja abre y cierra con

@@ -2,22 +2,13 @@ import { Check } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { CATALOG_COLOR_PRESETS } from '@sofiapp/core';
 
 /**
- * Presets de semaforización primero: son el vocabulario compartido con el resto del CRM, así que
- * conviene que las etiquetas nuevas se alineen con ellos salvo que haya una razón para no hacerlo.
- * El resto de la fila cubre los tonos que no chocan con el semáforo.
+ * Traffic-light presets first: they are the vocabulary the rest of the CRM shares. Since MOB-15 the
+ * list lives in `@sofiapp/core` (`CATALOG_COLOR_PRESETS`), the same one the mobile app offers.
  */
-const PRESETS = [
-  { hex: '#16A34A', nombre: 'Verde (avanza)' },
-  { hex: '#EA580C', nombre: 'Naranja (requiere atención)' },
-  { hex: '#DC2626', nombre: 'Rojo (en riesgo)' },
-  { hex: '#2563EB', nombre: 'Azul (informativo)' },
-  { hex: '#7C3AED', nombre: 'Violeta' },
-  { hex: '#0891B2', nombre: 'Cian' },
-  { hex: '#CA8A04', nombre: 'Ámbar' },
-  { hex: '#475569', nombre: 'Gris' },
-];
+const PRESETS = CATALOG_COLOR_PRESETS.map((preset) => ({ hex: preset.hex, nombre: preset.name }));
 
 interface Props {
   value: string;

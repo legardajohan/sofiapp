@@ -6,10 +6,10 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import axios from 'axios';
 import { PENDIENTES_KEY } from '@/features/contacts/hooks/useNotas';
 import { errorMessage, esSinPermiso } from '@/features/contacts/lib/errors';
 import { canSeeSensitiveData } from '@sofiapp/core';
+import { isAlreadyHandled, organizerKeys } from '@sofiapp/api-client';
 import { useAuthStore } from '@/stores/authStore';
 import {
   cerrarConMotivo,
@@ -32,10 +32,11 @@ import type {
 } from '../types.js';
 
 /** Raíz de todas las claves del Organizador: un solo `invalidate` refresca pila, campana y tabla. */
-export const ORGANIZADOR_KEY = ['organizador'] as const;
+export const ORGANIZADOR_KEY = organizerKeys.root;
 
-const ACTIVOS_KEY = [...ORGANIZADOR_KEY, 'activos'] as const;
-const PREFERENCIA_KEY = [...ORGANIZADOR_KEY, 'preferencia'] as const;
+// MOB-13: the same keys the mobile app uses (`@sofiapp/api-client`).
+const ACTIVOS_KEY = organizerKeys.active;
+const PREFERENCIA_KEY = organizerKeys.preference;
 
 /** Mismo criterio que las notas: un 403 no se reintenta, significa «estos datos no son para ti». */
 const reintento = (fallos: number, error: unknown): boolean => !esSinPermiso(error) && fallos < 1;
@@ -185,7 +186,7 @@ function invalidarTodo(qc: QueryClient, clienteId: string): void {
 
 /** 409 = otra pestaña, otro clic u otro compañero ya lo gestionó. No es un error: se refresca. */
 export function esYaGestionado(error: unknown): boolean {
-  return axios.isAxiosError(error) && error.response?.status === 409;
+  return isAlreadyHandled(error);
 }
 
 export function useCerrarConMotivo() {

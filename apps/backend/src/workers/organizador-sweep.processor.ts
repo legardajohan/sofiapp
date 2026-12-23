@@ -4,6 +4,8 @@ import { findOneAndUpdateScoped } from '../repositories/base.repository.js';
 import { publishRealtime } from '../realtime/realtime.publisher.js';
 import { ContactNote } from '../features/contact-note/contact-note.model.js';
 import { registrarEvento, snapshotProgramacion } from '../features/organizador/organizador.eventos.js';
+import { getPreferencia } from '../features/organizador/organizador.service.js';
+import { enqueuePush } from '../services/push/push.enqueue.js';
 import { instanteRecordatorio, diaEnZona } from '../features/pendiente/pendiente.fechas.js';
 import { getZonaHorariaTenant } from '../features/tenant/tenant.service.js';
 import { logger } from '../utils/logger.js';
@@ -18,6 +20,10 @@ import { logger } from '../utils/logger.js';
  *
  * 1. **Avisar en vivo** al autor de la nota (`pendiente:vencido` → `asesor:<autorId>`).
  * 2. **Dejar constancia** en el historial (evento `vencido`), una sola vez por instante.
+ * 3. **Avisar con la app cerrada** (MOB-13): un push `pendiente.due` al autor, salvo que haya
+ *    apagado el Organizador. Sale de aquí, no de un job agendado al crear o posponer: la escritura
+ *    condicional de abajo ya garantiza un solo aviso por instante, y lo cerrado, eliminado o
+ *    pospuesto no casa con el filtro, así que no hay nada que cancelar.
  *
  * Aislamiento: las dos lecturas globales solo proyectan `{ _id, tenantId, ... }` —mismo patrón que
  * `processCampaignSweep`— y toda escritura pasa por el repositorio `*Scoped` con el `tenantId` del
@@ -122,7 +128,24 @@ async function rellenarAvisos(): Promise<number> {
   return rellenados;
 }
 
+/**
+ * ¿El autor quiere avisos? Sin documento de preferencia: sí. Se pregunta una vez por usuario y
+ * corrida, siempre dentro del tenant de la nota.
+ */
+function crearLectorPreferencia(): (tenantId: string, userId: string) => Promise<boolean> {
+  const cache = new Map<string, boolean>();
+  return async (tenantId, userId) => {
+    const clave = `${tenantId}:${userId}`;
+    const guardada = cache.get(clave);
+    if (guardada !== undefined) return guardada;
+    const { activo } = await getPreferencia(tenantId, userId);
+    cache.set(clave, activo);
+    return activo;
+  };
+}
+
 async function avisarVencidos(now: Date): Promise<number> {
+  const quiereAvisos = crearLectorPreferencia();
   const vencidos = await ContactNote.find({
     pendiente: true,
     estadoPendiente: 'abierto',
@@ -172,6 +195,16 @@ async function avisarVencidos(now: Date): Promise<number> {
       targetUserId: String(nota.autorId),
       notaId: String(nota._id),
     });
+    // MOB-13: solo IDs viajan al proveedor; el worker de push además descarta empresas no
+    // habilitadas y lee los tokens del tenant del job.
+    if (await quiereAvisos(String(tenantId), String(nota.autorId))) {
+      enqueuePush(
+        String(tenantId),
+        String(nota.autorId),
+        { type: 'pendiente.due', pendienteId: String(nota._id) },
+        { dueAt: nota.recordatorioAt },
+      );
+    }
     avisados += 1;
   }
   return avisados;

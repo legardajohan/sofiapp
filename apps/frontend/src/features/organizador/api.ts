@@ -1,5 +1,4 @@
-import { apiClient } from '../../api/apiClient.js';
-import { deviceTimeZone } from '@sofiapp/core';
+import { organizerApi } from '../../api/inbox-client.js';
 import type {
   ActividadPage,
   ActivosDTO,
@@ -14,89 +13,60 @@ import type {
   PosponerPendienteInput,
 } from './types.js';
 
-// Rutas SIN el prefijo `/api`: lo aporta el `baseURL` del apiClient (regla del CLAUDE.md frontend).
+// MOB-13: every call delegates to `@sofiapp/api-client`, the same functions the mobile app uses.
+// Same names and signatures as before, so screens and tests do not change.
 
-export async function fetchPreferencia(): Promise<{ activo: boolean }> {
-  const { data } = await apiClient.get<{ activo: boolean }>('/organizador/preferencias');
-  return data;
+export function fetchPreferencia(): Promise<{ activo: boolean }> {
+  return organizerApi.getPreference();
 }
 
-export async function guardarPreferencia(activo: boolean): Promise<{ activo: boolean }> {
-  const { data } = await apiClient.put<{ activo: boolean }>('/organizador/preferencias', { activo });
-  return data;
+export function guardarPreferencia(activo: boolean): Promise<{ activo: boolean }> {
+  return organizerApi.setPreference(activo);
 }
 
-export async function fetchOrganizador(
+export function fetchOrganizador(
   estado: EstadoOrganizador,
   filtros: FiltrosOrganizador,
   page: number,
   limit = 20,
 ): Promise<OrganizadorPage> {
-  const { data } = await apiClient.get<OrganizadorPage>('/organizador/pendientes', {
-    params: { estado, ...filtros, page, limit },
-  });
-  return data;
+  return organizerApi.list(estado, filtros, page, limit);
 }
 
-export async function fetchConteos(filtros: FiltrosOrganizador): Promise<ConteosDTO> {
-  const { data } = await apiClient.get<ConteosDTO>('/organizador/conteos', { params: filtros });
-  return data;
+export function fetchConteos(filtros: FiltrosOrganizador): Promise<ConteosDTO> {
+  return organizerApi.counts(filtros);
 }
 
 /** Los vencidos sin gestionar del usuario: la pila de recordatorios y la campana. */
-export async function fetchActivos(): Promise<ActivosDTO> {
-  const { data } = await apiClient.get<ActivosDTO>('/organizador/activos');
-  return data;
+export function fetchActivos(): Promise<ActivosDTO> {
+  return organizerApi.active();
 }
 
-export async function fetchHistorialPendiente(id: string): Promise<PendienteEventoDTO[]> {
-  const { data } = await apiClient.get<PendienteEventoDTO[]>(`/organizador/pendientes/${id}/historial`);
-  return data;
+export function fetchHistorialPendiente(id: string): Promise<PendienteEventoDTO[]> {
+  return organizerApi.history(id);
 }
 
-export async function fetchActividad(
+export function fetchActividad(
   filtros: Pick<FiltrosOrganizador, 'clienteId' | 'responsableId'>,
   page: number,
   limit = 20,
 ): Promise<ActividadPage> {
-  const { data } = await apiClient.get<ActividadPage>('/organizador/historial', {
-    params: { ...filtros, page, limit },
-  });
-  return data;
+  return organizerApi.activity(filtros, page, limit);
 }
 
-export async function cerrarConMotivo(
-  id: string,
-  input: CerrarPendienteInput,
-): Promise<OrganizadorPendienteDTO> {
-  const { data } = await apiClient.post<OrganizadorPendienteDTO>(
-    `/organizador/pendientes/${id}/cerrar`,
-    input,
-  );
-  return data;
+export function cerrarConMotivo(id: string, input: CerrarPendienteInput): Promise<OrganizadorPendienteDTO> {
+  return organizerApi.close(id, input);
 }
 
 /** La nueva fecha y hora viajan como reloj del navegador más su zona: el backend las pasa a UTC. */
-export async function posponerPendiente(
-  id: string,
-  input: PosponerPendienteInput,
-): Promise<OrganizadorPendienteDTO> {
-  const { data } = await apiClient.post<OrganizadorPendienteDTO>(
-    `/organizador/pendientes/${id}/posponer`,
-    { ...input, tz: deviceTimeZone() },
-  );
-  return data;
+export function posponerPendiente(id: string, input: PosponerPendienteInput): Promise<OrganizadorPendienteDTO> {
+  return organizerApi.postpone(id, input);
 }
 
-export async function fetchMotivos(): Promise<MotivosCierreDTO> {
-  const { data } = await apiClient.get<MotivosCierreDTO>('/organizador/motivos-cierre');
-  return data;
+export function fetchMotivos(): Promise<MotivosCierreDTO> {
+  return organizerApi.listCloseReasons();
 }
 
-export async function crearMotivo(nombre: string): Promise<{ id: string; nombre: string }> {
-  const { data } = await apiClient.post<{ id: string; nombre: string }>(
-    '/organizador/motivos-cierre',
-    { nombre },
-  );
-  return data;
+export function crearMotivo(nombre: string): Promise<{ id: string; nombre: string }> {
+  return organizerApi.createCloseReason(nombre);
 }

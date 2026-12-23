@@ -7,8 +7,10 @@ import {
   findOneAndUpdateScoped,
   findOneScoped,
   findScoped,
+  updateManyScoped,
 } from '../../repositories/base.repository.js';
 import { AppError } from '../../utils/AppError.js';
+import { recordAuditEvent } from '../audit/audit.service.js';
 import { Lead } from '../lead/lead.model.js';
 import { filtroLeadsReales } from '../lead/lead.filters.js';
 import { Estado } from './estado.model.js';
@@ -269,7 +271,29 @@ export async function reordenarEstados(
  * `details.enUso` viaja en el error para que el diálogo pueda ofrecer «Ver los leads» y «Archivar»
  * en vez de un mensaje sin salida.
  */
-export async function deleteEstado(tenantId: TenantId, estadoId: string): Promise<void> {
+/** Where the leads of a stage being deleted go, and who asked for it (MOB-15 D1). */
+export interface ReassignOnDelete {
+  /** Id of the destination stage; it must belong to the tenant and be active. */
+  moveTo: string;
+  /** The user deleting the stage: the author of each lead's `lead.estado` audit event. */
+  actorId: string;
+}
+
+/** How many audit events are written at once when a deleted stage's leads are moved (MOB-15 D1). */
+const REASSIGN_AUDIT_BATCH = 100;
+
+/**
+ * Deletes a stage of the tenant's pipeline (HU-CRM-03, extended in MOB-15 D1).
+ *
+ * Without `reassign`, a stage that still has leads is refused with `409 en_uso`, as before. With
+ * `reassign.moveTo`, its leads first move to that stage — which must belong to the tenant, be active and be
+ * a different one — and then the stage is deleted. The entry stage is never deleted.
+ */
+export async function deleteEstado(
+  tenantId: TenantId,
+  estadoId: string,
+  reassign?: ReassignOnDelete,
+): Promise<void> {
   const etapa = await findByIdScoped(Estado, tenantId, estadoId).lean<IEstadoLean>();
   if (!etapa) throw new AppError('Etapa no encontrada.', 404);
 
@@ -285,14 +309,64 @@ export async function deleteEstado(tenantId: TenantId, estadoId: string): Promis
 
   const enUso = await contarLeadsConEstado(tenantId, etapa.key);
   if (enUso > 0) {
-    throw new AppError(
-      `«${etapa.label}» no se puede eliminar: hay ${enUso} ${enUso === 1 ? 'lead' : 'leads'} en esta etapa.`,
-      409,
-      { motivo: 'en_uso', enUso, key: etapa.key },
-    );
+    if (!reassign) {
+      throw new AppError(
+        `«${etapa.label}» no se puede eliminar: hay ${enUso} ${enUso === 1 ? 'lead' : 'leads'} en esta etapa.`,
+        409,
+        { motivo: 'en_uso', enUso, key: etapa.key },
+      );
+    }
+    await reassignLeads(tenantId, reassign.actorId, etapa, reassign.moveTo);
   }
 
   await findOneAndDeleteScoped(Estado, tenantId, { _id: new Types.ObjectId(estadoId) });
+}
+
+/**
+ * Moves every lead of `from` to the stage `moveTo` before `from` is deleted (MOB-15 D1).
+ *
+ * The destination is checked **inside the tenant** before anything is written, so an id of another
+ * company is a plain 404 and no lead moves. Each lead gets its own `lead.estado` audit event so its
+ * stage history stays truthful. On purpose there is no conversion attribution (this is clean-up,
+ * not a sale) and no realtime event: other screens see it when they refresh (MOB-15 D2).
+ *
+ * Test leads move too: deleting the stage must not leave any lead pointing at a key that is gone.
+ */
+async function reassignLeads(
+  tenantId: TenantId,
+  actorId: string,
+  from: IEstadoLean,
+  moveTo: string,
+): Promise<void> {
+  const destino = await findByIdScoped(Estado, tenantId, moveTo).lean<IEstadoLean>();
+  if (!destino) throw new AppError('Etapa de destino no encontrada.', 404);
+  if (destino._id.toString() === from._id.toString()) {
+    throw new AppError('Elige otra etapa: los leads no pueden quedarse en la que vas a eliminar.', 400);
+  }
+  if (!destino.activo) {
+    throw new AppError(`«${destino.label}» está archivada: elige una etapa activa para los leads.`, 400);
+  }
+
+  const leads = await findScoped(Lead, tenantId, { estado: from.key })
+    .select('_id')
+    .lean<{ _id: Types.ObjectId }[]>();
+
+  await updateManyScoped(Lead, tenantId, { estado: from.key }, { $set: { estado: destino.key } });
+
+  for (let i = 0; i < leads.length; i += REASSIGN_AUDIT_BATCH) {
+    await Promise.all(
+      leads.slice(i, i + REASSIGN_AUDIT_BATCH).map((lead) =>
+        recordAuditEvent(tenantId, {
+          actorId,
+          accion: 'lead.estado',
+          entidad: 'lead',
+          entidadId: String(lead._id),
+          antes: { estado: from.key },
+          despues: { estado: destino.key },
+        }),
+      ),
+    );
+  }
 }
 
 /**

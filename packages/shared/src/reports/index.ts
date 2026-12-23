@@ -1,0 +1,26 @@
+// `@sofiapp/shared/reports` (MOB-17). Never billing (ADR 0027 D6).
+export { GRANULARITIES, TOP_DEFAULT, TOP_OPTIONS } from './reports.types.js';
+export type {
+  ActivityPeriodDTO,
+  ActivityPersonDTO,
+  AdvisorActivityDTO,
+  AdvisorActivityParams,
+  AdvisorReportDTO,
+  AdvisorReportParams,
+  AdvisorRowDTO,
+  AdvisorTotalsDTO,
+  Granularity,
+  HandoffRateDTO,
+  HandoffRateParams,
+  HandoffReasonRowDTO,
+  MessageVolumeDTO,
+  PeakHoursDTO,
+  PeakHoursParams,
+  ReportRange,
+  ReportRangeParams,
+  RowRole,
+  TopOption,
+  TopProductRowDTO,
+  TopProductsDTO,
+  TopProductsParams,
+} from './reports.types.js';

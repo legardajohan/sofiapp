@@ -12,3 +12,8 @@ declare const AbortController: {
 
 declare function setTimeout(callback: () => void, ms: number): unknown;
 declare function clearTimeout(handle: unknown): void;
+
+/** `FormData` exists in the browser and in React Native; only built and passed along (MOB-07). */
+declare const FormData: {
+  new (): { append(name: string, value: unknown, fileName?: string): void };
+};

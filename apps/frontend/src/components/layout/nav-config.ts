@@ -30,6 +30,7 @@ import {
   UserX,
   Wallet,
   Workflow,
+  Flag,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { RolEmpresa, UserRol } from '@/stores/authStore';
@@ -214,6 +215,7 @@ export const navGroups: NavGroup[] = [
             to: '/settings/assistant/handoff',
             icon: ArrowRightLeft,
           },
+          { label: 'Reportes', to: '/settings/assistant/reports', icon: Flag },
         ],
       },
       {

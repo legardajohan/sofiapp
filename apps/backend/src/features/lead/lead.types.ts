@@ -138,6 +138,8 @@ export interface ILeadResponse {
 export interface ListLeadsQuery {
   page: number;
   limit: number;
+  /** Texto libre (MOB-14): nombre o teléfono. Se escapa antes de llegar a Mongo. */
+  q?: string;
   /** `key` de un estado del catálogo del tenant (HU-CRM-03). Ya no es un enum cerrado. */
   estado?: string;
   asesor?: string;

@@ -1,4 +1,17 @@
 import { COMPANY_ROLES, type CompanyRole, type UserRole } from '@sofiapp/shared/auth';
+import {
+  USER_HAS_DEPENDENCIES_CODE,
+  type CreateUserBody,
+  type DeleteUserBody,
+  type MoveConversations,
+  type MoveTeam,
+  type SeatMetricDTO,
+  type SeatUsageDTO,
+  type SetUserStateBody,
+  type UpdateUserBody,
+  type UserActionsDTO,
+  type UserDependenciesDTO,
+} from '@sofiapp/shared/users';
 import type { Document, Types } from 'mongoose';
 
 /** MOB-03: alias of the shared `UserRole` (legacy name kept in the API code). */
@@ -69,12 +82,7 @@ export interface IUserResponse {
 }
 
 /** Acciones de gestión que el actor puede ejecutar sobre un usuario (AUTH-05, `user.permisos.ts`). */
-export interface IAccionesUsuario {
-  editar: boolean;
-  contrasena: boolean;
-  estado: boolean;
-  eliminar: boolean;
-}
+export type IAccionesUsuario = UserActionsDTO;
 
 /**
  * Actor de gestión: rol del token + flags leídos de BD en cada petición (`cargarActor`). El permiso
@@ -87,17 +95,10 @@ export interface IActorGestion {
   puedeGestionarAdministradores: boolean;
 }
 
-export interface ICupoMetrica {
-  usado: number;
-  /** `null` si el tenant no tiene plan (sin límite). */
-  limite: number | null;
-}
+export type ICupoMetrica = SeatMetricDTO;
 
-/** Uso de los límites de usuarios del plan (AUTH-05, `GET /api/users/cupo`). */
-export interface ICupoUsuarios {
-  usuarios: ICupoMetrica;
-  administradores: ICupoMetrica;
-}
+/** Uso de los límites de usuarios (AUTH-05, `GET /api/users/cupo`). */
+export type ICupoUsuarios = SeatUsageDTO;
 
 /** Datos del usuario principal que ve el superadmin (AUTH-05). */
 export interface IPrincipalResponse {
@@ -109,44 +110,17 @@ export interface IPrincipalResponse {
 // ── Gestión de usuarios (AUTH-03 / AUTH-04) ──────────────────────────────────────────────────
 
 /** Qué hacer con las conversaciones asignadas al usuario que se desactiva. */
-export type MoverConversaciones =
-  | { accion: 'reasignar'; destinoId: string }
-  | { accion: 'desasignar' };
+export type MoverConversaciones = MoveConversations;
 
 /** Qué hacer con los asesores de un coordinador que se desactiva o deja de ser coordinador. */
-export type MoverEquipo =
-  | { accion: 'reasignar'; coordinadorDestinoId: string }
-  | { accion: 'liberar' };
+export type MoverEquipo = MoveTeam;
 
-export interface CreateUserDTO {
-  nombre: string;
-  email: string;
-  password: string;
-  rolEmpresa: RolEmpresa;
-  coordinadorId?: string | null;
-  puedeGestionarAdministradores?: boolean;
-}
-
-export interface UpdateUserDTO {
-  nombre?: string;
-  email?: string;
-  rolEmpresa?: RolEmpresa;
-  coordinadorId?: string | null;
-  puedeGestionarAdministradores?: boolean;
-  equipo?: MoverEquipo;
-}
-
+// MOB-18: the bodies are aliases of `@sofiapp/shared/users` (derived from its Zod schemas).
+export type CreateUserDTO = CreateUserBody;
+export type UpdateUserDTO = UpdateUserBody;
 /** Qué hacer con lo pendiente del usuario que se elimina (mismas opciones que al desactivar). */
-export interface DeleteUserDTO {
-  conversaciones?: MoverConversaciones;
-  equipo?: MoverEquipo;
-}
-
-export interface SetUserEstadoDTO {
-  activo: boolean;
-  conversaciones?: MoverConversaciones;
-  equipo?: MoverEquipo;
-}
+export type DeleteUserDTO = DeleteUserBody;
+export type SetUserEstadoDTO = SetUserStateBody;
 
 export interface IManageUsersQuery {
   /** `undefined` = activos e inactivos. */
@@ -158,10 +132,6 @@ export interface IManageUsersQuery {
 }
 
 /** `code` del 409 que pide resolver conversaciones y/o equipo antes de desactivar o degradar. */
-export const USER_HAS_DEPENDENCIES = 'USER_HAS_DEPENDENCIES';
+export const USER_HAS_DEPENDENCIES = USER_HAS_DEPENDENCIES_CODE;
 
-export interface IDependenciasUsuario {
-  asignadas: number;
-  flujos: number;
-  asesores: number;
-}
+export type IDependenciasUsuario = UserDependenciesDTO;

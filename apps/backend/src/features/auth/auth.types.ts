@@ -4,6 +4,7 @@ import type { RolEmpresa, UserRol } from '../users/user.types.js';
 import {
   MOBILE_PLATFORMS,
   type ChangeOwnPasswordRequest,
+  type MobileChangePasswordRequest,
   type IMobileLoginResponse,
   type IMobileTokens,
   type ISessionUser,
@@ -25,6 +26,7 @@ export type RefreshTokenDTO = RefreshTokenRequest;
 export type IMobileLoginResult = IMobileLoginResponse;
 
 export type ChangeOwnPasswordDTO = ChangeOwnPasswordRequest;
+export type MobileChangePasswordDTO = MobileChangePasswordRequest;
 
 export type { ISessionUser };
 

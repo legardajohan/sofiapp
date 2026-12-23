@@ -25,6 +25,7 @@ import type {
   ISessionProfile,
   ISessionUser,
   ISessionUserSource,
+  MobileChangePasswordDTO,
   MobileLoginDTO,
 } from './auth.types.js';
 import { isTenantEnabled } from '../billing/tenant-enablement.service.js';
@@ -150,19 +151,26 @@ export async function getProfile(sub: string, tenantId: string | null): Promise<
   return { ...mapUserToSession(user), subscriptionRequired };
 }
 
+interface IPasswordChange {
+  user: UserWithPassword;
+  /** `iat` (seconds) for a token that must survive the revocation just made. */
+  freshIat: number;
+}
+
 /**
- * AUTH-05: el usuario cambia su propia contraseña con la actual. Revoca **todas** sus sesiones y
- * devuelve un token nuevo para la petición en curso, que sigue autenticada.
+ * AUTH-05 / MOB-10: verifies the current password, stores the new one and revokes **every** session of
+ * the user (web, mobile refresh tokens and push devices) in one transaction, then audits and cuts the
+ * live sockets. Each caller then hands a new session to the client that asked.
  *
- * `isTokenRevoked` compara `iat <= revokedAt` por segundo: un token firmado en el mismo segundo de la
- * revocación nacería revocado, así que el nuevo se fecha en el segundo siguiente.
+ * `isTokenRevoked` compares `iat <= revokedAt` by the second: a token signed in the same second as the
+ * revocation would be born revoked, so the new one is dated the next second.
  */
-export async function changeOwnPassword(
+async function applyOwnPasswordChange(
   tenantId: string,
   sub: string,
   actual: string,
   nueva: string,
-): Promise<IAuthCookies> {
+): Promise<IPasswordChange> {
   const user = await findByIdScoped(User, tenantId, sub)
     .select('+passwordHash')
     .lean<UserWithPassword>();
@@ -189,6 +197,35 @@ export async function changeOwnPassword(
   // Corta los sockets de las demás sesiones; el cliente actual reconecta con la cookie nueva.
   await notifySessionsRevoked(tenantId, sub);
 
-  const iat = Math.floor(revokedAt.getTime() / 1000) + 1;
-  return { token: firmarSesion(mapUserToSession(user), iat), csrfToken: nuevoCsrf() };
+  return { user, freshIat: Math.floor(revokedAt.getTime() / 1000) + 1 };
+}
+
+/** AUTH-05: web. The request in flight stays signed in with new cookies. */
+export async function changeOwnPassword(
+  tenantId: string,
+  sub: string,
+  actual: string,
+  nueva: string,
+): Promise<IAuthCookies> {
+  const { user, freshIat } = await applyOwnPasswordChange(tenantId, sub, actual, nueva);
+  return { token: firmarSesion(mapUserToSession(user), freshIat), csrfToken: nuevoCsrf() };
+}
+
+/**
+ * MOB-10 D8: the same change from the app. Every other session ends (web, other phones), and this
+ * device gets a new refresh token (issued after the revocation) and an access token dated after it,
+ * so the app stays signed in. Tenant and user always come from the token, never from the body.
+ */
+export async function changeOwnPasswordMobile(
+  tenantId: string,
+  sub: string,
+  dto: MobileChangePasswordDTO,
+): Promise<IMobileTokens> {
+  const { user, freshIat } = await applyOwnPasswordChange(tenantId, sub, dto.actual, dto.nueva);
+  const refreshToken = await issueRefreshToken(tenantId, sub, { deviceId: dto.deviceId, platform: dto.platform });
+  return {
+    accessToken: firmarSesion(mapUserToSession(user), freshIat, env.JWT_MOBILE_ACCESS_EXPIRES_IN),
+    refreshToken,
+    accessTokenExpiresIn: Math.floor(parseDurationToMs(env.JWT_MOBILE_ACCESS_EXPIRES_IN) / 1000),
+  };
 }

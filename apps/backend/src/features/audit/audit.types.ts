@@ -61,7 +61,11 @@ export type AuditAccion =
   // AUTH-05 — usuario principal y jerarquía de gestión.
   | 'user.deleted'
   | 'user.password_changed'
-  | 'user.admin_permission_changed';
+  | 'user.admin_permission_changed'
+  // MOB-05 — the user asked to delete their own account; `account.deletion_dismissed`: an
+  // administrator dismissed it (the actual deletion is `user.deleted`).
+  | 'account.deletion_requested'
+  | 'account.deletion_dismissed';
 export type AuditEntidad = 'cliente' | 'contact-note' | 'lead' | 'campaign' | 'send-window' | 'user';
 
 // Colección tenant-scoped genérica de auditoría. Se accede SIEMPRE vía *Scoped.

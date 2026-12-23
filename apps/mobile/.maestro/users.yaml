@@ -1,0 +1,61 @@
+# MOB-18 E2E: Más → Usuarios → the quota shows → + → create an advisor → change its role to
+# coordinator → deactivate it (confirm) → reactivate it.
+# Needs a dev build installed on the emulator and an API reachable at EXPO_PUBLIC_API_URL, with a
+# test tenant whose user quota has room for one more person.
+# Run: maestro test apps/mobile/.maestro/users.yaml -e EMAIL=<admin> -e PASSWORD=<password> -e NEW_EMAIL=<unused email>
+# Use an administrator of a test tenant (never real data). Delete the created user afterwards.
+appId: co.sofiapp.app.dev
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Correo'
+- inputText: ${EMAIL}
+- tapOn: 'Contraseña'
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: 'Entrar'
+- runFlow:
+    when:
+      visible: 'Cómo usamos la inteligencia artificial'
+    commands:
+      - tapOn: 'Aceptar y continuar'
+- assertVisible: 'Bandeja'
+- tapOn: 'Más'
+- tapOn: 'Usuarios'
+- assertVisible: 'Usuarios activos: .*'
+- tapOn:
+    id: 'users-create'
+- tapOn:
+    id: 'user-form-name'
+- inputText: 'Prueba Maestro'
+- tapOn:
+    id: 'user-form-email'
+- inputText: ${NEW_EMAIL}
+- tapOn:
+    id: 'user-form-password'
+- inputText: 'clave-de-prueba'
+- hideKeyboard
+- tapOn:
+    id: 'user-form-role-asesor'
+- tapOn:
+    id: 'user-form-save'
+- tapOn:
+    id: 'users-search'
+- inputText: 'Prueba Maestro'
+- hideKeyboard
+- tapOn: 'Acciones sobre Prueba Maestro'
+- tapOn: 'Cambiar rol'
+- tapOn:
+    id: 'role-coordinador'
+- assertVisible: 'Se cerrarán sus sesiones en todos sus dispositivos.'
+- tapOn:
+    id: 'role-save'
+- tapOn: 'Acciones sobre Prueba Maestro'
+- tapOn: 'Desactivar'
+- assertVisible: '¿Desactivar a Prueba Maestro?'
+- tapOn:
+    id: 'retire-confirm'
+- assertVisible: 'Inactivo'
+- tapOn: 'Acciones sobre Prueba Maestro'
+- tapOn: 'Reactivar'
+- assertNotVisible: 'Inactivo'

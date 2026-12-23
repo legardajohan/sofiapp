@@ -22,11 +22,28 @@ export const mobileLoginBodySchema = z
 /** MOB-01: refresh and mobile logout receive only the refresh token. */
 export const refreshTokenBodySchema = z.object({ refreshToken: z.string().min(1).max(4096) }).strict();
 
+/** Minimum length of a password, the same in the API, the web and the app (MOB-10 D9). */
+export const PASSWORD_MIN_LENGTH = 8;
+
 /** AUTH-05: changing one's own password always requires the current one. Fields are legacy. */
 export const changeOwnPasswordBodySchema = z
   .object({
     actual: z.string().min(1, 'Ingresa tu contraseña actual.').max(128),
-    nueva: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres.').max(128),
+    nueva: z
+      .string()
+      .min(PASSWORD_MIN_LENGTH, `La contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres.`)
+      .max(128),
+  })
+  .strict();
+
+/**
+ * MOB-10 D8: the same change from the mobile app, which also names its device so the API can hand it
+ * a new session (the change revokes every other one). Never a tenantId nor a userId.
+ */
+export const mobileChangePasswordBodySchema = changeOwnPasswordBodySchema
+  .extend({
+    deviceId: z.string().uuid(),
+    platform: z.enum(MOBILE_PLATFORMS),
   })
   .strict();
 
@@ -34,6 +51,7 @@ export type LoginRequest = z.infer<typeof loginBodySchema>;
 export type MobileLoginRequest = z.infer<typeof mobileLoginBodySchema>;
 export type RefreshTokenRequest = z.infer<typeof refreshTokenBodySchema>;
 export type ChangeOwnPasswordRequest = z.infer<typeof changeOwnPasswordBodySchema>;
+export type MobileChangePasswordRequest = z.infer<typeof mobileChangePasswordBodySchema>;
 
 /** Session returned by `login` and `/me`. Field names are legacy API data. */
 export interface ISessionUser {

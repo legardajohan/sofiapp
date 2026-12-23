@@ -86,8 +86,9 @@ export function subscribeRealtime(io: Server): void {
       return;
     }
 
-    if (evt.type === 'pendiente:vencido') {
+    if (evt.type === 'pendiente:vencido' || evt.type === 'notification:new') {
       // HU-PDF-02: el aviso es del autor de la nota, no del tenant entero.
+      // MOB-05: a bell notification belongs to its recipient only.
       io.to(`asesor:${evt.targetUserId}`).emit(evt.type, evt);
       return;
     }

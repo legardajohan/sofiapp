@@ -1,3 +1,4 @@
+import { HANDOFF_REASON_LABEL } from '@sofiapp/core';
 import type { DestinoAsignacion } from '@sofiapp/shared';
 import type { RolEmpresa } from '@/stores/authStore';
 /** Los disparadores, en el mismo orden en que los evalúa el backend (= su prioridad). */
@@ -82,12 +83,5 @@ export const CONDICION_NOMBRE_MAX = 40;
  * Cómo se le nombra cada disparador al admin. Nunca se muestra la clave técnica: quien configura
  * esto piensa en "cuando el cliente pide hablar con alguien", no en `explicit_request`.
  */
-export const MOTIVO_LABEL: Record<HandoffMotivo, string> = {
-  explicit_request: 'Pidió hablar con una persona',
-  keyword: 'Escribió una palabra clave',
-  // Fallback: cuando la conversación trae el nombre de la condición, la bandeja pinta ese. Este
-  // texto es para las transferidas antes de que el nombre se guardara.
-  custom: 'Cumplió una de tus condiciones',
-  low_confidence: 'Sofi no supo responder',
-  intent_purchase: 'Mostró intención de compra',
-};
+/** MOB-11: shared with the mobile app's handoff notice (`@sofiapp/core`). */
+export const MOTIVO_LABEL: Record<HandoffMotivo, string> = HANDOFF_REASON_LABEL;

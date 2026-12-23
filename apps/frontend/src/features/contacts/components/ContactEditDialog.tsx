@@ -21,13 +21,13 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
-import { SENSITIVE_DATA_REASON, canConfigure } from '@sofiapp/core';
+import { SENSITIVE_DATA_REASON, buildContactPatch, canConfigure } from '@sofiapp/core';
 import { useAuthStore } from '@/stores/authStore';
 import type { ContactCardDTO, DatosExtraidosDTO } from '@/features/inbox/types';
 import { useUpdateContact } from '../hooks/useUpdateContact.js';
 import { useContactOptions } from '../hooks/useContactOptions.js';
 import { errorMessage } from '../lib/errors.js';
-import { estaVacio, hayErrores, validarFicha } from '../lib/validate.js';
+import { hayErrores, validarFicha } from '../lib/validate.js';
 import { AtributosEditor } from './AtributosEditor.js';
 import { PuntoColor } from './OpcionChip.js';
 import { OpcionesManager } from './OpcionesManager.js';
@@ -129,16 +129,9 @@ function desdeContacto(
   };
 }
 
-/** `null` para vaciar, `undefined` para no tocar: la misma semántica que aplica el backend. */
-function textoAPatch(actual: string, original: string | null): string | null | undefined {
-  const limpio = actual.trim();
-  const normalizado = limpio === '' ? null : limpio;
-  return normalizado === original ? undefined : normalizado;
-}
-
-function selectAPatch(actual: string, original: string | null): string | null | undefined {
-  const normalizado = actual === SIN_VALOR ? null : actual;
-  return normalizado === original ? undefined : normalizado;
+/** El desplegable usa `SIN_VALOR` para «ninguna»; el parche, `null`. */
+function desdeSelect(valor: string): string | null {
+  return valor === SIN_VALOR ? null : valor;
 }
 
 export function ContactEditDialog({
@@ -171,47 +164,18 @@ export function ContactEditDialog({
     setSugeridos(marcados);
   }, [open, contacto, datosExtraidos]);
 
+  // MOB-12: the patch (only what changed, `null` to clear, sensitive fields only with permission)
+  // is built by `@sofiapp/core`, the same code the mobile app runs.
   function construirPatch(): ContactPatchPayload {
-    const patch: ContactPatchPayload = {};
-
-    const nombre = textoAPatch(campos.nombre, contacto.nombre);
-    if (nombre !== undefined) patch.nombre = nombre;
-
-    const telefono = textoAPatch(campos.telefono, contacto.telefono);
-    if (telefono !== undefined) patch.telefono = telefono;
-
-    if (puedeSensibles) {
-      const correo = textoAPatch(campos.correo, contacto.correo);
-      if (correo !== undefined) patch.correo = correo;
-      const documento = textoAPatch(campos.documento, contacto.documento);
-      if (documento !== undefined) patch.documento = documento;
-    }
-
-    const nivel = selectAPatch(campos.nivelInteres, contacto.nivelInteres);
-    if (nivel !== undefined) patch.nivelInteres = nivel as ContactPatchPayload['nivelInteres'];
-    const objecion = selectAPatch(campos.objecionPrincipal, contacto.objecionPrincipal);
-    if (objecion !== undefined) {
-      patch.objecionPrincipal = objecion as ContactPatchPayload['objecionPrincipal'];
-    }
-    const rol = selectAPatch(campos.rolContacto, contacto.rolContacto);
-    if (rol !== undefined) patch.rolContacto = rol as ContactPatchPayload['rolContacto'];
-
-    // Los atributos viajan completos (el backend reemplaza la lista), pero solo si cambiaron. Solo
-    // se descartan las filas **en blanco** —las que se agregaron y no se llegaron a usar—; una fila
-    // a medio escribir es un error que se muestra, no algo que se tire por la borda en silencio.
-    const limpios = campos.atributos
-      .filter((a) => !estaVacio(a))
-      .map((a) => ({ key: a.key, valor: a.valor.trim() }));
-
-    const original = JSON.stringify(contacto.atributos.map((a) => ({ key: a.key, valor: a.valor })));
-    if (JSON.stringify(limpios) !== original) patch.atributos = limpios;
-
-    if (campos.marketingOptOut !== (contacto.marketingOptOut === true)) {
-      patch.marketingOptOut = campos.marketingOptOut;
-    }
-    if (campos.bloqueado !== (contacto.bloqueado === true)) patch.bloqueado = campos.bloqueado;
-
-    return patch;
+    return buildContactPatch(
+      {
+        ...campos,
+        nivelInteres: desdeSelect(campos.nivelInteres),
+        objecionPrincipal: desdeSelect(campos.objecionPrincipal),
+        rolContacto: desdeSelect(campos.rolContacto),
+      },
+      contacto,
+    );
   }
 
   const patch = construirPatch();

@@ -28,6 +28,12 @@ describe('createAuthApi', () => {
     await api.changeOwnPassword({ actual: 'a', nueva: 'bbbbbbbb' });
     await api.mobileLogin({ email: 'a@b.co', password: 'x', deviceId: '0b0c', platform: 'ios' });
     await api.mobileLogout('refresh-1');
+    await api.mobileChangePassword({
+      actual: 'a',
+      nueva: 'bbbbbbbb',
+      deviceId: '6f9619ff-8b86-4d11-b42d-00c04fc964ff',
+      platform: 'android',
+    });
 
     expect(requests.map((r) => `${r.method} ${r.path} ${r.authenticated ?? true}`)).toEqual([
       'POST /auth/login false',
@@ -36,7 +42,9 @@ describe('createAuthApi', () => {
       'PATCH /auth/me/password true',
       'POST /auth/mobile/login false',
       'POST /auth/mobile/logout false',
+      'POST /auth/mobile/password true',
     ]);
+    expect(JSON.stringify(requests[6]?.body)).not.toContain('tenantId');
     expect(requests[5]?.body).toEqual({ refreshToken: 'refresh-1' });
   });
 

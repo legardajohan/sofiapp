@@ -1,4 +1,4 @@
-import { SUBSCRIPTION_REQUIRED_CODE, type AccessErrorCode } from '@sofiapp/shared/auth';
+import { SESSION_REVOKED_CODE, SUBSCRIPTION_REQUIRED_CODE, type AccessErrorCode } from '@sofiapp/shared/auth';
 import { serverMessage } from './errors.js';
 
 /**
@@ -15,8 +15,20 @@ export type AccessEventListener = (event: AccessEvent) => void;
 /** Message of the API when the session was revoked (ADR 0016). */
 const REVOKED_MESSAGE = 'Sesión revocada.';
 
-export function sessionEndedReason(data: unknown): 'expired' | 'revoked' {
-  return serverMessage(data) === REVOKED_MESSAGE ? 'revoked' : 'expired';
+function isRevoked(data: unknown): boolean {
+  if (typeof data === 'object' && data !== null && (data as Record<string, unknown>)['code'] === SESSION_REVOKED_CODE) {
+    return true;
+  }
+  // Older APIs only sent the message.
+  return serverMessage(data) === REVOKED_MESSAGE;
+}
+
+/**
+ * Why the session ended, from any of the answers that ended it (the request's 401 and, if there was
+ * one, the refresh's). `revoked` = revoked on purpose or user no longer active (MOB-05 D6).
+ */
+export function sessionEndedReason(...answers: unknown[]): 'expired' | 'revoked' {
+  return answers.some(isRevoked) ? 'revoked' : 'expired';
 }
 
 /** `402 { code: 'SUBSCRIPTION_REQUIRED' }`: no plan, expired plan or suspended tenant (ADR 0025 §4). */

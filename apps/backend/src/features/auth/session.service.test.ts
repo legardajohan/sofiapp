@@ -49,6 +49,7 @@ describe('session.service — revocación de sesiones (AUTH-03)', () => {
       const res = await request(app).get('/api/users').set('Cookie', `token=${t}`);
       expect(res.status).toBe(401);
       expect(res.body.message).toBe('Sesión revocada.');
+      expect(res.body.code).toBe('SESSION_REVOKED');
     });
 
     it('JWT emitido tras la revocación → pasa la autenticación', async () => {

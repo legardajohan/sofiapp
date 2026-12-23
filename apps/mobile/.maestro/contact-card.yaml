@@ -1,0 +1,53 @@
+# MOB-12 E2E: open a conversation → tap the contact's name → the card shows → edit the name and save
+# → the card shows the change → add a note → back to the thread.
+# Needs a dev build installed on the emulator and an API reachable at EXPO_PUBLIC_API_URL, with at
+# least one conversation the user can see (e.g. `pnpm --filter @sofiapp/api seed:thread-1000`). Notes
+# need the Administrador role; with another role the flow skips that step.
+# Run: maestro test apps/mobile/.maestro/contact-card.yaml -e EMAIL=<user> -e PASSWORD=<password>
+# Use a company user of a test tenant (never real data).
+appId: co.sofiapp.app.dev
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Correo'
+- inputText: ${EMAIL}
+- tapOn: 'Contraseña'
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: 'Entrar'
+- runFlow:
+    when:
+      visible: 'Cómo usamos la inteligencia artificial'
+    commands:
+      - tapOn: 'Aceptar y continuar'
+- assertVisible: 'Bandeja'
+- tapOn:
+    id: 'inbox-filters'
+# MOB-20: choosing a view applies it and closes the picker (also when it was already chosen).
+- tapOn:
+    id: 'inbox-filter-option-todos'
+- tapOn:
+    id: 'conversation-row'
+    index: 0
+# The contact's name in the thread header opens the card.
+- tapOn: 'Ver ficha del contacto.*'
+- assertVisible: 'Ficha del contacto'
+- assertVisible: 'Editar datos'
+- tapOn: 'Editar datos'
+- tapOn: 'Nombre'
+- eraseText
+- inputText: 'Contacto Maestro'
+- hideKeyboard
+- tapOn: 'Guardar cambios'
+- assertVisible: 'Contacto Maestro'
+- runFlow:
+    when:
+      visible: 'Notas'
+    commands:
+      - tapOn: 'Texto de la nota'
+      - inputText: 'Nota de prueba de Maestro'
+      - hideKeyboard
+      - tapOn: 'Guardar nota'
+      - assertVisible: 'Nota de prueba de Maestro'
+- back
+- assertVisible: 'Volver a la bandeja'

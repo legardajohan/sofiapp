@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
+import { createApiError } from '@sofiapp/api-client';
 import { aperturaDeVentanaCerrada, textoReapertura } from './ventana-cerrada.js';
 import { SendWindowBanner } from '@/features/inbox/components/SendWindowBanner.js';
 import { AvisoHorarioCampana } from '@/features/campaigns/components/AvisoHorarioCampana.js';
@@ -19,6 +20,13 @@ describe('HU-CONF-01 — avisos de horario de envío', () => {
     expect(aperturaDeVentanaCerrada(errorHttp(423, { siguienteApertura: null }))).toBeNull();
     expect(aperturaDeVentanaCerrada(errorHttp(422, {}))).toBeUndefined();
     expect(aperturaDeVentanaCerrada(new Error('x'))).toBeUndefined();
+  });
+
+  it('also reads the 423 of an api-client ApiError (MOB-07)', () => {
+    expect(aperturaDeVentanaCerrada(createApiError(423, { siguienteApertura: '2026-11-04T13:00:00.000Z' }))).toBe(
+      '2026-11-04T13:00:00.000Z',
+    );
+    expect(aperturaDeVentanaCerrada(createApiError(422, {}))).toBeUndefined();
   });
 
   it('el banner del composer dice cuándo podrá responder el asesor', () => {

@@ -1,3 +1,4 @@
+import { SESSION_REVOKED_CODE } from '@sofiapp/shared/auth';
 import type { Request, RequestHandler } from 'express';
 import { Types } from 'mongoose';
 import { isTokenRevoked } from '../features/auth/session.service.js';
@@ -46,7 +47,8 @@ export const authenticateJWT: RequestHandler = async (req, res, next) => {
   // El superadmin no pertenece a ningún tenant ni se gestiona desde uno: no tiene revocaciones.
   if (user.tenantId) {
     if (await isTokenRevoked(user.tenantId, user.sub, claims.iat)) {
-      res.status(401).json({ message: 'Sesión revocada.' });
+      // MOB-05 D6: the code lets the mobile app tell a revoked session from an expired one.
+      res.status(401).json({ message: 'Sesión revocada.', code: SESSION_REVOKED_CODE });
       return;
     }
   }

@@ -143,4 +143,42 @@ describe('HU-CRM-03 — aislamiento multi-tenant del catálogo de estados', () =
 
     expect((await listEstados(tenantB.toString())).map((e) => e.key)).toEqual(ordenB);
   });
+
+  // MOB-15 D1: `moveTo` is a second id that comes from the client. It must be resolved inside the
+  // tenant of the token before any lead moves.
+  it('B cannot move its leads into a stage of A: 404 and nothing moves', async () => {
+    const deB = await createEstado(tenantB.toString(), { label: 'Visita agendada' });
+    await crearLeadEn(tenantB, 'visita-agendada', '573001112233');
+    const pagadoA = (await listEstados(tenantA.toString())).find((e) => e.key === 'pagado');
+
+    await expect(
+      deleteEstado(tenantB.toString(), deB.id, {
+        moveTo: pagadoA!.id,
+        actorId: new Types.ObjectId().toString(),
+      }),
+    ).rejects.toMatchObject({ statusCode: 404 });
+
+    const leadsB = await Lead.find({ tenantId: tenantB }).lean();
+    expect(leadsB.map((l) => l.estado)).toEqual(['visita-agendada']);
+    expect(await existeEstado(tenantB.toString(), 'visita-agendada')).toBe(true);
+  });
+
+  it('reassigning in A does not move the leads of B that share the stage key', async () => {
+    const deA = await createEstado(tenantA.toString(), { label: 'Visita agendada' });
+    await createEstado(tenantB.toString(), { label: 'Visita agendada' });
+    await crearLeadEn(tenantA, 'visita-agendada', '573001112233');
+    await crearLeadEn(tenantB, 'visita-agendada', '573001112234');
+    const pagadoA = (await listEstados(tenantA.toString())).find((e) => e.key === 'pagado');
+
+    await deleteEstado(tenantA.toString(), deA.id, {
+      moveTo: pagadoA!.id,
+      actorId: new Types.ObjectId().toString(),
+    });
+
+    const leadsA = await Lead.find({ tenantId: tenantA }).lean();
+    const leadsB = await Lead.find({ tenantId: tenantB }).lean();
+    expect(leadsA.map((l) => l.estado)).toEqual(['pagado']);
+    expect(leadsB.map((l) => l.estado)).toEqual(['visita-agendada']);
+    expect(await existeEstado(tenantB.toString(), 'visita-agendada')).toBe(true);
+  });
 });

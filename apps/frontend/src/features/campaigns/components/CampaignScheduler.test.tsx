@@ -165,9 +165,12 @@ describe('CampaignScheduler', () => {
     expect(screen.getByRole('button', { name: 'Programar campaña' })).toBeDisabled();
 
     await user.click(await screen.findByRole('button', { name: /15 de septiembre/i }));
+    // Check the summary right after picking the day, so a lost click fails here and not later.
+    // This dialog is heavy: on a loaded CI runner the default 1 s wait of `findBy*` is not
+    // enough (it flaked twice), so it gets a margin well inside the 15 s test timeout.
+    expect(await screen.findByText(/Sale el/, {}, { timeout: 5000 })).toBeInTheDocument();
     await user.type(screen.getByLabelText('Nombre de la campaña'), 'Seguimiento septiembre');
 
-    expect(screen.getByText(/Sale el/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Programar campaña' }));
 
     expect(onSubmit).toHaveBeenCalledWith({

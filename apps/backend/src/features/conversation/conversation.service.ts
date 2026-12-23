@@ -4,6 +4,7 @@ import {
   countScoped,
   findByIdScoped,
   findOneAndUpdateScoped,
+  findOneScoped,
   findScoped,
 } from '../../repositories/base.repository.js';
 import { AppError } from '../../utils/AppError.js';
@@ -43,7 +44,9 @@ import { listAuditEvents, recordAuditEvent } from '../audit/audit.service.js';
 import { createNotification } from '../notification/notification.service.js';
 import { enqueuePush } from '../../services/push/push.enqueue.js';
 import { publishRealtime } from '../../realtime/realtime.publisher.js';
+import { withIdempotency, type IdempotencyScope } from '../../services/idempotency/idempotency.service.js';
 import { getNombresCampanas } from '../campaign/campaign.service.js';
+import { searchClauses } from '../../utils/search-filter.util.js';
 import {
   toAssignmentResponse,
   toConversationResponse,
@@ -96,6 +99,7 @@ function buildFiltro(
   asignadoA?: string,
   estado?: EstadoComercial,
   etiqueta?: string,
+  q?: string,
 ): FilterQuery<IClienteDocument> {
   const f: FilterQuery<IClienteDocument> = {};
   if (filtro === 'mios') f.asesorId = new Types.ObjectId(asesorId);
@@ -111,6 +115,11 @@ function buildFiltro(
   // Un ObjectId suelto contra un campo array significa "contiene" en Mongo: no hace falta `$in`.
   // Cubierto por el índice { tenantId, tagIds }.
   if (etiqueta) f.tagIds = new Types.ObjectId(etiqueta);
+
+  // MOB-14: búsqueda por nombre o teléfono del contacto (el selector de «Nuevo lead»). Escapada y
+  // dentro del filtro scoped, como en el listado de leads.
+  const busqueda = searchClauses<IClienteDocument>(q);
+  if (busqueda) f.$or = busqueda;
 
   // Los clientes sembrados por el seed de desarrollo (seed-inbox-demo.ts) usan metaUserId con
   // prefijo 'demo-'. Nunca deben aparecer en la bandeja real: exclusión incondicional.
@@ -188,8 +197,8 @@ export async function listConversations(
   asesorId: string,
   query: ListConversationsQuery,
 ): Promise<IPaginated<IConversationResponse>> {
-  const { page, limit, filtro, asignadoA, estado, etiqueta } = query;
-  const filtroMongo = buildFiltro(filtro, asesorId, asignadoA, estado, etiqueta);
+  const { page, limit, filtro, asignadoA, estado, etiqueta, q } = query;
+  const filtroMongo = buildFiltro(filtro, asesorId, asignadoA, estado, etiqueta, q);
 
   const clientes = await findScoped(Cliente, tenantId, filtroMongo)
     .sort({ ultimoMensajeAt: -1 })
@@ -256,6 +265,33 @@ export async function listConversations(
   return { data, page, limit, total };
 }
 
+/**
+ * Messages strictly before the anchor in `(createdAt, _id)` order (MOB-06 D2). The anchor is looked up
+ * inside the same conversation and tenant: an id from another conversation or tenant is a 404, so the
+ * cursor can never reveal anything outside the caller's conversation.
+ */
+async function beforeCursorFilter(
+  tenantId: string,
+  clienteId: string,
+  before: string,
+): Promise<FilterQuery<IMessageDocument>> {
+  const clienteObjectId = new Types.ObjectId(clienteId);
+  const anchor = await findOneScoped(Message, tenantId, {
+    _id: new Types.ObjectId(before),
+    clienteId: clienteObjectId,
+  })
+    .select('_id createdAt')
+    .lean<{ _id: Types.ObjectId; createdAt: Date }>();
+  if (!anchor) throw new AppError('Mensaje no encontrado.', 404);
+  return {
+    clienteId: clienteObjectId,
+    $or: [
+      { createdAt: { $lt: anchor.createdAt } },
+      { createdAt: anchor.createdAt, _id: { $lt: anchor._id } },
+    ],
+  };
+}
+
 export async function getThread(
   tenantId: string,
   clienteId: string,
@@ -264,17 +300,22 @@ export async function getThread(
   const cliente = await findByIdScoped(Cliente, tenantId, clienteId).lean();
   if (!cliente) throw new AppError('Conversación no encontrada.', 404);
 
-  const { page, limit } = query;
-  const filter: FilterQuery<IMessageDocument> = { clienteId: new Types.ObjectId(clienteId) };
-  const total = await countScoped(Message, tenantId, filter);
+  const { page, limit, before } = query;
+  const conversationFilter: FilterQuery<IMessageDocument> = { clienteId: new Types.ObjectId(clienteId) };
+  const total = await countScoped(Message, tenantId, conversationFilter);
 
-  // Traemos la página de los mensajes más recientes (desc) y la invertimos a ascendente
-  // para pintar el hilo de arriba (viejo) a abajo (nuevo).
-  const docs = await findScoped(Message, tenantId, filter)
-    .sort({ createdAt: -1 })
-    .skip((page - 1) * limit)
-    .limit(limit)
-    .lean();
+  // Newest first, then reversed to paint old → new. `_id` breaks `createdAt` ties so every message
+  // lands in exactly one page (MOB-06 D2).
+  const docs = before
+    ? await findScoped(Message, tenantId, await beforeCursorFilter(tenantId, clienteId, before))
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(limit)
+        .lean()
+    : await findScoped(Message, tenantId, conversationFilter)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean();
 
   // Una sola consulta para todos los nombres de campaña de la página (HU-MARK-05).
   const campanas = await getNombresCampanas(
@@ -286,7 +327,7 @@ export async function getThread(
     .reverse()
     .map((m) => toMessageResponse(m as unknown as IMessageSource, String(tenantId), campanas));
 
-  return { data, page, limit, total };
+  return { data, page: before ? 1 : page, limit, total };
 }
 
 /**
@@ -380,9 +421,16 @@ export async function replyMediaMessage(
   clienteId: string,
   archivo: IArchivoSaliente,
   caption: string | undefined,
+  idempotency: IdempotencyScope | null = null,
 ): Promise<IMessageResponse> {
-  const msg = await enviarMediaSaliente(tenantId, clienteId, archivo, caption);
-  return notificarSaliente(tenantId, clienteId, msg as unknown as IMessageSource);
+  return withIdempotency(
+    idempotency,
+    async () => {
+      const msg = await enviarMediaSaliente(tenantId, clienteId, archivo, caption);
+      return notificarSaliente(tenantId, clienteId, msg as unknown as IMessageSource);
+    },
+    (messageId) => getSentMessage(tenantId, messageId),
+  );
 }
 
 /**
@@ -395,9 +443,28 @@ export async function replyAudioMessage(
   clienteId: string,
   grabacion: IArchivoSaliente,
   duracionPista: number | undefined,
+  idempotency: IdempotencyScope | null = null,
 ): Promise<IMessageResponse> {
-  const msg = await enviarNotaDeVoz(tenantId, clienteId, grabacion, duracionPista);
-  return notificarSaliente(tenantId, clienteId, msg as unknown as IMessageSource);
+  return withIdempotency(
+    idempotency,
+    async () => {
+      const msg = await enviarNotaDeVoz(tenantId, clienteId, grabacion, duracionPista);
+      return notificarSaliente(tenantId, clienteId, msg as unknown as IMessageSource);
+    },
+    (messageId) => getSentMessage(tenantId, messageId),
+  );
+}
+
+/**
+ * Conversations assigned to `userId` with unread messages (MOB-08): the badge of the mobile app icon.
+ * Same exclusions as the inbox list (demo and sandbox clients never count).
+ */
+export async function countAssignedUnread(tenantId: string, userId: string): Promise<number> {
+  return countScoped(Cliente, tenantId, {
+    asesorId: new Types.ObjectId(userId),
+    noLeidos: { $gt: 0 },
+    ...filtroClientesReales(),
+  });
 }
 
 /** Límite de grabación del tenant, para que el navegador corte a tiempo (HU-OMNI-07). */
@@ -410,8 +477,29 @@ export async function replyMessage(
   tenantId: string,
   clienteId: string,
   texto: string,
+  idempotency: IdempotencyScope | null = null,
 ): Promise<IMessageResponse> {
-  return enviarYNotificar(tenantId, clienteId, texto, 'agent');
+  return withIdempotency(
+    idempotency,
+    () => enviarYNotificar(tenantId, clienteId, texto, 'agent'),
+    (messageId) => getSentMessage(tenantId, messageId),
+  );
+}
+
+/**
+ * A message already sent, as the send returned it. Used to answer a repeated `Idempotency-Key`
+ * (MOB-07) without sending again. Scoped: a key never reads another tenant's message.
+ */
+export async function getSentMessage(tenantId: string, messageId: string): Promise<IMessageResponse> {
+  const msg = Types.ObjectId.isValid(messageId)
+    ? await findOneScoped(Message, tenantId, { _id: new Types.ObjectId(messageId) }).lean()
+    : null;
+  if (!msg) throw new AppError('El mensaje ya no existe.', 404);
+  const source = msg as unknown as IMessageSource;
+  const campanas = source.campaignId
+    ? await getNombresCampanas(tenantId, [source.campaignId])
+    : new Map<string, string>();
+  return toMessageResponse(source, String(tenantId), campanas);
 }
 
 /**

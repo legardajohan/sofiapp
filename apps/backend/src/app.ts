@@ -1,3 +1,4 @@
+import compression from 'compression';
 import http from 'http';
 import express from 'express';
 import cors from 'cors';
@@ -43,6 +44,7 @@ import reportsRoutes from './features/reports/reports.routes.js';
 import activityRoutes from './features/activity/activity.routes.js';
 import channelRoutes from './features/channel/channel.routes.js';
 import messageRoutes from './features/message/message.routes.js';
+import messageReportRoutes from './features/message-report/message-report.routes.js';
 import webhookRoutes from './features/webhook/webhook.routes.js';
 import wompiWebhookRoutes from './features/billing/wompi-webhook.routes.js';
 import clienteRoutes from './features/cliente/cliente.routes.js';
@@ -64,6 +66,8 @@ import campaignRoutes from './features/campaign/campaign.routes.js';
 import mediaRoutes from './features/media/media.routes.js';
 import notificationRoutes from './features/notification/notification.routes.js';
 import deviceRoutes from './features/devices/device.routes.js';
+import appConfigRoutes from './features/app-config/app-config.routes.js';
+import accountRoutes from './features/account/account.routes.js';
 import sendWindowRoutes from './features/send-window/send-window.routes.js';
 import { suscribirInvalidacionVentana } from './features/send-window/send-window.service.js';
 
@@ -118,6 +122,7 @@ app.use('/api/admin/invoices', invoiceAdminRoutes);
 // Rutas tenant-aware (fase 2+)
 app.use('/api/channels/whatsapp', channelRoutes);
 app.use('/api/messages', messageRoutes);
+app.use('/api/message-reports', messageReportRoutes);
 app.use('/api/templates', whatsappTemplateRoutes);
 // `/api/webhooks/whatsapp` NO va aquí: necesita el cuerpo crudo y se monta arriba, antes de
 // `express.json()`.
@@ -156,7 +161,12 @@ app.use('/api/sandbox', sandboxRoutes);
 app.use('/api/campaigns', campaignRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/devices', deviceRoutes);
-app.use('/api/reports', reportsRoutes);
+// MOB-05: public config of the mobile app and the caller's own account.
+app.use('/api/app', appConfigRoutes);
+app.use('/api/account', accountRoutes);
+// MOB-17: a year of active time by day can exceed 600 KB; compressed it travels in a few KB over
+// mobile data. Only here: the other responses are small (measured in docs/specs/MOB-17-reportes/plan.md).
+app.use('/api/reports', compression(), reportsRoutes);
 app.use('/api/send-window', sendWindowRoutes);
 app.use('/api/activity', activityRoutes);
 

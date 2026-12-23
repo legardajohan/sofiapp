@@ -13,7 +13,9 @@ import {
   createUserSchema,
   cupoUsuariosSchema,
   deleteUserSchema,
+  dismissDeletionRequestSchema,
   getUserSchema,
+  listDeletionRequestsSchema,
   listUsersSchema,
   manageUsersSchema,
   resetUserPasswordSchema,
@@ -24,7 +26,9 @@ import {
   createUserController,
   cupoUsuariosController,
   deleteUserController,
+  dismissDeletionRequestController,
   getUserController,
+  listDeletionRequestsController,
   listUsersController,
   manageUsersController,
   resetUserPasswordController,
@@ -69,6 +73,30 @@ router.get(
   ...gestion,
   validate(cupoUsuariosSchema),
   asyncHandler(cupoUsuariosController),
+);
+
+// MOB-05 D2: account deletion requests made from the app. Only administrators: they get the
+// notification and they may delete anyone (a coordinator only manages their team). Before `/:id`,
+// like `/manage`.
+const soloAdministrador = [authorize(['admin']), authorizeRolEmpresa(['administrador'])];
+router.get(
+  '/deletion-requests',
+  authenticateJWT,
+  requireTenant,
+  requireCurrentSubscription,
+  ...soloAdministrador,
+  validate(listDeletionRequestsSchema),
+  asyncHandler(listDeletionRequestsController),
+);
+
+router.patch(
+  '/deletion-requests/:id/dismiss',
+  authenticateJWT,
+  requireTenant,
+  requireCurrentSubscription,
+  ...soloAdministrador,
+  validate(dismissDeletionRequestSchema),
+  asyncHandler(dismissDeletionRequestController),
 );
 
 router.get(

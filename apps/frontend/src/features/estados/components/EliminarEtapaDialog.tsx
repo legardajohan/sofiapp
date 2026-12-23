@@ -1,3 +1,4 @@
+import { useId, useState } from 'react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,18 +10,23 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import type { BloqueoBorrado, EstadoDTO } from '../types.js';
 
 interface Props {
-  /** La etapa que se quiere eliminar. `null` cierra el diálogo. */
+  /** The stage to delete. `null` closes the dialog. */
   etapa: EstadoDTO | null;
-  /** El `409` del servidor, si ya se intentó y lo rechazó. */
+  /** The server's `409`, if it was already tried and refused. */
   bloqueo: BloqueoBorrado | null;
+  /** Where its leads can go: the other active stages, in order (MOB-15 D1). */
+  destinos: EstadoDTO[];
   borrando: boolean;
   archivando: boolean;
   onOpenChange: (abierto: boolean) => void;
-  onConfirmar: () => void;
+  /** Without `moveTo` the stage is empty; with it, its leads go there first (MOB-15 D1). */
+  onConfirmar: (moveTo?: string) => void;
   onArchivar: () => void;
   onVerLeads: () => void;
 }
@@ -29,21 +35,28 @@ function plural(n: number): string {
   return n === 1 ? '1 lead' : `${n} leads`;
 }
 
+const PRESS = 'transition-transform duration-150 ease-out motion-safe:active:scale-[0.97]';
+
 /**
- * Confirmación de borrado de una etapa, en sus tres desenlaces.
+ * Confirms deleting a stage, in its three outcomes.
  *
- * Siempre se pide confirmación, incluso con la etapa vacía: borrar una columna del embudo no es un
- * gesto reversible y desde la lista no se ve a qué afecta.
+ * - **Empty:** always confirmed — deleting a column of the funnel is not reversible.
+ * - **With leads** (MOB-15 D1): the dialog asks where they go and offers «Mover y eliminar»; their
+ *   stage history keeps the move. Archiving stays as the other way out, for "we no longer use it".
+ * - **Entry stage:** it only explains why it cannot go.
  *
- * Cuando la etapa **tiene leads** el diálogo no se limita a negar: dice cuántos son, lleva a verlos
- * y ofrece archivarla, que es lo que resuelve el caso real —«esta etapa ya no la usamos»— sin dejar
- * a esos leads apuntando a una clave que nadie puede resolver. El conteo se conoce antes de pulsar
- * (`?uso=true`), así que el bloqueo se anuncia de entrada; `bloqueo` cubre además la carrera de que
- * entre la carga y el clic haya aterrizado un lead nuevo.
+ * The count is known before the click (`?uso=true`); `bloqueo` also covers a lead that landed
+ * between loading and clicking.
  */
-export function EliminarEtapaDialog({
+export function EliminarEtapaDialog(props: Props): React.ReactElement {
+  // A fresh choice for every stage: the dialog remounts when the stage changes.
+  return <DialogBody key={props.etapa?.id ?? 'none'} {...props} />;
+}
+
+function DialogBody({
   etapa,
   bloqueo,
+  destinos,
   borrando,
   archivando,
   onOpenChange,
@@ -51,17 +64,20 @@ export function EliminarEtapaDialog({
   onArchivar,
   onVerLeads,
 }: Props): React.ReactElement {
-  // Lo que diga el servidor manda sobre lo que traía el listado, que pudo quedarse viejo.
+  const groupId = useId();
+  const [destino, setDestino] = useState<string>('');
+  // What the server says wins over the list, which may be stale.
   const enUso = bloqueo?.motivo === 'en_uso' ? bloqueo.enUso : (etapa?.leads ?? 0);
   const esEntrada = bloqueo?.motivo === 'entrada';
-  const bloqueada = esEntrada || enUso > 0;
+  const conLeads = !esEntrada && enUso > 0;
+  const sinDestinos = conLeads && destinos.length === 0;
 
   return (
     <AlertDialog open={etapa !== null} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {bloqueada ? `No se puede eliminar «${etapa?.label}»` : `¿Eliminar «${etapa?.label}»?`}
+            {esEntrada ? `No se puede eliminar «${etapa?.label}»` : `¿Eliminar «${etapa?.label}»?`}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {esEntrada ? (
@@ -70,12 +86,19 @@ export function EliminarEtapaDialog({
                 no habría dónde ponerlos, así que no se puede eliminar ni archivar. Sí puedes
                 renombrarla y cambiarle el color.
               </>
-            ) : enUso > 0 ? (
-              <>
-                Hay {plural(enUso)} en esta etapa. Muévelos a otra desde el tablero, o archívala:
-                sale del embudo y de los filtros, pero esos leads siguen mostrando su nombre en vez
-                de una clave en crudo.
-              </>
+            ) : conLeads ? (
+              sinDestinos ? (
+                <>
+                  Hay {plural(enUso)} en esta etapa y no hay otra etapa activa a donde moverlos.
+                  Reactiva o crea una, o archiva esta.
+                </>
+              ) : (
+                <>
+                  Hay {plural(enUso)} en esta etapa. Elige a qué etapa pasan antes de eliminarla; su
+                  historial guardará el cambio. Si solo ya no la usan, archívala: sale del embudo y
+                  los leads conservan su etapa.
+                </>
+              )
             ) : (
               <>
                 No hay ningún lead en esta etapa, así que desaparece del tablero sin dejar rastro.
@@ -85,25 +108,57 @@ export function EliminarEtapaDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
 
+        {conLeads && !sinDestinos ? (
+          <div className="space-y-2">
+            <p id={groupId} className="text-sm font-medium text-foreground">
+              Mover {enUso === 1 ? 'el lead' : `los ${enUso} leads`} a…
+            </p>
+            <RadioGroup
+              aria-labelledby={groupId}
+              value={destino}
+              onValueChange={setDestino}
+              className="max-h-56 gap-1 overflow-y-auto"
+            >
+              {destinos.map((d) => (
+                <Label
+                  key={d.id}
+                  htmlFor={`${groupId}-${d.id}`}
+                  className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 font-normal hover:bg-muted has-[[data-state=checked]]:bg-muted"
+                >
+                  <RadioGroupItem id={`${groupId}-${d.id}`} value={d.id} />
+                  <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: d.color }} />
+                  <span className="truncate">{d.label}</span>
+                </Label>
+              ))}
+            </RadioGroup>
+            <Button variant="link" className="h-auto px-0 text-sm" onClick={onVerLeads}>
+              Ver {enUso === 1 ? 'el lead' : `los ${enUso} leads`}
+            </Button>
+          </div>
+        ) : null}
+
         <AlertDialogFooter>
-          {bloqueada ? (
+          {esEntrada ? (
+            <AlertDialogCancel>Cerrar</AlertDialogCancel>
+          ) : conLeads ? (
             <>
-              <AlertDialogCancel>Cerrar</AlertDialogCancel>
-              {enUso > 0 && (
-                <>
-                  <Button variant="outline" onClick={onVerLeads}>
-                    Ver {enUso === 1 ? 'el lead' : `los ${enUso} leads`}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    disabled={archivando}
-                    onClick={onArchivar}
-                    className="transition-transform duration-150 ease-out motion-safe:active:scale-[0.97]"
-                  >
-                    {archivando ? 'Archivando…' : 'Archivar etapa'}
-                  </Button>
-                </>
-              )}
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <Button variant="secondary" disabled={archivando} onClick={onArchivar} className={PRESS}>
+                {archivando ? 'Archivando…' : 'Archivar etapa'}
+              </Button>
+              {!sinDestinos ? (
+                <AlertDialogAction
+                  disabled={borrando || destino === ''}
+                  onClick={(e) => {
+                    // The mutation decides when to close: a refusal keeps the dialog open.
+                    e.preventDefault();
+                    onConfirmar(destino);
+                  }}
+                  className={cn(buttonVariants({ variant: 'destructive' }), PRESS)}
+                >
+                  {borrando ? 'Moviendo…' : 'Mover y eliminar'}
+                </AlertDialogAction>
+              ) : null}
             </>
           ) : (
             <>
@@ -111,16 +166,12 @@ export function EliminarEtapaDialog({
               <AlertDialogAction
                 disabled={borrando}
                 onClick={(e) => {
-                  // El cierre lo decide la mutación: si el servidor rechaza el borrado, el diálogo
-                  // se queda abierto y pasa a explicar el bloqueo en vez de desaparecer como si
-                  // hubiera funcionado.
+                  // The mutation decides when to close: if the server refuses (a lead landed in the
+                  // meantime), the dialog stays open and turns into the destination choice.
                   e.preventDefault();
                   onConfirmar();
                 }}
-                className={cn(
-                  buttonVariants({ variant: 'destructive' }),
-                  'transition-transform duration-150 ease-out motion-safe:active:scale-[0.97]',
-                )}
+                className={cn(buttonVariants({ variant: 'destructive' }), PRESS)}
               >
                 {borrando ? 'Eliminando…' : 'Eliminar etapa'}
               </AlertDialogAction>

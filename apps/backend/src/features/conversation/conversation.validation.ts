@@ -1,36 +1,34 @@
 import { z } from 'zod';
+import {
+  assignBodySchema,
+  conversationListQuerySchema,
+  replyBodySchema,
+  tagsBodySchema,
+  threadQuerySchema,
+} from '@sofiapp/shared/inbox';
 
 const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, 'ID inválido.');
 // No hace falta `.optional()`: `validate.middleware` normaliza `req.body ?? {}` antes de parsear,
 // que es donde se resolvió el cambio de Express 5 (deja `req.body` en `undefined` sin cuerpo).
 const empty = z.object({});
 
-const estadoComercial = z.enum(['nuevo', 'en_gestion', 'pago_pendiente', 'pagado', 'perdido']);
-
 export const listConversationsSchema = z.object({
   body: empty,
   params: empty,
-  query: z.object({
-    page: z.coerce.number().int().positive().default(1),
-    limit: z.coerce.number().int().positive().max(100).default(20),
-    filtro: z.enum(['todos', 'mios', 'sin_asignar', 'sofi']).default('todos'),
-    asignadoA: z.union([objectId, z.literal('sin_asignar')]).optional(),
-    estado: estadoComercial.optional(),
-    etiqueta: objectId.optional(),
-  }),
+  // MOB-06: the query lives in `@sofiapp/shared/inbox` so web and mobile send the same params.
+  query: conversationListQuerySchema,
 });
 
 export const threadSchema = z.object({
   body: empty,
   params: z.object({ id: objectId }),
-  query: z.object({
-    page: z.coerce.number().int().positive().default(1),
-    limit: z.coerce.number().int().positive().max(100).default(50),
-  }),
+  // MOB-06 D2: optional `before` cursor; without it, the same offset paging as before.
+  query: threadQuerySchema,
 });
 
 export const replySchema = z.object({
-  body: z.object({ texto: z.string().min(1).max(4096) }),
+  // MOB-07: the body schemas live in `@sofiapp/shared/inbox`, shared with the web and mobile.
+  body: replyBodySchema,
   params: z.object({ id: objectId }),
   query: empty,
 });
@@ -64,7 +62,7 @@ export const summarySchema = z.object({
 });
 
 export const assignSchema = z.object({
-  body: z.object({ asignadoA: objectId.nullable() }),
+  body: assignBodySchema,
   params: z.object({ id: objectId }),
   query: empty,
 });
@@ -102,7 +100,7 @@ export const classificationsSchema = z.object({
 // El PATCH reemplaza el conjunto completo: aplicar y quitar varias etiquetas es una sola
 // operación. `[]` es válido y significa "sin etiquetas".
 export const tagsSchema = z.object({
-  body: z.object({ tagIds: z.array(objectId).max(20) }),
+  body: tagsBodySchema,
   params: z.object({ id: objectId }),
   query: empty,
 });
@@ -147,6 +145,13 @@ export const replyAudioSchema = z.object({
 });
 
 /** Límite de grabación del tenant del token (HU-OMNI-07). Sin entrada: el tenant sale del JWT. */
+/** `GET /api/conversations/unread-count` (MOB-08): no input; user and tenant come from the token. */
+export const unreadCountSchema = z.object({
+  body: empty,
+  params: empty,
+  query: empty,
+});
+
 export const configAudioSchema = z.object({
   body: empty,
   params: empty,

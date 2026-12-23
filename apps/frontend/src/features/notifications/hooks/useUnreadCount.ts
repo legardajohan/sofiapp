@@ -1,9 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { fetchUnreadCount } from '../api.js';
+import type { UseQueryResult } from '@tanstack/react-query';
+import { notificationsHooks } from '@/api/notifications-client';
 
-export function useUnreadCount() {
-  return useQuery({
-    queryKey: ['notifications', 'unread-count'],
-    queryFn: fetchUnreadCount,
-  });
+export function useUnreadCount(): UseQueryResult<number> {
+  return notificationsHooks.useUnreadCount();
 }
