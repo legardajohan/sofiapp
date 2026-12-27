@@ -36,6 +36,25 @@ export const EXPO_PROJECT_ID = '373e2abf-b836-4ba4-94a7-d89e658c5421';
 /** Expo account that owns the project; EAS checks it against the project behind `EXPO_PROJECT_ID`. */
 export const EXPO_OWNER = 'sofiapp01s-team';
 
+type PrivacyAccessedApiType = NonNullable<
+  NonNullable<NonNullable<ExpoConfig['ios']>['privacyManifests']>['NSPrivacyAccessedAPITypes']
+>[number];
+
+/**
+ * MOB-22: required-reason APIs for the app's privacy manifest. The union of what React Native 0.88 and
+ * the Expo modules declare in their own `PrivacyInfo.xcprivacy`; declared again at app level because
+ * static pods can drop a library's manifest. Review it when a native module is added (spec MOB-22).
+ */
+export const PRIVACY_ACCESSED_API_TYPES: PrivacyAccessedApiType[] = [
+  { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1'] },
+  {
+    NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp',
+    NSPrivacyAccessedAPITypeReasons: ['C617.1', '0A2A.1', '3B52.1'],
+  },
+  { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategorySystemBootTime', NSPrivacyAccessedAPITypeReasons: ['35F9.1'] },
+  { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryDiskSpace', NSPrivacyAccessedAPITypeReasons: ['E174.1', '85F4.1'] },
+];
+
 /**
  * MOB-08: external services, from the build environment (EAS secrets or a local `.env`).
  * - `EAS_PROJECT_ID`: Expo project, required to get an Expo push token. Overrides the linked project
@@ -75,7 +94,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     // Follows the system theme (D5).
     userInterfaceStyle: 'automatic',
     icon: './assets/images/icon.png',
-    ios: { bundleIdentifier: variant.id, supportsTablet: false },
+    ios: {
+      bundleIdentifier: variant.id,
+      supportsTablet: false,
+      // MOB-22: only the OS's own encryption (HTTPS/WSS, Keychain); exempt from export documentation.
+      config: { usesNonExemptEncryption: false },
+      privacyManifests: { NSPrivacyAccessedAPITypes: PRIVACY_ACCESSED_API_TYPES },
+    },
     android: {
       package: variant.id,
       adaptiveIcon: { foregroundImage: './assets/images/adaptive-icon.png', backgroundColor: '#ffffff' },
@@ -85,7 +110,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     // expo-secure-store: refresh token in Keychain / Keystore (MOB-05).
     plugins: [
       'expo-router',
-      'expo-secure-store',
+      // MOB-22: no biometrics, so no Face ID text (the plugin adds a generic English one by default).
+      ['expo-secure-store', { faceIDPermission: false }],
       'expo-image',
       [
         'expo-splash-screen',
@@ -103,6 +129,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         {
           microphonePermission: 'SofiApp usa el micrófono para grabar notas de voz y enviarlas a tus contactos.',
           recordAudioAndroid: true,
+          // MOB-22: voice notes play only in the foreground. Without this the plugin declares background
+          // audio (App Review 2.5.4) and an Android media playback service the app never starts.
+          enableBackgroundPlayback: false,
         },
       ],
       [
