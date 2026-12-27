@@ -99,7 +99,9 @@ visuales. Una sola app pública y gratuita para todas las empresas: el token dec
 | 16 | **MOB-17** | `/sdd-spec` | Reportes: productividad, escalamiento, productos y horas pico | MOB-10 |
 | 17 | **MOB-18** | `/sdd-spec` | Usuarios: panel completo y solicitudes de borrado | MOB-10 |
 | 18 | **MOB-19** | `/sdd-spec-quick` | Asistente IA › Reportes en el móvil | MOB-10 |
-| 19 | **MOB-09** | `/sdd-spec-quick` | Publicación en tiendas, EAS y actualizaciones OTA, con todo lo anterior | MOB-08, MOB-10…MOB-19 |
+| 19 | **MOB-09** | `/sdd-spec-quick` | Publicación en tiendas, EAS y actualizaciones OTA, con todo lo anterior. La parte de iOS pasó a MOB-22 | MOB-08, MOB-10…MOB-19 |
+| — | **MOB-21** | `/sdd-spec-quick` | Build de iOS Simulator para Appetize y vinculación permanente con Expo | MOB-04 |
+| — | **MOB-22** | `/sdd-spec-quick` | Publicación en iOS: TestFlight y App Store | MOB-21 |
 
 **Segunda ola (2026-12-11, ADR 0027 «Enmienda 2»).** MOB-10 a MOB-19 llevan al móvil la operación
 diaria y parte de la gestión (§5.2). La publicación (MOB-09) se movió al final: la primera versión en
@@ -542,6 +544,12 @@ MOB-02, MOB-07.
 ---
 
 ## MOB-09 — Publicación en tiendas, EAS y actualizaciones OTA
+
+> **Reparto con MOB-22 (2026-12-27).** La publicación en iOS (perfil `production` y `submit` de EAS,
+> firma, APNs, TestFlight, ficha y App Privacy de App Store), la alineación de dependencias con el SDK,
+> los textos legales, el soporte, la página de eliminación y la cuenta demo pasaron a MOB-22
+> (`docs/specs/MOB-22-publicacion-ios/spec.md`). MOB-09 conserva Google Play, EAS Update/OTA y
+> `runtimeVersion`, y los builds firmados desde CI; reutiliza lo que deja MOB-22.
 **Historia:** Como dueño del producto quiero publicar la app en App Store y Google Play y corregir
 errores sin esperar revisiones para entregar el móvil a todas las empresas.
 

@@ -30,7 +30,8 @@ con resolución de conversaciones y equipo, formulario a pantalla completa y sol
 **MOB-19**: Asistente IA › Reportes (Pendientes y Revisados, abrir conversación y marcar como revisado).
 **MOB-20**: pulido de UX (franja de intención expandible, plantillas en tarjetas, filtros de la Bandeja
 en chips, números de reportes en columnas y ejes legibles). **MOB-21**: vinculación permanente con
-Expo y build de iOS Simulator para Appetize (§9).
+Expo y build de iOS Simulator para Appetize (§9). **MOB-22**: preparación para App Store (perfil de
+producción, cifrado, manifiesto de privacidad, dependencias del SDK 58; §9 y `docs/store/ios.md`).
 
 ## 1. Qué es y para quién
 
@@ -563,6 +564,18 @@ cd apps/mobile && pnpm dlx eas-cli@latest build --profile ios-simulator --platfo
 El `.tar.gz` del build se sube tal cual a Appetize. El perfil fija `pnpm: 9.15.0`: con el pnpm 11 del
 builder, el paso de Xcode no resolvía `@babel/plugin-transform-react-jsx`, que NativeWind usa sin
 declararlo (por eso también es `devDependency` de la app). Sin push ni cámara en el simulador.
+
+**App Store (MOB-22).** El perfil `production` usa la API real y el mismo `pnpm: 9.15.0`; `submit.production`
+se completa con los ids de Apple al crear la app (`docs/store/ios.md` §9). Reglas que cuida `app.config.test.ts`:
+
+- `usesNonExemptEncryption: false`: solo el cifrado del sistema. Si se agrega cifrado propio, cambia.
+- **Manifiesto de privacidad** (`PRIVACY_ACCESSED_API_TYPES`): al sumar un módulo nativo se revisa su
+  `PrivacyInfo.xcprivacy` y se agregan sus razones (`docs/store/ios.md` §4.2).
+- Sin capacidades que la app no usa (App Review 2.5.4): `expo-audio` con `enableBackgroundPlayback: false`
+  (también quita el servicio de reproducción de Android) y `expo-secure-store` sin texto de Face ID. Si
+  una historia necesita audio en segundo plano o biometría, lo decide su spec.
+- Dependencias alineadas con `expo install --check`; `typescript` queda excluido (`expo.install.exclude`)
+  porque el monorepo sigue en TS 5.x. Tras un cambio de dependencias, `npx expo-doctor` en verde.
 
 **Variantes** (`app.config.ts`, elegidas con `APP_VARIANT`; sin valor → `development`; un valor
 desconocido detiene la build):
