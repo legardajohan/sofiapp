@@ -17,6 +17,12 @@
 | Política, soporte y eliminación | Borradores en `docs/legal/`, sin publicar (bloque A′) |
 | Cuenta para el revisor | Seed `seed:review` listo; falta crear la empresa en producción (bloque A′) |
 
+**Comprobado en un binario real** (build `ios-simulator` de EAS `ceeb04d3`, Release, 2026-12-27, con las
+dependencias alineadas): `ITSAppUsesNonExemptEncryption = false`; sin `UIBackgroundModes`,
+`NSFaceIDUsageDescription` ni `NSLocalNetworkUsageDescription`; solo los permisos de micrófono, cámara y fotos con
+su texto en español; ATS sin cargas arbitrarias; `PrivacyInfo.xcprivacy` con las razones de §4.2;
+iOS mínimo 16.4; el bundle apunta a `https://api.sofiapp.co/api`.
+
 ## 2. Ficha de la tienda
 
 | Campo | Valor |
