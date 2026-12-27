@@ -22,9 +22,10 @@
     "production": {
       "distribution": "store",
       "autoIncrement": true,
+      "pnpm": "9.15.0",
       "env": {
         "APP_VARIANT": "production",
-        "EXPO_PUBLIC_API_URL": "https://production-api-pending.invalid/api"
+        "EXPO_PUBLIC_API_URL": "https://api.sofiapp.co/api"
       }
     },
     "ios-simulator": {
@@ -41,5 +42,8 @@
         "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     }
+  },
+  "submit": {
+    "production": {}
   }
 }
