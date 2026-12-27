@@ -22,6 +22,7 @@
  * Toda query lleva el `tenantId` explícito en el filtro, igual que haría el repositorio scoped.
  */
 import bcrypt from 'bcrypt';
+import { pathToFileURL } from 'node:url';
 import mongoose, { Types } from 'mongoose';
 import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
@@ -40,7 +41,7 @@ import type {
 } from '../features/message/message.types.js';
 
 /** Prefijo que marca un documento como sembrado por este script (y por tanto borrable). */
-const DEMO_PREFIX = 'demo-';
+export const DEMO_PREFIX = 'demo-';
 
 const MIN = 60 * 1000;
 const HORA = 60 * MIN;
@@ -48,7 +49,7 @@ const DIA = 24 * HORA;
 
 // ─── Definición declarativa de los datos ────────────────────────────────────────
 
-interface SeedMessage {
+export interface SeedMessage {
   /** Minutos antes de `ultimoMensajeAt` de la conversación. */
   hace: number;
   sender: Sender;
@@ -58,7 +59,7 @@ interface SeedMessage {
   status?: MessageStatus;
 }
 
-interface SeedConversation {
+export interface SeedConversation {
   metaUserId: string;
   telefono: string;
   nombre: string;
@@ -82,7 +83,7 @@ interface SeedConversation {
   mensajes: SeedMessage[];
 }
 
-const CONVERSACIONES: SeedConversation[] = [
+export const CONVERSACIONES: SeedConversation[] = [
   {
     metaUserId: `${DEMO_PREFIX}573001112233`,
     telefono: '573001112233',
@@ -485,7 +486,7 @@ async function crearEquipoDemo(tenantId: Types.ObjectId): Promise<void> {
 // ─── Siembra ────────────────────────────────────────────────────────────────────
 
 /** Borra SOLO los documentos demo del tenant (metaUserId con prefijo `demo-`). */
-async function limpiarDemo(tenantId: Types.ObjectId): Promise<{ clientes: number; mensajes: number }> {
+export async function limpiarDemo(tenantId: Types.ObjectId): Promise<{ clientes: number; mensajes: number }> {
   const demo = await Cliente.find(
     { tenantId, metaUserId: { $regex: `^${DEMO_PREFIX}` } },
     { _id: 1 },
@@ -506,9 +507,12 @@ type MessageSeedDoc = IMessage & { _id: Types.ObjectId };
  * nombre → id. Desde HU-OMNI-04 las etiquetas son entidades del tenant, no cadenas sueltas, así
  * que el seed también las siembra para que la bandeja demo muestre chips de verdad.
  */
-async function crearTagsDemo(tenantId: Types.ObjectId): Promise<Map<string, Types.ObjectId>> {
+export async function crearTagsDemo(
+  tenantId: Types.ObjectId,
+  conversaciones: SeedConversation[] = CONVERSACIONES,
+): Promise<Map<string, Types.ObjectId>> {
   const paleta = ['#2563EB', '#DC2626', '#EA580C', '#16A34A', '#7C3AED', '#0891B2', '#CA8A04'];
-  const nombres = [...new Set(CONVERSACIONES.flatMap((c) => c.tags))];
+  const nombres = [...new Set(conversaciones.flatMap((c) => c.tags))];
   const mapa = new Map<string, Types.ObjectId>();
 
   for (const [i, nombre] of nombres.entries()) {
@@ -525,16 +529,17 @@ async function crearTagsDemo(tenantId: Types.ObjectId): Promise<Map<string, Type
   return mapa;
 }
 
-function construirDocs(
+export function construirDocs(
   tenantId: Types.ObjectId,
   asesorId: Types.ObjectId | null,
   ahora: Date,
   tagIds: Map<string, Types.ObjectId>,
+  conversaciones: SeedConversation[] = CONVERSACIONES,
 ): { clientes: ClienteSeedDoc[]; mensajes: MessageSeedDoc[] } {
   const clientes: ClienteSeedDoc[] = [];
   const mensajes: MessageSeedDoc[] = [];
 
-  for (const conv of CONVERSACIONES) {
+  for (const conv of conversaciones) {
     const _id = new Types.ObjectId();
     const ultimoMensajeAt = new Date(ahora.getTime() - conv.hace * HORA);
     const createdAt = new Date(ahora.getTime() - conv.antiguedadDias * DIA);
@@ -661,7 +666,10 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((err: unknown) => {
-  logger.error('Seed de bandeja fallido.', { error: err instanceof Error ? err.message : String(err) });
-  process.exit(1);
-});
+// Only when run as a script: MOB-22 imports the data and builders above for the review seed.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err: unknown) => {
+    logger.error('Seed de bandeja fallido.', { error: err instanceof Error ? err.message : String(err) });
+    process.exit(1);
+  });
+}
