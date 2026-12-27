@@ -26,6 +26,20 @@
         "APP_VARIANT": "production",
         "EXPO_PUBLIC_API_URL": "https://production-api-pending.invalid/api"
       }
+    },
+    "ios-simulator": {
+      "developmentClient": false,
+      "distribution": "internal",
+      "pnpm": "9.15.0",
+      "ios": {
+        "simulator": true,
+        "buildConfiguration": "Release"
+      },
+      "env": {
+        "APP_VARIANT": "staging",
+        "EXPO_PUBLIC_API_URL": "https://api.sofiapp.co/api",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      }
     }
   }
 }

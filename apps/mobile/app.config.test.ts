@@ -1,5 +1,5 @@
 import type { ConfigContext } from 'expo/config';
-import buildConfig, { readExternalServices, resolveVariant, VARIANTS } from './app.config';
+import buildConfig, { EXPO_OWNER, EXPO_PROJECT_ID, readExternalServices, resolveVariant, VARIANTS } from './app.config';
 
 function configFor(variant: string | undefined): ReturnType<typeof buildConfig> {
   const previous = process.env.APP_VARIANT;
@@ -71,7 +71,7 @@ describe('app.config', () => {
 
   it('reads the external services from the environment and ignores blanks (MOB-08)', () => {
     expect(readExternalServices({})).toEqual({
-      easProjectId: null,
+      easProjectId: EXPO_PROJECT_ID,
       googleServicesFile: undefined,
       sentryOrg: undefined,
       sentryProject: undefined,
@@ -81,7 +81,24 @@ describe('app.config', () => {
     ).toEqual({ easProjectId: 'abc', googleServicesFile: '/tmp/g.json', sentryOrg: undefined, sentryProject: 'm' });
   });
 
-  it('puts the EAS project id and the Firebase file in the config only when given (MOB-08)', () => {
+  it('links every variant to the existing Expo project and owner by default', () => {
+    const previous = process.env.EAS_PROJECT_ID;
+    delete process.env.EAS_PROJECT_ID;
+    try {
+      for (const variant of Object.keys(VARIANTS)) {
+        const config = configFor(variant);
+        expect(config.owner).toBe('sofiapp01s-team');
+        expect(config.slug).toBe('sofiapp');
+        expect(config.extra?.eas).toEqual({ projectId: '373e2abf-b836-4ba4-94a7-d89e658c5421' });
+      }
+      expect(readExternalServices({ EAS_PROJECT_ID: '' }).easProjectId).toBe(EXPO_PROJECT_ID);
+      expect(EXPO_OWNER).toBe('sofiapp01s-team');
+    } finally {
+      if (previous !== undefined) process.env.EAS_PROJECT_ID = previous;
+    }
+  });
+
+  it('lets EAS_PROJECT_ID override the project and only adds the Firebase file when given (MOB-08)', () => {
     const previous = { ...process.env };
     process.env.EAS_PROJECT_ID = 'project-1';
     process.env.GOOGLE_SERVICES_JSON = './google-services.json';
@@ -92,7 +109,7 @@ describe('app.config', () => {
     } finally {
       process.env = previous;
     }
-    expect(configFor('development').extra?.eas).toBeUndefined();
+    expect(configFor('development').android?.googleServicesFile).toBeUndefined();
   });
 
   it('throws on an unknown variant', () => {

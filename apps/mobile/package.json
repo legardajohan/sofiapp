@@ -12,7 +12,8 @@
     "lint": "eslint . --max-warnings 0 && node ../../scripts/sync-mobile-tokens.mjs --check && node ../../scripts/sync-mobile-brand.mjs --check && node ../../scripts/check-mobile-billing.mjs",
     "test": "jest && node --test ../../scripts/check-mobile-billing.test.mjs ../../scripts/sync-mobile-tokens.test.mjs ../../scripts/sync-mobile-brand.test.mjs",
     "tokens": "node ../../scripts/sync-mobile-tokens.mjs",
-    "brand": "node ../../scripts/sync-mobile-brand.mjs"
+    "brand": "node ../../scripts/sync-mobile-brand.mjs",
+    "eas-build-post-install": "pnpm --filter \"@sofiapp/mobile^...\" run build"
   },
   "dependencies": {
     "@expo/ui": "~58.1.1",
@@ -65,6 +66,7 @@
     "zustand": "^5.0.0"
   },
   "devDependencies": {
+    "@babel/plugin-transform-react-jsx": "7.29.17",
     "@sofiapp/eslint-config": "workspace:^",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",

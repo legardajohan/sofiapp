@@ -30,14 +30,21 @@ const SPLASH_BACKGROUND = { light: '#faf8ff', dark: '#12141c' };
 /** Brand primary, as hex for the Android notification accent (MOB-08). */
 export const NOTIFICATION_COLOR = '#2563eb';
 
+/** The Expo project this app is permanently linked to (EAS Build, Update and push tokens). */
+export const EXPO_PROJECT_ID = '373e2abf-b836-4ba4-94a7-d89e658c5421';
+
+/** Expo account that owns the project; EAS checks it against the project behind `EXPO_PROJECT_ID`. */
+export const EXPO_OWNER = 'sofiapp01s-team';
+
 /**
  * MOB-08: external services, from the build environment (EAS secrets or a local `.env`).
- * - `EAS_PROJECT_ID`: Expo project, required to get an Expo push token.
+ * - `EAS_PROJECT_ID`: Expo project, required to get an Expo push token. Overrides the linked project
+ *   (`EXPO_PROJECT_ID`) when given.
  * - `GOOGLE_SERVICES_JSON`: path of the Firebase file (EAS file secret); local default when absent.
  * - `SENTRY_ORG` / `SENTRY_PROJECT`: source map upload; without them the plugin only warns.
  */
 export interface ExternalServices {
-  easProjectId: string | null;
+  easProjectId: string;
   googleServicesFile: string | undefined;
   sentryOrg: string | undefined;
   sentryProject: string | undefined;
@@ -46,7 +53,7 @@ export interface ExternalServices {
 export function readExternalServices(env: Record<string, string | undefined>): ExternalServices {
   const blankToUndefined = (value: string | undefined): string | undefined => (value ? value : undefined);
   return {
-    easProjectId: blankToUndefined(env.EAS_PROJECT_ID) ?? null,
+    easProjectId: blankToUndefined(env.EAS_PROJECT_ID) ?? EXPO_PROJECT_ID,
     googleServicesFile: blankToUndefined(env.GOOGLE_SERVICES_JSON),
     sentryOrg: blankToUndefined(env.SENTRY_ORG),
     sentryProject: blankToUndefined(env.SENTRY_PROJECT),
@@ -60,6 +67,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   return {
     ...config,
     name: variant.name,
+    owner: EXPO_OWNER,
     slug: 'sofiapp',
     scheme: variant.scheme,
     version: '0.1.0',
@@ -119,7 +127,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     extra: {
       appVariant,
       iosAppStoreId: null,
-      ...(services.easProjectId ? { eas: { projectId: services.easProjectId } } : {}),
+      eas: { projectId: services.easProjectId },
     },
   };
 };

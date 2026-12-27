@@ -29,7 +29,8 @@ por rol con cupo, acciones por fila según el backend, rol, contraseña, desacti
 con resolución de conversaciones y equipo, formulario a pantalla completa y solicitudes de borrado).
 **MOB-19**: Asistente IA › Reportes (Pendientes y Revisados, abrir conversación y marcar como revisado).
 **MOB-20**: pulido de UX (franja de intención expandible, plantillas en tarjetas, filtros de la Bandeja
-en chips, números de reportes en columnas y ejes legibles).
+en chips, números de reportes en columnas y ejes legibles). **MOB-21**: vinculación permanente con
+Expo y build de iOS Simulator para Appetize (§9).
 
 ## 1. Qué es y para quién
 
@@ -545,6 +546,23 @@ Todo corre en Turborepo y en el CI (`.github/workflows/ci.yml`). Maestro (E2E): 
 USB) y JDK 17 para `android`; iOS se compila en la nube con
 `eas build --profile development --platform ios` (requiere cuenta de Expo). Las carpetas `android/` e
 `ios/` se generan y no se versionan.
+
+**Expo y EAS (MOB-21).** `app.config.ts` vincula las tres variantes al proyecto
+`@sofiapp01s-team/sofiapp` (`EXPO_OWNER`, `EXPO_PROJECT_ID`); `EAS_PROJECT_ID` con valor lo
+reemplaza. En EAS, el script `eas-build-post-install` compila `shared` → `core` → `api-client` antes
+de empaquetar (los `dist/` no se versionan).
+
+**iOS sin Apple Developer (MOB-21).** El perfil `ios-simulator` de `eas.json` genera un build
+autónomo para iOS Simulator (Release, sin dev client, variante `staging`, API de producción y sin
+subir source maps) que se prueba en Appetize.io desde el navegador:
+
+```bash
+cd apps/mobile && pnpm dlx eas-cli@latest build --profile ios-simulator --platform ios
+```
+
+El `.tar.gz` del build se sube tal cual a Appetize. El perfil fija `pnpm: 9.15.0`: con el pnpm 11 del
+builder, el paso de Xcode no resolvía `@babel/plugin-transform-react-jsx`, que NativeWind usa sin
+declararlo (por eso también es `devDependency` de la app). Sin push ni cámara en el simulador.
 
 **Variantes** (`app.config.ts`, elegidas con `APP_VARIANT`; sin valor → `development`; un valor
 desconocido detiene la build):
