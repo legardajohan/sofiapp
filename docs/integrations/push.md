@@ -99,6 +99,10 @@ que reciben el mismo contenido.
 > Pendiente antes de producción (MOB-09): que la política de privacidad nombre como encargados a Expo
 > (envío de push) y a Sentry (reportes de errores de la app, ver abajo), con la transferencia
 > internacional del token del dispositivo y de los reportes.
+>
+> MOB-22 (2026-12-27): el borrador `docs/legal/politica-privacidad.md` §6 ya los nombra, con Apple
+> (APNs) y Google (FCM). Falta definir la base de la transferencia y publicarla (bloque A′). La llave
+> APNs se crea en el bloque B (`docs/store/ios.md` §6).
 
 ## Cliente móvil (MOB-08)
 

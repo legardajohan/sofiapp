@@ -1,5 +1,12 @@
 import type { ConfigContext } from 'expo/config';
-import buildConfig, { EXPO_OWNER, EXPO_PROJECT_ID, readExternalServices, resolveVariant, VARIANTS } from './app.config';
+import buildConfig, {
+  EXPO_OWNER,
+  EXPO_PROJECT_ID,
+  PRIVACY_ACCESSED_API_TYPES,
+  readExternalServices,
+  resolveVariant,
+  VARIANTS,
+} from './app.config';
 
 function configFor(variant: string | undefined): ReturnType<typeof buildConfig> {
   const previous = process.env.APP_VARIANT;
@@ -61,6 +68,17 @@ describe('app.config', () => {
     });
   });
 
+  it('declares no background audio and no Face ID text, since the app uses neither (MOB-22)', () => {
+    const plugins = configFor('production').plugins ?? [];
+    const options = (name: string): Record<string, unknown> => {
+      const entry = plugins.find((p) => Array.isArray(p) && p[0] === name);
+      return (Array.isArray(entry) ? entry[1] : {}) as Record<string, unknown>;
+    };
+    expect(options('expo-audio')).toMatchObject({ enableBackgroundPlayback: false });
+    expect(options('expo-audio').enableBackgroundRecording).not.toBe(true);
+    expect(options('expo-secure-store')).toEqual({ faceIDPermission: false });
+  });
+
   it('wires push and Sentry, with the brand notification icon (MOB-08)', () => {
     const plugins = configFor('production').plugins ?? [];
     const names = plugins.map((p) => (Array.isArray(p) ? p[0] : p));
@@ -110,6 +128,26 @@ describe('app.config', () => {
       process.env = previous;
     }
     expect(configFor('development').android?.googleServicesFile).toBeUndefined();
+  });
+
+  it('declares exempt encryption and the privacy manifest reasons in every variant (MOB-22)', () => {
+    for (const variant of Object.keys(VARIANTS)) {
+      const ios = configFor(variant).ios;
+      expect(ios?.config?.usesNonExemptEncryption).toBe(false);
+      expect(ios?.privacyManifests?.NSPrivacyAccessedAPITypes).toBe(PRIVACY_ACCESSED_API_TYPES);
+    }
+    const reasons = Object.fromEntries(
+      PRIVACY_ACCESSED_API_TYPES.map((api) => [api.NSPrivacyAccessedAPIType, api.NSPrivacyAccessedAPITypeReasons]),
+    );
+    // What React Native 0.88 itself declares must never be dropped.
+    expect(reasons.NSPrivacyAccessedAPICategoryUserDefaults).toContain('CA92.1');
+    expect(reasons.NSPrivacyAccessedAPICategoryFileTimestamp).toContain('C617.1');
+    expect(reasons.NSPrivacyAccessedAPICategorySystemBootTime).toContain('35F9.1');
+  });
+
+  it('keeps the production bundle identifier for the App Store (MOB-22)', () => {
+    expect(configFor('production').ios?.bundleIdentifier).toBe('co.sofiapp.app');
+    expect(configFor('production').ios?.supportsTablet).toBe(false);
   });
 
   it('throws on an unknown variant', () => {
