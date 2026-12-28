@@ -124,20 +124,49 @@ nombre comercial y categoría; países de distribución; quién es el titular de
 10. `docs/store/ios.md` y `02-movil.md` §4 completos y fechados, sin datos legales inventados.
 11. `tsc --noEmit` en verde en `@sofiapp/mobile` y, si se toca el seed, en `@sofiapp/api` (con su test).
 
+## Resultados verificados (2026-12-28)
+
+- **Dependencias:** `expo install --check` sin pendientes (excluido `typescript`, el monorepo sigue en TS 5.x).
+  Se declaran también `@expo/metro-runtime` y `expo-asset`. `expo-doctor`: 20 de 20. En el lockfile solo
+  cambia el importador `apps/mobile`.
+- **Calidad:**
+  - `pnpm turbo run build typecheck lint`: 14 de 14.
+  - Tests: móvil 396 de 396, web 147 archivos, core 22 y api-client 17.
+  - API: `typecheck` en verde y `seed-review-demo.test.ts` 6 de 6 (la suite completa la corre el CI, con Redis).
+- **Bundles de producción:** `expo export` de Android e iOS con `https://api.sofiapp.co/api`, sin `.invalid` ni `10.0.2.2`.
+- **iOS** (build `ios-simulator` de EAS `ceeb04d3`, Release):
+  - `ITSAppUsesNonExemptEncryption=false`;
+  - sin `UIBackgroundModes`, Face ID ni red local;
+  - solo micrófono, cámara y fotos;
+  - ATS estricto;
+  - `PrivacyInfo.xcprivacy` con las razones declaradas.
+- **Android** (build de EAS `6317feb0`, APK `co.sofiapp.app.staging`, target 36):
+  - compila con las dependencias nuevas;
+  - salen `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` y el servicio de reproducción;
+  - `package` sin cambios.
+  - **No se recorrió el flujo en el emulador:** el sistema detuvo el emulador y Gradle por falta de memoria.
+    Queda como pendiente manual.
+- **Hallazgo previo, fuera del alcance:**
+  - `expo-image-picker` con `microphonePermission: false` (desde MOB-07) agrega `RECORD_AUDIO` con
+    `tools:node="remove"`, y el APK sale **sin permiso de micrófono**: las notas de voz en Android no pueden
+    pedirlo.
+  - Ya estaba en el `android/` anterior a MOB-22.
+  - Se propone corregirlo en su propia tarea (MOB-09 o un fix aparte).
+
 ## Tasks (ejecutar con /sdd-implement)
 
 ### Bloque A — sin Apple Developer, sin gastos
-- [ ] **A1** Perfil `production` en `eas.json`: API real, `pnpm 9.15.0` y Sentry por secretos de EAS. Agregar `submit.production` sin datos de Apple.
-- [ ] **A2** `ios.config.usesNonExemptEncryption: false` en `app.config.ts`, con su test.
-- [ ] **A3** `expo install --fix` en un commit propio. Decidir lo de TypeScript 6 y anotarlo.
-- [ ] **A4** Verificación Android completa (criterio 4) y build `ios-simulator` en EAS (plan Free).
-- [ ] **A5** Inventario de manifiestos de privacidad y `ios.privacyManifests` si falta alguno.
-- [ ] **A6** Revisar el *entitlement* de push en el `prebuild` de iOS (solo lectura, sin versionar `ios/`) y documentar APNs.
-- [ ] **A7** Borradores en `docs/legal/`: política de privacidad (con Gemini), soporte y eliminación de cuenta. Datos legales como marcadores `[POR DEFINIR]`.
-- [ ] **A8** Modo «review» del seed demo (sin contraseñas fijas, solo el tenant indicado, idempotente), con test de aislamiento.
-- [ ] **A9** `docs/store/ios.md`: ficha, App Privacy, cuestionario de edad, notas al revisor, capturas y paso a paso de TestFlight.
-- [ ] **A10** Completar y fechar `02-movil.md` §4 (Apple) y anotar en `07-app-movil.md` el reparto con MOB-09.
-- [ ] **A11** `typecheck`, `lint` y `test` de móvil (y de la API si cambia el seed) en verde.
+- [x] **A1** Perfil `production` en `eas.json`: API real, `pnpm 9.15.0` y Sentry por secretos de EAS. Agregar `submit.production` sin datos de Apple.
+- [x] **A2** `ios.config.usesNonExemptEncryption: false` en `app.config.ts`, con su test.
+- [x] **A3** `expo install --fix` en un commit propio. Decidir lo de TypeScript 6 y anotarlo.
+- [ ] **A4** Verificación Android completa (criterio 4) y build `ios-simulator` en EAS (plan Free). *Hecho todo menos el recorrido en el emulador: el equipo se quedó sin memoria con el emulador y Gradle a la vez (ver «Resultados»).*
+- [x] **A5** Inventario de manifiestos de privacidad y `ios.privacyManifests` si falta alguno.
+- [x] **A6** Revisar el *entitlement* de push en el `prebuild` de iOS (solo lectura, sin versionar `ios/`) y documentar APNs. *Con `expo config --type introspect`, sin prebuild de iOS.*
+- [x] **A7** Borradores en `docs/legal/`: política de privacidad (con Gemini), soporte y eliminación de cuenta. Datos legales como marcadores `[POR DEFINIR]`.
+- [x] **A8** Modo «review» del seed demo (sin contraseñas fijas, solo el tenant indicado, idempotente), con test de aislamiento.
+- [x] **A9** `docs/store/ios.md`: ficha, App Privacy, cuestionario de edad, notas al revisor, capturas y paso a paso de TestFlight.
+- [x] **A10** Completar y fechar `02-movil.md` §4 (Apple) y anotar en `07-app-movil.md` el reparto con MOB-09.
+- [x] **A11** `typecheck`, `lint` y `test` de móvil (y de la API si cambia el seed) en verde.
 
 ### Bloque A′ — con autorización explícita (producción o landing, sin gastos)
 - [ ] Publicar en la landing la política, el soporte y la eliminación de cuenta, con los datos que aporte el equipo.
