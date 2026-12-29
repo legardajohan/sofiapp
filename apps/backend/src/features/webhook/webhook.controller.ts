@@ -54,7 +54,7 @@ export const receiveController = async (req: Request, res: Response): Promise<vo
   for (const entry of payload.entry ?? []) {
     for (const change of entry.changes ?? []) {
       try {
-        await encolarCambio(entry.id, change, payload);
+        await encolarCambio(entry.id, change, payload, entry.time);
       } catch (err) {
         logger.error('Error procesando un cambio del webhook', {
           field: (change as { field?: unknown }).field,

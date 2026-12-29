@@ -1,4 +1,5 @@
 import { Document, Types } from 'mongoose';
+import type { ConnectionIssueReason, IConnectionIssue } from './channel-connection.types.js';
 
 /**
  * Tiers de mensajería de Meta (HU-MARK-01): cuántos **destinatarios únicos** puede abrir el número
@@ -56,6 +57,15 @@ export interface IMetaIntegration {
    * ciegas con el valor conservador.
    */
   tierManual: boolean;
+  // ─── Health of the credential (META-05) ────────────────────────────────────
+  /** `null` = no known problem. */
+  connectionIssue?: IConnectionIssue | null;
+  /** `null` = Meta has not reported a date. Never read it as "does not expire". */
+  tokenExpiresAt?: Date | null;
+  /** Last time Meta answered about this token. `null` = never. */
+  tokenCheckedAt?: Date | null;
+  /** Smallest expiry threshold already notified for this token. */
+  expiryNoticeDays?: number | null;
 }
 
 export interface IMetaIntegrationDocument extends IMetaIntegration, Document {}
@@ -87,6 +97,9 @@ export interface IChannelStatusResponse {
   healthStatus: HealthStatus;
   tierSyncedAt: string | null;
   tierManual: boolean;
+  connectionIssue: { reason: ConnectionIssueReason; detectedAt: string } | null;
+  tokenExpiresAt: string | null;
+  tokenCheckedAt: string | null;
 }
 
 /** Override manual del tier desde el panel del canal. */

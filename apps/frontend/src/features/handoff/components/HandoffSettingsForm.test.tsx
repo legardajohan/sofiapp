@@ -33,6 +33,7 @@ const BASE: HandoffSettings = {
   mensajeTransicion: 'Ya le pasé tu conversación a un asesor.',
   heredado: false,
   condicionesExtras: [],
+  announceHumanOption: false,
   reglas: {
     explicitRequest: { activa: true, frases: ['hablar con un asesor'] },
     keyword: { activa: false, palabras: [] },
@@ -57,6 +58,24 @@ describe('HandoffSettingsForm (HU-IA-07)', () => {
       { id: 'u1', nombre: 'Ana Ruiz', activo: true, rolEmpresa: 'asesor', esPrincipal: false, coordinadorId: null },
     ]);
     mockFetchMetricas.mockReset().mockResolvedValue([]);
+  });
+
+  it('announcing the human option quotes the phrase that transfers and is saved', async () => {
+    renderForm();
+    await userEvent.click(screen.getByRole('switch', { name: 'Decirlo en la primera respuesta' }));
+    expect(screen.getByText(/escribe «hablar con un asesor»/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /guardar cambios/i }));
+    expect(mockSave.mock.calls[0]?.[0]).toMatchObject({ announceHumanOption: true });
+  });
+
+  it('hides the option when the API does not know it yet', () => {
+    renderForm({ announceHumanOption: undefined });
+    expect(screen.queryByRole('switch', { name: 'Decirlo en la primera respuesta' })).toBeNull();
+  });
+
+  it('warns when customers have no way to ask for a person', () => {
+    renderForm({ activo: false });
+    expect(screen.getByText(/no tienen cómo pedir una persona/)).toBeInTheDocument();
   });
 
   // AC13

@@ -13,8 +13,16 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ETIQUETA_CALIDAD, etiquetaTier } from '../../campaigns/lib/pacing.js';
-import type { IChannelStatusResponse } from '../api.js';
+import type { ConnectionIssueReason, IChannelStatusResponse } from '../api.js';
+import { describeTokenExpiry } from '../lib/token-expiry.js';
 import { PRESS } from '../lib/press.js';
+
+const ISSUE_TEXT: Record<ConnectionIssueReason, string> = {
+  token_invalid: 'La autorización de Meta venció o fue revocada.',
+  access_lost: 'SofiApp ya no tiene acceso a tu cuenta de WhatsApp en Meta.',
+  account_deleted: 'Meta informó que la cuenta de WhatsApp Business fue eliminada.',
+  account_offboarded: 'El número salió de la API de WhatsApp.',
+};
 
 function Dato({ termino, children }: { termino: string; children: React.ReactNode }): React.ReactElement {
   return (
@@ -43,6 +51,8 @@ export function ChannelStatusPanel({
   activando: boolean;
 }): React.ReactElement {
   const titulo = status.displayPhoneNumber ?? 'Número de WhatsApp';
+  const issue = status.connectionIssue ?? null;
+  const expiry = describeTokenExpiry(status, new Date());
 
   return (
     <section className="rounded-xl border border-border bg-card shadow-card">
@@ -50,7 +60,9 @@ export function ChannelStatusPanel({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-lg font-semibold tabular-nums tracking-tight text-foreground">{titulo}</h2>
-            {status.activo ? (
+            {issue ? (
+              <Badge variant="destructive">Requiere reconexión</Badge>
+            ) : status.activo ? (
               <Badge variant="success">Conectado</Badge>
             ) : (
               <Badge variant="outline">Activación pendiente</Badge>
@@ -85,6 +97,30 @@ export function ChannelStatusPanel({
         )}
       </div>
 
+      {(issue || expiry?.soon) && (
+        <div className="mx-6 mb-6 flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-4 sm:mx-8 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <AlertTriangle
+              className={`mt-0.5 size-4 shrink-0 ${issue ? 'text-destructive' : 'text-warning'}`}
+              aria-hidden="true"
+            />
+            <p className="text-sm text-foreground">
+              {issue
+                ? `${ISSUE_TEXT[issue.reason]} No se envían mensajes hasta que vuelvas a conectarla.`
+                : 'La autorización de Meta está por vencer. Vuelve a conectar la cuenta para no interrumpir los mensajes.'}{' '}
+              {puedeReconectar
+                ? 'Elige la misma cuenta y el mismo número: tus conversaciones se conservan.'
+                : 'Escribe a soporte de SofiApp para volver a conectarla.'}
+            </p>
+          </div>
+          {puedeReconectar && (
+            <Button size="sm" onClick={onReconectar} className={`${PRESS} shrink-0`}>
+              Volver a conectar
+            </Button>
+          )}
+        </div>
+      )}
+
       {!status.activo && (
         <div className="mx-6 mb-6 flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-4 sm:mx-8 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
@@ -113,6 +149,12 @@ export function ChannelStatusPanel({
             Baja si muchos contactos bloquean o reportan tus mensajes.
           </span>
         </Dato>
+        {expiry && (
+          <Dato termino="Vigencia de la autorización">
+            {expiry.label}
+            <span className="block text-sm font-normal text-secondary-foreground">{expiry.detail}</span>
+          </Dato>
+        )}
       </dl>
 
       <p className="border-t border-border px-6 py-3 font-mono text-xs text-secondary-foreground sm:px-8">

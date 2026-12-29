@@ -75,6 +75,7 @@ function settingsDeFabrica(): HandoffSettingsDTO {
     destino: structuredClone(DESTINO_POR_DEFECTO),
     mensajeTransicion: MENSAJE_HANDOFF,
     condicionesExtras: [],
+    announceHumanOption: false,
     // Copia profunda: sin esto, dos tenants sin configuración compartirían el mismo array de frases
     // y una mutación accidental en un request afectaría al siguiente.
     reglas: structuredClone(REGLAS_DE_FABRICA),
@@ -97,6 +98,7 @@ function toDTO(doc: IHandoffSettings): HandoffSettingsDTO {
     mensajeTransicion: doc.mensajeTransicion,
     reglas: doc.reglas,
     condicionesExtras: doc.condicionesExtras ?? [],
+    announceHumanOption: doc.announceHumanOption ?? false,
     heredado: false,
   };
 }
@@ -145,6 +147,9 @@ export async function updateHandoffSettings(
         mensajeTransicion: dto.mensajeTransicion,
         reglas: dto.reglas,
         condicionesExtras: dto.condicionesExtras,
+        ...(dto.announceHumanOption !== undefined
+          ? { announceHumanOption: dto.announceHumanOption }
+          : {}),
       },
     },
     { new: true, upsert: true, setDefaultsOnInsert: true },
@@ -267,6 +272,24 @@ function contieneTermino(textoNormalizado: string, termino: string): boolean {
 function algunTermino(texto: string, terminos: string[]): boolean {
   const normalizado = normalizar(texto);
   return terminos.some((t) => contieneTermino(normalizado, t));
+}
+
+/**
+ * Line that tells the customer how to reach a person, or `null` when it must not be said.
+ *
+ * It is only true if writing that phrase really transfers the conversation, so it depends on the
+ * explicit-request rule being on and quotes one of its own phrases. It is said once, in Sofi's first
+ * reply of the thread.
+ */
+export function humanOptionNotice(
+  settings: HandoffSettingsDTO,
+  historial: readonly ChatTurn[],
+): string | null {
+  const { explicitRequest } = settings.reglas;
+  if (!settings.activo || !settings.announceHumanOption || !explicitRequest.activa) return null;
+  const phrase = explicitRequest.frases[0];
+  if (!phrase || historial.some((turn) => turn.role !== 'user')) return null;
+  return `Si prefieres que te atienda una persona, escribe «${phrase}».`;
 }
 
 /**

@@ -420,6 +420,11 @@
   healthStatus: "AVAILABLE"|"LIMITED"|"BLOCKED"|"UNKNOWN",
   tierSyncedAt: ISODate|null,     // último sondeo a la Graph API
   tierManual: Boolean,            // true = lo fijó una persona; la sonda no lo pisa
+  // Estado de la credencial (META-05). Todo null por defecto = desconocido; sin migración.
+  connectionIssue: { reason: "token_invalid"|"access_lost"|"account_deleted"|"account_offboarded", detectedAt }|null,
+  tokenExpiresAt: ISODate|null,   // null = Meta no informó una fecha, NO «no vence»
+  tokenCheckedAt: ISODate|null,
+  expiryNoticeDays: Number|null,  // último umbral avisado (15, 7, 3, 1)
   createdAt, updatedAt
 }
 // Índices: { phoneNumberId: 1 } unique  (global, NO tenant-scoped: lo usa el webhook)
@@ -1524,6 +1529,7 @@ los leads ya llevan grabada) y `{ tenantId, orden }` para la lectura del catálo
     activa: Boolean,
     palabras: [String]            // 1..30, cada una de 2..80 caracteres
   }],
+  announceHumanOption: Boolean,   // META-05, default false: la 1.ª respuesta de Sofi dice cómo pedir una persona
   createdAt, updatedAt
 }
 // Índices: { tenantId: 1 } unique

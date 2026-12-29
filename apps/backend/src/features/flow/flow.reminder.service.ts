@@ -77,6 +77,8 @@ export async function buscarCandidatos(ahora: Date): Promise<ICandidatoRecordato
       iaHabilitada: true,
       // HU-IA-08: la conversación de prueba no recibe recordatorios de inactividad.
       esPrueba: { $ne: true },
+      // Whoever opted out of campaigns does not get an automatic nudge either.
+      marketingOptOut: { $ne: true },
       estadoComercial: { $nin: ['pagado', 'perdido'] },
       // `$ne` entre `undefined`/`null` (nunca se envió) y una fecha real es `true`, así que un
       // cliente sin recordatorio previo siempre entra. Autolimpiante: en cuanto un nuevo inbound

@@ -125,6 +125,35 @@ describe('HU-MARK-01 — worker de difusión de campañas', () => {
     expect(conId?.metaMessageId).toMatch(/^wamid\./);
   });
 
+  it('skips whoever opted out or was blocked after the launch, even in the middle of a batch', async () => {
+    const campaignId = await crearCampana('en_curso', 3);
+    await Cliente.updateOne({ tenantId, metaUserId: 'meta-0' }, { $set: { bloqueado: true } });
+    sendOutbound.mockImplementationOnce(async () => {
+      await Cliente.updateOne({ tenantId, metaUserId: 'meta-2' }, { $set: { marketingOptOut: true } });
+      return { metaMessageId: 'wamid.1' };
+    });
+
+    await processCampaignJob(job(campaignId));
+
+    expect(sendOutbound).toHaveBeenCalledTimes(1);
+    expect(await CampaignRecipient.countDocuments({ tenantId, estado: 'omitido' })).toBe(2);
+    const campana = await Campaign.findById(campaignId).lean<LeanCampaign>();
+    expect(campana?.totales).toMatchObject({ enviados: 1, fallidos: 0, omitidos: 2 });
+  });
+
+  it('an invalid credential pauses the campaign and keeps the recipients pending', async () => {
+    const campaignId = await crearCampana('en_curso', 3);
+    sendOutbound.mockRejectedValue(new AppError('La conexión con WhatsApp venció.', 422, { metaCode: 190 }));
+
+    await processCampaignJob(job(campaignId));
+
+    expect(sendOutbound).toHaveBeenCalledTimes(1);
+    expect(await CampaignRecipient.countDocuments({ tenantId, estado: 'pendiente' })).toBe(3);
+    const campana = await Campaign.findById(campaignId).lean<LeanCampaign>();
+    expect(campana?.estado).toBe('pausada');
+    expect(campaignQueue.add).not.toHaveBeenCalled();
+  });
+
   it('tenant not enabled (ADR 0025): pauses the campaign, sends nothing and queues no next batch', async () => {
     const info = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
     const campaignId = await crearCampana('en_curso', 3);

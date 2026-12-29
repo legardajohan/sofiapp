@@ -95,6 +95,38 @@ describe('ChannelConfigPage (HT-WA-03)', () => {
     });
   });
 
+  it('a broken connection says why and offers to reconnect', async () => {
+    mockStatus.mockResolvedValue({
+      ...CONECTADO,
+      connectionIssue: { reason: 'token_invalid', detectedAt: '2026-12-29T10:00:00.000Z' },
+      tokenExpiresAt: null,
+      tokenCheckedAt: null,
+    });
+    renderPage();
+
+    expect(await screen.findByText('Requiere reconexión')).toBeInTheDocument();
+    expect(screen.getByText(/venció o fue revocada/)).toBeInTheDocument();
+    expect(screen.getByText('Fecha desconocida')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Volver a conectar' }));
+    expect(mockLogin).toHaveBeenCalled();
+  });
+
+  it.each([
+    [10, true],
+    [40, false],
+  ])('expiring in %i days warns: %s', async (days, warns) => {
+    mockStatus.mockResolvedValue({
+      ...CONECTADO,
+      connectionIssue: null,
+      tokenExpiresAt: new Date(Date.now() + days * 86_400_000).toISOString(),
+      tokenCheckedAt: new Date().toISOString(),
+    });
+    renderPage();
+
+    expect(await screen.findByText('Conectado')).toBeInTheDocument();
+    expect(screen.queryByText(/está por vencer/) !== null).toBe(warns);
+  });
+
   it('sin canal invita a conectar en vez de mostrar un error', async () => {
     renderPage();
 

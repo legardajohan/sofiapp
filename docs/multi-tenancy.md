@@ -188,6 +188,13 @@ propio código:
    `Subscription: { estado: 1, vigenciaHasta: 1 }`. La confirmación va por
    `aplicarTransaccionProveedor` (entradas 8 y 9). Test: `renewal.isolation.test.ts`.
 
+11. **Estado de la conexión de WhatsApp (META-05)** — dos lecturas sin `tenantId`, que solo devuelven
+   identificadores: `webhook.service.ts:enqueueAccountUpdate` busca **todas** las empresas conectadas a la
+   WABA de un evento `account_update` (no trae `phone_number_id` y una WABA puede estar compartida), y
+   `channel-connection.service.ts:listConnectedTenantIds` alimenta la revisión diaria (cola
+   `channel-connection`). Cada empresa se procesa en su propio job, con su credencial y `*Scoped`. Tests:
+   `webhook.account-update.test.ts` + `channel-connection.test.ts`.
+
 ### Datos de prueba fuera de las cifras de negocio (HU-IA-08)
 
 Un `Cliente` con `esPrueba` y un `Lead` con `esPrueba` no cuentan en nada que un tenant mire. Toda

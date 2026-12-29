@@ -12,6 +12,7 @@ import {
   evaluarAntesDeGenerar,
   evaluarDespuesDeGenerar,
   getHandoffSettings,
+  humanOptionNotice,
 } from '../features/ai/ai-handoff.service.js';
 import type { HandoffDecision, HandoffSettingsDTO } from '../features/ai/ai-handoff.types.js';
 import { getAIService } from '../services/ai/ai-service.singleton.js';
@@ -127,7 +128,12 @@ async function ejecutarAutoReply(data: AiReplyJobData): Promise<ChatTurn[] | nul
   }
 
   try {
-    await replyFromIa(tenantId, clienteId, resultado.data);
+    const notice = humanOptionNotice(handoff, historial);
+    await replyFromIa(
+      tenantId,
+      clienteId,
+      notice ? `${resultado.data}\n\n${notice}` : resultado.data,
+    );
   } catch (err: unknown) {
     // La franja cerró mientras se generaba (423): mismo destino que el chequeo previo.
     if (esVentanaCerrada(err)) {

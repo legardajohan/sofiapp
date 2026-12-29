@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ERASURE_CONFIRMATION } from './contact-erasure.types.js';
 
 const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, 'ID inválido.');
 // `.optional()` es obligatorio: en Express 5 `req.body` queda `undefined` cuando la petición no
@@ -136,6 +137,19 @@ export const updateClienteSchema = z.object({
     })
     .strict()
     .refine((b) => Object.keys(b).length > 0, 'Debes enviar al menos un campo para actualizar.'),
+  params: z.object({ id: objectId }),
+  query: empty,
+});
+
+/** The typed word is checked here too: the endpoint is irreversible, whoever calls it. */
+export const eraseContactSchema = z.object({
+  body: z
+    .object({
+      confirmation: z.literal(ERASURE_CONFIRMATION, {
+        message: `Escribe ${ERASURE_CONFIRMATION} para confirmar.`,
+      }),
+    })
+    .strict(),
   params: z.object({ id: objectId }),
   query: empty,
 });

@@ -136,6 +136,43 @@ describe('processInboundJob — decide si Sofi responde (HU-IA-02)', () => {
     tenantId = await crearTenantConCanal();
   });
 
+  it.each([true, false])(
+    'SALIR (iaHabilitada: %s) stores the opt-out and confirms instead of replying',
+    async (iaHabilitada) => {
+      await crearCliente(tenantId, iaHabilitada);
+      const data = { tenantId: tenantId.toString(), payload: payload([{ id: 'wamid.out', type: 'text', body: 'SALIR' }]) };
+
+      await processInboundJob(data);
+      await processInboundJob(data); // Meta repeats the webhook
+
+      expect((await Cliente.findOne({ tenantId }).lean())?.marketingOptOut).toBe(true);
+      expect(mockAdd).not.toHaveBeenCalled();
+      expect(mockReplyFromIa).toHaveBeenCalledTimes(1);
+      expect(mockReplyFromIa.mock.calls[0]?.[2]).toContain('no volverás a recibir campañas');
+      expect(await Message.countDocuments({ tenantId })).toBe(1);
+    },
+  );
+
+  it('an opt-out survives a confirmation that cannot be sent', async () => {
+    await crearCliente(tenantId, true);
+    mockReplyFromIa.mockRejectedValue(new Error('window closed'));
+    await processInboundJob({
+      tenantId: tenantId.toString(),
+      payload: payload([{ id: 'wamid.out2', type: 'text', body: 'Salir, por favor' }]),
+    });
+    expect((await Cliente.findOne({ tenantId }).lean())?.marketingOptOut).toBe(true);
+  });
+
+  it('an ambiguous message does not opt out and Sofi still answers', async () => {
+    await crearCliente(tenantId, true);
+    await processInboundJob({
+      tenantId: tenantId.toString(),
+      payload: payload([{ id: 'wamid.q', type: 'text', body: '¿A qué hora puedo salir?' }]),
+    });
+    expect((await Cliente.findOne({ tenantId }).lean())?.marketingOptOut).not.toBe(true);
+    expect(mockAdd).toHaveBeenCalledTimes(1);
+  });
+
   it('con iaHabilitada y texto encola un auto-reply', async () => {
     await crearCliente(tenantId, true);
 

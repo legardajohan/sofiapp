@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, BellRing, Sparkles, UserCheck, UserX } from 'lucide-react';
+import { Bell, BellRing, PlugZap, Sparkles, UserCheck, UserX } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PopoverTrigger } from '@/components/ui/popover';
@@ -36,6 +36,7 @@ const ICONO_TIPO: Record<NotificationType, typeof Sparkles> = {
   handoff: Sparkles,
   assignment: UserCheck,
   account_deletion_request: UserX,
+  channel_connection: PlugZap,
 };
 
 const RING_MS = 700;
@@ -138,6 +139,10 @@ export function NotificationPanel({ onNavigate }: { onNavigate: () => void }): R
     if (!n.leidaAt) markRead.mutate(n.id);
     onNavigate();
     // MOB-05: a deletion request is resolved in Users, not in a conversation.
+    if (n.tipo === 'channel_connection') {
+      navigate('/settings/channels/whatsapp');
+      return;
+    }
     if (n.conversacionId === null) {
       navigate('/settings/users');
       return;
@@ -184,7 +189,7 @@ export function NotificationPanel({ onNavigate }: { onNavigate: () => void }): R
           </div>
         ) : (
           notificaciones.map((n) => {
-            const Icono = ICONO_TIPO[n.tipo];
+            const Icono = ICONO_TIPO[n.tipo] ?? Bell; // a type newer than this build must not break the panel
             const sinLeer = !n.leidaAt;
             return (
               <button

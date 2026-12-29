@@ -24,6 +24,11 @@ export function updateContact(id: string, payload: ContactPatchPayload): Promise
   return contactsApi.update(id, payload);
 }
 
+/** Irreversible: the backend requires the confirmation word (META-05). */
+export async function eraseContact(id: string): Promise<void> {
+  await apiClient.post(`/clientes/${id}/erasure`, { confirmation: 'ELIMINAR' });
+}
+
 export function fetchNotas(clienteId: string, page = 1): Promise<NotasPage> {
   return contactsApi.listNotes(clienteId, page);
 }

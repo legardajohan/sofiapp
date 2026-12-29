@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { ContactEditDialog } from '@/features/contacts/components/ContactEditDialog';
+import { EraseContactDialog } from '@/features/contacts/components/EraseContactDialog';
 import { ContactNotesCard } from '@/features/contacts/components/ContactNotesCard';
 import { ContactCard } from './ContactCard.js';
 import { ContactExtractCard } from './ContactExtractCard.js';
@@ -17,6 +18,9 @@ import {
 } from '../hooks/useContactHistory.js';
 import { useConfirmarExtraccion } from '../hooks/useConfirmarExtraccion.js';
 import { errorMessage } from '../lib/errors.js';
+import { useInboxStore } from '../useInboxStore.js';
+import { isAdministrator } from '@sofiapp/core';
+import { useAuthStore } from '@/stores/authStore';
 
 const pressable =
   'transition-[transform,color,background-color] duration-150 ease-out motion-safe:active:scale-[0.98]';
@@ -51,6 +55,8 @@ export function ContactPanel({ clienteId, open, onOpenChange }: Props): React.Re
   const extract = useExtractContactData(clienteId);
   const confirmar = useConfirmarExtraccion(clienteId);
   const [editando, setEditando] = useState(false);
+  const setActiveId = useInboxStore((s) => s.setActiveId);
+  const canErase = isAdministrator(useAuthStore((s) => s.user));
   // El `leadId` ya viene resuelto en la ficha, así que esto solo hidrata el detalle del lead.
   const lead = useLead(history?.contacto.leadId ?? null);
 
@@ -134,6 +140,13 @@ export function ContactPanel({ clienteId, open, onOpenChange }: Props): React.Re
               pending={generate.isPending}
               onGenerate={() => generate.mutate()}
             />
+            {canErase && (
+              <EraseContactDialog
+                contactId={history.contacto.id}
+                contactName={history.contacto.nombre ?? history.contacto.telefono}
+                onErased={() => setActiveId(null)}
+              />
+            )}
           </div>
           {/* El hilo NO se repinta aquí (HU-IA-04): la columna central ya lo muestra, y con la
               ficha desplegada la misma conversación aparecía dos veces en pantalla.

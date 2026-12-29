@@ -1,4 +1,5 @@
 import { Schema, model } from 'mongoose';
+import { CONNECTION_ISSUES } from './channel-connection.types.js';
 import { HEALTH_STATUSES, MESSAGING_TIERS, QUALITY_RATINGS } from './channel.types.js';
 import type { IMetaIntegrationDocument } from './channel.types.js';
 
@@ -23,6 +24,21 @@ const MetaIntegrationSchema = new Schema<IMetaIntegrationDocument>(
     healthStatus: { type: String, enum: HEALTH_STATUSES, required: true, default: 'UNKNOWN' },
     tierSyncedAt: { type: Date, default: null },
     tierManual: { type: Boolean, required: true, default: false },
+    // META-05 — health of the credential. All `null` by default: documents stored before these fields
+    // read as "unknown", without a migration.
+    connectionIssue: {
+      type: new Schema(
+        {
+          reason: { type: String, enum: CONNECTION_ISSUES, required: true },
+          detectedAt: { type: Date, required: true },
+        },
+        { _id: false },
+      ),
+      default: null,
+    },
+    tokenExpiresAt: { type: Date, default: null },
+    tokenCheckedAt: { type: Date, default: null },
+    expiryNoticeDays: { type: Number, default: null },
   },
   { timestamps: true },
 );

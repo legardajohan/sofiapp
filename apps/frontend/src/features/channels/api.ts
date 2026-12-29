@@ -7,6 +7,12 @@ export interface IChannelConnectDto {
   accessToken: string;
 }
 
+export type ConnectionIssueReason =
+  | 'token_invalid'
+  | 'access_lost'
+  | 'account_deleted'
+  | 'account_offboarded';
+
 /** Lo que devuelve el popup de Meta: un `code` de un solo uso, nunca un token (HT-WA-03). */
 export interface IEmbeddedSignupDto {
   code: string;
@@ -24,6 +30,11 @@ export interface IChannelStatusResponse {
   qualityRating: QualityRating;
   tierSyncedAt: string | null;
   tierManual: boolean;
+  /** META-05. Optional while the web can run against an API that does not send them yet. */
+  connectionIssue?: { reason: ConnectionIssueReason; detectedAt: string } | null;
+  /** `null` = Meta has not reported a date; it does not mean "never expires". */
+  tokenExpiresAt?: string | null;
+  tokenCheckedAt?: string | null;
 }
 
 /**

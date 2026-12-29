@@ -41,6 +41,13 @@ import {
   RENEWAL_CHARGE_JOB_OPTS,
   RENEWAL_SWEEP_SCHEDULER_ID,
   subscriptionRenewalQueue,
+  ACCOUNT_UPDATE_JOB,
+  CHANNEL_CHECK_INTERVAL_MS,
+  CHANNEL_CHECK_JOB,
+  CHANNEL_CHECK_SCHEDULER_ID,
+  CHANNEL_CHECK_SWEEP_JOB,
+  CHANNEL_CONNECTION_QUEUE_NAME,
+  channelConnectionQueue,
   TEMPLATE_QUEUE_NAME,
   TEMPLATE_STATUS_JOB,
   TEMPLATE_SYNC_SCHEDULER_ID,
@@ -53,6 +60,15 @@ import {
   PUSH_RECEIPTS_JOB,
   PUSH_SEND_JOB,
 } from './config/queues.js';
+import {
+  processAccountUpdateJob,
+  processConnectionCheckJob,
+  processConnectionSweep,
+} from './workers/channel-connection.processor.js';
+import type {
+  IAccountUpdateJobData,
+  IConnectionCheckJobData,
+} from './features/channel/channel-connection.types.js';
 import { processPushReceiptsJob, processPushSendJob } from './workers/push.processor.js';
 import { createExpoPushProvider } from './integrations/push/expo-push.provider.js';
 import type { PushReceiptsJobData, PushSendJobData } from './services/push/push.enqueue.js';
@@ -214,6 +230,23 @@ const templateWorker = new Worker<
   { connection: redisConnection, concurrency: 2 },
 );
 
+// Health of each company's WhatsApp connection (META-05). No rush: it calls the Graph API.
+const channelConnectionWorker = new Worker<
+  IAccountUpdateJobData | IConnectionCheckJobData | Record<string, never>
+>(
+  CHANNEL_CONNECTION_QUEUE_NAME,
+  async (job) => {
+    if (job.name === ACCOUNT_UPDATE_JOB) {
+      await processAccountUpdateJob(job.data as IAccountUpdateJobData);
+    } else if (job.name === CHANNEL_CHECK_SWEEP_JOB) {
+      await processConnectionSweep();
+    } else if (job.name === CHANNEL_CHECK_JOB) {
+      await processConnectionCheckJob(job.data as IConnectionCheckJobData);
+    }
+  },
+  { connection: redisConnection, concurrency: 2 },
+);
+
 // Eventos del webhook de Wompi (HT-PAY-02).
 const paymentsWorker = new Worker(
   PAYMENTS_QUEUE_NAME,
@@ -291,6 +324,7 @@ const workers = [
   flowRuntimeWorker,
   mediaIngestWorker,
   templateWorker,
+  channelConnectionWorker,
   paymentsWorker,
   paymentsReconcileWorker,
   pushWorker,
@@ -355,6 +389,13 @@ mongoose
       TEMPLATE_SYNC_SCHEDULER_ID,
       { every: env.TEMPLATE_SYNC_INTERVAL_MS },
       { name: TEMPLATE_SYNC_SWEEP_JOB, opts: { removeOnComplete: 100 } },
+    );
+
+    // Daily check of each WhatsApp connection (META-05): same idempotent pattern.
+    await channelConnectionQueue.upsertJobScheduler(
+      CHANNEL_CHECK_SCHEDULER_ID,
+      { every: CHANNEL_CHECK_INTERVAL_MS },
+      { name: CHANNEL_CHECK_SWEEP_JOB, opts: { removeOnComplete: 100, removeOnFail: 100 } },
     );
 
     // Conciliación de pagos (HT-PAY-03): mismo patrón idempotente.

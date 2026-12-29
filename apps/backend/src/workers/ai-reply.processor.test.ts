@@ -113,6 +113,7 @@ function handoffSettings(overrides: Partial<HandoffSettingsDTO> = {}): HandoffSe
     destino: { modo: 'grupo', grupo: { tipo: 'todos' }, criterio: 'primero', soloEnLinea: false, reserva: { tipo: 'cualquiera' } },
     mensajeTransicion: MENSAJE_TRANSICION,
     condicionesExtras: [],
+    announceHumanOption: false,
     heredado: true,
     reglas: {
       explicitRequest: { activa: false, frases: FRASES_PETICION_EXPLICITA },

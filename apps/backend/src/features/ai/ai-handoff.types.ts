@@ -99,6 +99,8 @@ export interface IHandoffSettings {
   reglas: IHandoffReglas;
   /** Condiciones propias del admin, además de las cuatro de fábrica. Opcional por lo mismo. */
   condicionesExtras?: ICondicionExtra[];
+  /** META-05: Sofi's first reply says how to reach a person. Absent = off. */
+  announceHumanOption?: boolean;
 }
 
 export interface IHandoffSettingsDocument extends IHandoffSettings, Document {}
@@ -113,6 +115,7 @@ export interface HandoffSettingsDTO {
   mensajeTransicion: string;
   reglas: IHandoffReglas;
   condicionesExtras: ICondicionExtra[];
+  announceHumanOption: boolean;
   /** `true` mientras la empresa no haya guardado nada y esté viendo los valores de fábrica. */
   heredado: boolean;
 }
@@ -123,8 +126,9 @@ export interface HandoffSettingsDTO {
  */
 export type UpdateHandoffSettingsDTO = Omit<
   HandoffSettingsDTO,
-  'heredado' | 'destino' | 'estrategiaDestino' | 'asesorDestinoId'
+  'heredado' | 'destino' | 'estrategiaDestino' | 'asesorDestinoId' | 'announceHumanOption'
 > & {
+  announceHumanOption?: boolean;
   destino?: DestinoAsignacion;
   estrategiaDestino?: EstrategiaDestino;
   asesorDestinoId?: string | null;

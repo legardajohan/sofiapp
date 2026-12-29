@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
   Tags,
   Trash2,
+  TriangleAlert,
   UserRoundCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -54,6 +55,7 @@ export function HandoffSettingsForm({ settings }: HandoffSettingsFormProps): Rea
   const [mensajeTransicion, setMensajeTransicion] = useState(settings.mensajeTransicion);
   const [reglas, setReglas] = useState<HandoffReglas>(settings.reglas);
   const [condicionesExtras, setCondicionesExtras] = useState(settings.condicionesExtras);
+  const [announceHumanOption, setAnnounceHumanOption] = useState(settings.announceHumanOption);
   // `null` = el diálogo está cerrado; `{ condicion: null }` = abierto para crear una nueva.
   const [editando, setEditando] = useState<{ condicion: CondicionExtra | null } | null>(null);
   const [viendoAsignacion, setViendoAsignacion] = useState(false);
@@ -69,6 +71,7 @@ export function HandoffSettingsForm({ settings }: HandoffSettingsFormProps): Rea
     setMensajeTransicion(settings.mensajeTransicion);
     setReglas(settings.reglas);
     setCondicionesExtras(settings.condicionesExtras);
+    setAnnounceHumanOption(settings.announceHumanOption);
   }, [settings]);
 
   function actualizarRegla<K extends keyof HandoffReglas>(
@@ -84,6 +87,7 @@ export function HandoffSettingsForm({ settings }: HandoffSettingsFormProps): Rea
     mensajeTransicion,
     reglas,
     condicionesExtras,
+    announceHumanOption,
   };
   const guardado = {
     activo: settings.activo,
@@ -91,6 +95,7 @@ export function HandoffSettingsForm({ settings }: HandoffSettingsFormProps): Rea
     mensajeTransicion: settings.mensajeTransicion,
     reglas: settings.reglas,
     condicionesExtras: settings.condicionesExtras,
+    announceHumanOption: settings.announceHumanOption,
   };
   const hayCambios = JSON.stringify(actual) !== JSON.stringify(guardado);
 
@@ -113,6 +118,7 @@ export function HandoffSettingsForm({ settings }: HandoffSettingsFormProps): Rea
     setMensajeTransicion(settings.mensajeTransicion);
     setReglas(settings.reglas);
     setCondicionesExtras(settings.condicionesExtras);
+    setAnnounceHumanOption(settings.announceHumanOption);
   }
 
   /** Guardar una condición del diálogo: sustituye la que tenga su `key`, o la añade al final. */
@@ -133,6 +139,7 @@ export function HandoffSettingsForm({ settings }: HandoffSettingsFormProps): Rea
       mensajeTransicion: mensajeTransicion.trim(),
       reglas,
       condicionesExtras,
+      announceHumanOption,
     });
   }
 
@@ -167,6 +174,14 @@ export function HandoffSettingsForm({ settings }: HandoffSettingsFormProps): Rea
             aria-describedby="handoff-activo-ayuda"
           />
         </div>
+        {!(activo && reglas.explicitRequest.activa) && (
+          <p className="mt-4 flex items-start gap-2 border-t border-border pt-4 text-sm text-foreground">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+            Ahora tus clientes no tienen cómo pedir una persona cuando los atiende Sofi. WhatsApp exige
+            ofrecer esa salida: enciende la transferencia y la condición «Pide hablar con una persona»
+            si tu equipo puede atenderlas.
+          </p>
+        )}
       </section>
 
       {/* 2. Los cuatro disparadores, en el mismo orden en que los evalúa el backend. */}
@@ -197,6 +212,24 @@ export function HandoffSettingsForm({ settings }: HandoffSettingsFormProps): Rea
             terminos={reglas.explicitRequest.frases}
             onChange={(frases) => actualizarRegla('explicitRequest', { frases })}
           />
+          {announceHumanOption !== undefined && (
+            <div className="mt-4 flex items-start justify-between gap-4 border-t border-border pt-4">
+              <div className="space-y-0.5">
+                <Label htmlFor="handoff-announce">Decirlo en la primera respuesta</Label>
+                <p id="handoff-announce-ayuda" className="text-xs text-muted-foreground">
+                  {reglas.explicitRequest.frases[0]
+                    ? `Sofi añadirá: «Si prefieres que te atienda una persona, escribe «${reglas.explicitRequest.frases[0]}»». Actívalo solo si alguien de tu equipo responde.`
+                    : 'Añade una frase arriba para poder anunciarla.'}
+                </p>
+              </div>
+              <Switch
+                id="handoff-announce"
+                checked={announceHumanOption}
+                onCheckedChange={setAnnounceHumanOption}
+                aria-describedby="handoff-announce-ayuda"
+              />
+            </div>
+          )}
         </TriggerCard>
 
         <TriggerCard

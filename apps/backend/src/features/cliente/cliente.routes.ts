@@ -2,17 +2,20 @@ import { Router } from 'express';
 import { authenticateJWT } from '../../middlewares/authenticate-jwt.middleware.js';
 import { requireTenant } from '../../middlewares/require-tenant.middleware.js';
 import { requireCurrentSubscription } from '../../middlewares/require-current-subscription.middleware.js';
+import { authorizeRolEmpresa } from '../../middlewares/authorize-rol-empresa.middleware.js';
 import { authorize } from '../../middlewares/authorize.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import { asyncHandler } from '../../middlewares/async-handler.middleware.js';
 import {
   confirmarExtraccionSchema,
+  eraseContactSchema,
   extractSchema,
   historySchema,
   updateClienteSchema,
 } from './cliente.validation.js';
 import {
   confirmarExtraccionController,
+  eraseContactController,
   extractContactDataController,
   getContactHistoryController,
   updateClienteController,
@@ -66,6 +69,18 @@ router.patch(
   bandejaRoles,
   validate(updateClienteSchema),
   asyncHandler(updateClienteController),
+);
+
+// Irreversible erasure on request of the person (META-05): administrators only.
+router.post(
+  '/:id/erasure',
+  authenticateJWT,
+  requireTenant,
+  requireCurrentSubscription,
+  bandejaRoles,
+  authorizeRolEmpresa(['administrador']),
+  validate(eraseContactSchema),
+  asyncHandler(eraseContactController),
 );
 
 export default router;

@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { eraseContact } from './contact-erasure.service.js';
 import { puedeVerDatosSensibles } from '../../middlewares/authorize-rol-empresa.middleware.js';
 import {
   confirmarDatosExtraidos,
@@ -49,6 +50,12 @@ export const confirmarExtraccionController: RequestHandler = async (req, res) =>
     puedeVerDatosSensibles(req.user!),
   );
   res.status(200).json(resultado);
+};
+
+export const eraseContactController: RequestHandler = async (req, res) => {
+  const tenantId = req.user!.tenantId!.toString();
+  const report = await eraseContact(tenantId, req.user!.sub, req.params['id'] as string);
+  res.status(200).json(report);
 };
 
 export const updateClienteController: RequestHandler = async (req, res) => {
