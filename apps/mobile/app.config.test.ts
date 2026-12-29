@@ -32,6 +32,17 @@ describe('app.config', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it('never lets a plugin remove the Android microphone permission (MOB-23)', () => {
+    for (const variant of Object.keys(VARIANTS)) {
+      const config = configFor(variant);
+      const denied = (config.plugins ?? []).filter(
+        (p) => Array.isArray(p) && (p[1] as Record<string, unknown> | undefined)?.microphonePermission === false,
+      );
+      expect(denied).toEqual([]);
+      expect(config.android?.blockedPermissions ?? []).not.toContain('android.permission.RECORD_AUDIO');
+    }
+  });
+
   it('falls back to development without a value', () => {
     expect(resolveVariant(undefined)).toBe('development');
     expect(resolveVariant('')).toBe('development');
