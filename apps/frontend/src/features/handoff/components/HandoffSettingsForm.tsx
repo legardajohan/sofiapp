@@ -212,22 +212,24 @@ export function HandoffSettingsForm({ settings }: HandoffSettingsFormProps): Rea
             terminos={reglas.explicitRequest.frases}
             onChange={(frases) => actualizarRegla('explicitRequest', { frases })}
           />
-          <div className="mt-4 flex items-start justify-between gap-4 border-t border-border pt-4">
-            <div className="space-y-0.5">
-              <Label htmlFor="handoff-announce">Decirlo en la primera respuesta</Label>
-              <p id="handoff-announce-ayuda" className="text-xs text-muted-foreground">
-                {reglas.explicitRequest.frases[0]
-                  ? `Sofi añadirá: «Si prefieres que te atienda una persona, escribe «${reglas.explicitRequest.frases[0]}»». Actívalo solo si alguien de tu equipo responde.`
-                  : 'Añade una frase arriba para poder anunciarla.'}
-              </p>
+          {announceHumanOption !== undefined && (
+            <div className="mt-4 flex items-start justify-between gap-4 border-t border-border pt-4">
+              <div className="space-y-0.5">
+                <Label htmlFor="handoff-announce">Decirlo en la primera respuesta</Label>
+                <p id="handoff-announce-ayuda" className="text-xs text-muted-foreground">
+                  {reglas.explicitRequest.frases[0]
+                    ? `Sofi añadirá: «Si prefieres que te atienda una persona, escribe «${reglas.explicitRequest.frases[0]}»». Actívalo solo si alguien de tu equipo responde.`
+                    : 'Añade una frase arriba para poder anunciarla.'}
+                </p>
+              </div>
+              <Switch
+                id="handoff-announce"
+                checked={announceHumanOption}
+                onCheckedChange={setAnnounceHumanOption}
+                aria-describedby="handoff-announce-ayuda"
+              />
             </div>
-            <Switch
-              id="handoff-announce"
-              checked={announceHumanOption}
-              onCheckedChange={setAnnounceHumanOption}
-              aria-describedby="handoff-announce-ayuda"
-            />
-          </div>
+          )}
         </TriggerCard>
 
         <TriggerCard

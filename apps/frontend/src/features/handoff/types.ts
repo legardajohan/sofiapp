@@ -60,8 +60,11 @@ export interface HandoffSettings {
   mensajeTransicion: string;
   reglas: HandoffReglas;
   condicionesExtras: CondicionExtra[];
-  /** META-05: Sofi's first reply says how to reach a person. */
-  announceHumanOption: boolean;
+  /**
+   * META-05: Sofi's first reply says how to reach a person. Missing when the API is older than this
+   * web; the switch is hidden then, because saving it would have no effect.
+   */
+  announceHumanOption?: boolean;
   /** `true` mientras la empresa no haya guardado la suya y esté viendo la de fábrica. */
   heredado: boolean;
 }

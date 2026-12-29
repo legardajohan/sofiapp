@@ -68,6 +68,11 @@ describe('HandoffSettingsForm (HU-IA-07)', () => {
     expect(mockSave.mock.calls[0]?.[0]).toMatchObject({ announceHumanOption: true });
   });
 
+  it('hides the option when the API does not know it yet', () => {
+    renderForm({ announceHumanOption: undefined });
+    expect(screen.queryByRole('switch', { name: 'Decirlo en la primera respuesta' })).toBeNull();
+  });
+
   it('warns when customers have no way to ask for a person', () => {
     renderForm({ activo: false });
     expect(screen.getByText(/no tienen cómo pedir una persona/)).toBeInTheDocument();
