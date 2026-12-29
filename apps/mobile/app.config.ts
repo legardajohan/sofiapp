@@ -30,6 +30,13 @@ const SPLASH_BACKGROUND = { light: '#faf8ff', dark: '#12141c' };
 /** Brand primary, as hex for the Android notification accent (MOB-08). */
 export const NOTIFICATION_COLOR = '#2563eb';
 
+/**
+ * MOB-23: one text for the two plugins that need the microphone (voice notes and videos from the camera).
+ * Never pass `false` to one of them: on Android that removes RECORD_AUDIO from the whole app.
+ */
+export const MICROPHONE_PERMISSION =
+  'SofiApp usa el micrófono para grabar notas de voz y videos y enviarlos a tus contactos.';
+
 /** The Expo project this app is permanently linked to (EAS Build, Update and push tokens). */
 export const EXPO_PROJECT_ID = '373e2abf-b836-4ba4-94a7-d89e658c5421';
 
@@ -101,7 +108,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       [
         'expo-audio',
         {
-          microphonePermission: 'SofiApp usa el micrófono para grabar notas de voz y enviarlas a tus contactos.',
+          microphonePermission: MICROPHONE_PERMISSION,
           recordAudioAndroid: true,
         },
       ],
@@ -110,7 +117,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         {
           photosPermission: 'SofiApp accede a tus fotos y videos para que puedas enviarlos a tus contactos.',
           cameraPermission: 'SofiApp usa la cámara para tomar fotos y enviarlas a tus contactos.',
-          microphonePermission: false,
+          microphonePermission: MICROPHONE_PERMISSION,
         },
       ],
       'expo-video',

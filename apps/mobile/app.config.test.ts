@@ -61,6 +61,17 @@ describe('app.config', () => {
     });
   });
 
+  it('never lets a plugin remove the Android microphone permission (MOB-23)', () => {
+    for (const variant of Object.keys(VARIANTS)) {
+      const config = configFor(variant);
+      const denied = (config.plugins ?? []).filter(
+        (p) => Array.isArray(p) && (p[1] as Record<string, unknown> | undefined)?.microphonePermission === false,
+      );
+      expect(denied).toEqual([]);
+      expect(config.android?.blockedPermissions ?? []).not.toContain('android.permission.RECORD_AUDIO');
+    }
+  });
+
   it('wires push and Sentry, with the brand notification icon (MOB-08)', () => {
     const plugins = configFor('production').plugins ?? [];
     const names = plugins.map((p) => (Array.isArray(p) ? p[0] : p));
