@@ -3,15 +3,23 @@ import { io, type Socket } from 'socket.io-client';
 let socket: Socket | null = null;
 
 /**
- * Cliente Socket.IO único hacia el gateway del backend. El JWT viaja en la cookie httpOnly
- * (`withCredentials`), igual que el `apiClient`. El origen es el del backend
- * (`VITE_API_BASE_URL`); si no está definido, se conecta al mismo origen (proxy de Vite / prod).
+ * Gateway origin derived from the API base URL. In production `VITE_API_BASE_URL` carries the `/api`
+ * path, and Socket.IO reads any path in the URL as a namespace: connecting to `/api` is rejected with
+ * "Invalid namespace" and no event ever arrives. An empty or relative base means same-origin (Vite's
+ * proxy in dev).
+ */
+export function resolveSocketOrigin(apiBaseUrl: string | undefined): string | undefined {
+  if (!apiBaseUrl || !/^https?:\/\//i.test(apiBaseUrl)) return undefined;
+  return new URL(apiBaseUrl).origin;
+}
+
+/**
+ * Single Socket.IO client for the backend gateway. The JWT travels in the httpOnly cookie
+ * (`withCredentials`), same as `apiClient`.
  */
 export function getSocket(): Socket {
   if (!socket) {
-    // En dev, VITE_API_BASE_URL viene vacío → conectamos same-origin (proxy WS de Vite).
-    // En prod, apunta al origen del backend. `|| undefined` trata '' como same-origin.
-    const origin = (import.meta.env['VITE_API_BASE_URL'] as string | undefined) || undefined;
+    const origin = resolveSocketOrigin(import.meta.env['VITE_API_BASE_URL'] as string | undefined);
     socket = io(origin, { withCredentials: true });
   }
   return socket;
