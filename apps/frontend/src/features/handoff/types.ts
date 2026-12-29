@@ -60,6 +60,8 @@ export interface HandoffSettings {
   mensajeTransicion: string;
   reglas: HandoffReglas;
   condicionesExtras: CondicionExtra[];
+  /** META-05: Sofi's first reply says how to reach a person. */
+  announceHumanOption: boolean;
   /** `true` mientras la empresa no haya guardado la suya y esté viendo la de fábrica. */
   heredado: boolean;
 }

@@ -9,6 +9,8 @@ import { AppError } from '../../utils/AppError.js';
 import { metaWhatsAppClient } from '../../integrations/meta/meta-whatsapp.client.js';
 import { sandboxMessagingProvider } from '../../integrations/messaging/sandbox-messaging.provider.js';
 import { getIntegrationWithToken } from '../channel/channel.service.js';
+import { reportInvalidCredential } from '../channel/channel-connection.service.js';
+import { isInvalidCredentialError } from '../../integrations/meta/meta-connection.client.js';
 import { assertWithinQuota, incrementUsage } from '../usage/usage.service.js';
 import { assertVentanaEnvio } from '../send-window/send-window.service.js';
 import type { CategoriaEnvio } from '../send-window/send-window.types.js';
@@ -176,6 +178,22 @@ async function enviarEnPrueba(
  * (recordatorios) y la futura épica de Remarketing la consumen; ninguna reimplementa la regla.
  */
 export async function sendOutbound(
+  tenantId: TenantId,
+  clienteId: string,
+  contenido: ContenidoOutbound,
+  sender: Sender,
+  contexto: ContextoEnvio,
+): Promise<IMessageDocument> {
+  try {
+    return await deliverOutbound(tenantId, clienteId, contenido, sender, contexto);
+  } catch (err) {
+    // META-05: the channel screen and the administrators learn about it, not only whoever was sending.
+    if (isInvalidCredentialError(err)) await reportInvalidCredential(tenantId);
+    throw err;
+  }
+}
+
+async function deliverOutbound(
   tenantId: TenantId,
   clienteId: string,
   contenido: ContenidoOutbound,

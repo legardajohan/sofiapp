@@ -4,6 +4,8 @@ export type AuditAccion =
   | 'conversation.assign'
   | 'conversation.handoff'
   | 'cliente.update'
+  /** META-05 — personal data of a contact erased on request. Only counts, never values. */
+  | 'cliente.erased'
   /** Clasificación de intención de compra que movió (o propuso mover) el semáforo — HU-IA-05. */
   | 'cliente.semaforo'
   /** La IA cambió el tema (producto consultado) de la conversación — HU-REP-03. Actor `null`. */

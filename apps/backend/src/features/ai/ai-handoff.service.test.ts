@@ -8,6 +8,7 @@ vi.mock('../../services/ai/ai-service.singleton.js', () => ({
 
 import {
   evaluarAntesDeGenerar,
+  humanOptionNotice,
   evaluarDespuesDeGenerar,
   FRASES_PETICION_EXPLICITA,
 } from './ai-handoff.service.js';
@@ -30,6 +31,7 @@ function settings(
     destino: { modo: 'grupo', grupo: { tipo: 'todos' }, criterio: 'primero', soloEnLinea: false, reserva: { tipo: 'cualquiera' } },
     mensajeTransicion: 'Ya le pasé tu conversación a un asesor.',
     condicionesExtras,
+    announceHumanOption: false,
     heredado: false,
     reglas: {
       explicitRequest: { activa: false, frases: FRASES_PETICION_EXPLICITA },
@@ -343,5 +345,33 @@ describe('HU-IA-07 — condiciones de transferencia propias', () => {
 
   it('sin condiciones extra el comportamiento es exactamente el anterior', () => {
     expect(evaluarAntesDeGenerar(settings(), 'necesito la factura')).toEqual({ dispara: false });
+  });
+});
+
+describe('humanOptionNotice (META-05)', () => {
+  const enabled: HandoffSettingsDTO = {
+    ...settings({ explicitRequest: { activa: true, frases: ['quiero un asesor'] } }),
+    announceHumanOption: true,
+  };
+
+  it('quotes a phrase that really transfers the conversation', () => {
+    const notice = humanOptionNotice(enabled, HISTORIAL);
+    expect(notice).toContain('«quiero un asesor»');
+    expect(evaluarAntesDeGenerar(enabled, 'quiero un asesor')).toMatchObject({ dispara: true });
+  });
+
+  it('is said only in the first reply of the thread', () => {
+    expect(humanOptionNotice(enabled, [...HISTORIAL, { role: 'model', content: 'Hola' }])).toBeNull();
+  });
+
+  it.each([
+    ['the company did not turn it on', { ...enabled, announceHumanOption: false }],
+    ['transfers are off', { ...enabled, activo: false }],
+    [
+      'asking for a person would not transfer',
+      { ...enabled, reglas: { ...enabled.reglas, explicitRequest: { activa: false, frases: ['x'] } } },
+    ],
+  ])('says nothing when %s', (_case, value) => {
+    expect(humanOptionNotice(value, HISTORIAL)).toBeNull();
   });
 });

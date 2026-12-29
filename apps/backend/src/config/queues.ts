@@ -51,6 +51,15 @@ export const TEMPLATE_SYNC_SWEEP_JOB = 'sync-sweep';
 export const TEMPLATE_SYNC_TENANT_JOB = 'sync-tenant';
 export const TEMPLATE_SYNC_SCHEDULER_ID = 'template-sync-sweep';
 
+// META-05 — health of each company's WhatsApp connection: `account_update` events from the webhook
+// and the daily check of the credential.
+export const CHANNEL_CONNECTION_QUEUE_NAME = 'channel-connection';
+export const ACCOUNT_UPDATE_JOB = 'account-update';
+export const CHANNEL_CHECK_SWEEP_JOB = 'check-sweep';
+export const CHANNEL_CHECK_JOB = 'check-tenant';
+export const CHANNEL_CHECK_SCHEDULER_ID = 'channel-check-sweep';
+export const CHANNEL_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
 // HT-PAY-02 — eventos del webhook de Wompi. Cola propia; la conciliación periódica (HT-PAY-03)
 // tiene la suya, `payments-reconcile` (D6).
 export const PAYMENTS_QUEUE_NAME = 'payments';
@@ -109,6 +118,7 @@ export const flowRuntimeQueue = new Queue(FLOW_RUNTIME_QUEUE_NAME, { connection 
 export const campaignQueue = new Queue(CAMPAIGN_QUEUE_NAME, { connection });
 export const mediaIngestQueue = new Queue(MEDIA_INGEST_QUEUE_NAME, { connection });
 export const templateQueue = new Queue(TEMPLATE_QUEUE_NAME, { connection });
+export const channelConnectionQueue = new Queue(CHANNEL_CONNECTION_QUEUE_NAME, { connection });
 export const paymentsQueue = new Queue(PAYMENTS_QUEUE_NAME, { connection });
 export const paymentsReconcileQueue = new Queue(PAYMENTS_RECONCILE_QUEUE_NAME, { connection });
 export const pushQueue = new Queue(PUSH_QUEUE_NAME, { connection });

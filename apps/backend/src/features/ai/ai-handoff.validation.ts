@@ -89,6 +89,8 @@ export const updateHandoffSettingsSchema = z.object({
     destino: destinoAsignacionSchema.optional(),
     mensajeTransicion: z.string().trim().min(1).max(500),
     condicionesExtras: condicionesExtras,
+    // Optional: clients that predate it keep what the company had stored.
+    announceHumanOption: z.boolean().optional(),
     reglas: z.object({
       explicitRequest: z.object({ activa: z.boolean(), frases: listaTerminos }),
       keyword: z.object({ activa: z.boolean(), palabras: listaTerminos }),

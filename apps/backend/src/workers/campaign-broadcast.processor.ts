@@ -30,10 +30,12 @@ import {
   resolverParametros,
   type IContactoParametros,
 } from '../features/campaign/campaign.parametros.js';
+import { isInvalidCredentialError } from '../integrations/meta/meta-connection.client.js';
 import { isTenantEnabledForJob } from './tenant-gate.js';
 import {
   CAMPAIGN_NOT_SENT_INACTIVE_PLAN,
   CAMPAIGN_PAUSED_INACTIVE_PLAN,
+  CAMPAIGN_PAUSED_INVALID_CREDENTIAL,
 } from '../features/campaign/campaign.types.js';
 import type {
   CampaignJobData,
@@ -64,6 +66,31 @@ async function emitirProgreso(tenantId: string, campana: LeanCampaign): Promise<
     totales: campana.totales,
     retenidaHasta: campana.retenidaHasta ? campana.retenidaHasta.toISOString() : null,
   });
+}
+
+/** Why this contact must not receive a campaign now, or `null` when nothing prevents it. */
+async function findExclusionReason(tenantId: string, clienteId: string): Promise<string | null> {
+  const contact = await findByIdScoped(Cliente, tenantId, clienteId)
+    .select('marketingOptOut bloqueado')
+    .lean<{ marketingOptOut?: boolean; bloqueado?: boolean } | null>();
+  if (contact?.marketingOptOut) return 'El contacto pidió no recibir campañas.';
+  if (contact?.bloqueado) return 'El contacto está bloqueado o inactivo.';
+  return null;
+}
+
+/** Paused, not failed: after reconnecting WhatsApp the pending recipients can still receive it. */
+async function pauseForInvalidCredential(
+  tenantId: string,
+  campaignId: Types.ObjectId,
+): Promise<void> {
+  const paused = await findOneAndUpdateScoped(
+    Campaign,
+    tenantId,
+    { _id: campaignId, estado: 'en_curso' },
+    { $set: { estado: 'pausada', motivo: CAMPAIGN_PAUSED_INVALID_CREDENTIAL } },
+    { new: true },
+  ).lean<LeanCampaign | null>();
+  if (paused) await emitirProgreso(tenantId, paused);
 }
 
 /** Sin apertura en el horizonte de la política: se reevalúa en una hora por si el admin la cambia. */
@@ -242,14 +269,30 @@ export async function processCampaignJob(data: CampaignJobData): Promise<void> {
     : undefined;
 
   let enviados = 0;
+  let omitidos = 0;
   let fallidos = 0;
   /** La franja cerró a mitad del lote: `undefined` = no pasó; si no, la siguiente apertura. */
   let cierreAMitad: Date | null | undefined;
+  let credentialInvalid = false;
 
   for (const [indice, destinatario] of destinatarios.entries()) {
     const clienteId = destinatario.clienteId.toString();
     const contacto = contactos.get(clienteId);
     try {
+      // The audience was built when the campaign was launched, maybe days ago. Whoever opted out or
+      // was blocked since then is skipped, so this is read right before each send.
+      const exclusion = await findExclusionReason(tenantId, clienteId);
+      if (exclusion) {
+        await findOneAndUpdateScoped(
+          CampaignRecipient,
+          tenantId,
+          { _id: destinatario._id },
+          { $set: { estado: 'omitido', error: exclusion } },
+        );
+        omitidos += 1;
+        continue;
+      }
+
       const mensaje = await sendOutbound(
         tenantId,
         clienteId,
@@ -307,6 +350,11 @@ export async function processCampaignJob(data: CampaignJobData): Promise<void> {
         });
       }
     } catch (err) {
+      if (isInvalidCredentialError(err)) {
+        // Nobody else in the batch can receive it either: stop here and leave them pending.
+        credentialInvalid = true;
+        break;
+      }
       if (esVentanaCerrada(err)) {
         // La franja cerró a mitad del lote: no es un fallo del destinatario. Se corta el lote sin
         // marcarlo y se retiene la campaña; el destinatario sigue `pendiente` para el próximo.
@@ -338,9 +386,20 @@ export async function processCampaignJob(data: CampaignJobData): Promise<void> {
     Campaign,
     tenantId,
     { _id: campana._id },
-    { $inc: { 'totales.enviados': enviados, 'totales.fallidos': fallidos } },
+    {
+      $inc: {
+        'totales.enviados': enviados,
+        'totales.fallidos': fallidos,
+        'totales.omitidos': omitidos,
+      },
+    },
     { new: true },
   ).lean<LeanCampaign | null>();
+
+  if (credentialInvalid) {
+    await pauseForInvalidCredential(tenantId, campana._id);
+    return;
+  }
 
   if (cierreAMitad !== undefined) {
     await retenerPorVentana(tenantId, actualizada ?? campana, lote, cierreAMitad);

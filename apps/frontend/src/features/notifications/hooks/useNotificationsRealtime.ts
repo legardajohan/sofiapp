@@ -45,6 +45,14 @@ export function useNotificationsRealtime(): void {
     // MOB-05: notifications not tied to a conversation (today, account deletion requests).
     const onNotification = (evt: RealtimeNotificationEvent): void => {
       invalidateNotifications(qc);
+      if (evt.notificationType === 'channel_connection') {
+        void qc.invalidateQueries({ queryKey: ['channel', 'whatsapp', 'status'] });
+        toast.warning('Revisa tu conexión de WhatsApp', {
+          description: evt.message,
+          action: { label: 'Ver', onClick: () => navigate('/settings/channels/whatsapp') },
+        });
+        return;
+      }
       if (evt.notificationType !== 'account_deletion_request') return;
       void qc.invalidateQueries({ queryKey: ['users', 'deletion-requests'] });
       toast('Solicitud de eliminación de cuenta', {

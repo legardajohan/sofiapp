@@ -32,6 +32,11 @@ import { clasificarTexto } from '../features/media/media.service.js';
 import { mediaIngestJobId } from './media-ingest.processor.js';
 import { registrarRespuestaCampana } from '../features/campaign/campaign.metrics.service.js';
 import { MENSAJE_SOLO_TEXTO } from './ai-reply.messages.js';
+import {
+  OPT_OUT_CONFIRMATION,
+  isOptOutRequest,
+  registerOptOut,
+} from '../features/cliente/marketing-opt-out.js';
 
 /**
  * Lo que `responderAutomaticamente` necesita de un mensaje entrante, sin atarse a Meta (HU-IA-08).
@@ -122,6 +127,19 @@ async function acusarNoTexto(tenantId: string, clienteId: string): Promise<void>
 }
 
 /**
+ * Confirms an opt-out. It never fails the ingestion: the opt-out is already stored, and a closed
+ * window or an exhausted quota only costs the confirmation.
+ */
+async function confirmOptOut(tenantId: string, clienteId: string): Promise<void> {
+  try {
+    if (!(await isTenantEnabledForJob('inbound-message', tenantId))) return;
+    await replyFromIa(tenantId, clienteId, OPT_OUT_CONFIRMATION);
+  } catch (err: unknown) {
+    logger.warn('Opt-out confirmation not sent', { tenantId, clienteId, error: String(err) });
+  }
+}
+
+/**
  * Cuándo escribió el contacto según Meta (`timestamp` en segundos), no cuándo lo procesamos: con la
  * cola atrasada, la diferencia podría sacar de la ventana de atribución una respuesta legítima.
  */
@@ -164,6 +182,11 @@ export async function processInboundJob(data: InboundJobData): Promise<void> {
 
         const cliente = await upsertByMetaUser(tenantId, msg.from, msg.from, 'whatsapp', nombre);
         const clienteId = cliente._id as Types.ObjectId;
+
+        // A clear opt-out is stored BEFORE the message: a retry skips messages already saved, so doing
+        // it later could lose the request after a transient failure. Repeating it is harmless.
+        const optOutRequested = isOptOutRequest(msg.text?.body ?? msg.button?.text);
+        if (optOutRequested) await registerOptOut(tenantId, clienteId.toString());
 
         const media = extraerMedia(msg);
         const texto = extraerTexto(msg);
@@ -225,6 +248,12 @@ export async function processInboundJob(data: InboundJobData): Promise<void> {
         // con el asesor esperando a ver entrar el mensaje.
         if (media && env.MEDIA_INGEST_ENABLED === 'on') {
           await encolarIngestaDeMedia(tenantId, String(saved._id), clienteId.toString());
+        }
+
+        // The confirmation replaces the flow or AI reply, even with Sofi off for this contact.
+        if (optOutRequested) {
+          await confirmOptOut(tenantId, clienteId.toString());
+          continue;
         }
 
         if (cliente.iaHabilitada) {

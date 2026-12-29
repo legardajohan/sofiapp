@@ -142,9 +142,24 @@ margen sobre los mensajes) queda registrada como decisión futura en
 - Una cuenta de Facebook y un Business Portfolio (se puede crear dentro del mismo popup).
 - Un número que **no** esté activo en la app de WhatsApp Business del celular: al conectarlo por la
   Cloud API deja de funcionar ahí, porque este flujo no cubre coexistencia.
+- Volver a conectar cuando venza la autorización; SofiApp avisa antes si Meta informa la fecha.
+- Decidir quién responde cuando un cliente pide una persona, y encender la transferencia.
 - Un método de pago cargado en su WABA, porque **Meta le factura los mensajes pagos a él**, no a
   SofiApp.
 - Verificar su negocio es recomendable (sube los límites de envío), pero no bloquea la conexión.
+
+### Cuando la conexión deja de servir (META-05)
+
+El webhook atiende `account_update`. En los eventos `PARTNER_*` la cuenta viene en
+`value.waba_info.waba_id`; en los demás es `entry.id`. El evento **no se cree sin comprobar**:
+`PARTNER_REMOVED` no dice qué proveedor fue retirado, así que el worker prueba la credencial de la empresa
+y solo la marca si Meta la rechaza. Una restricción o infracción avisa a los administradores sin marcar la
+conexión como rota. La misma prueba corre una vez al día y cuando un envío devuelve el error 190. El
+vencimiento sale de `debug_token`. No hay renovación automática: el Administrador pulsa **Volver a
+conectar** y elige la misma cuenta y el mismo número.
+
+El campo `account_update` tiene que estar suscrito en la app de Meta (Webhooks); es requisito del
+Embedded Signup.
 
 ## 3. Envío outbound — `MetaService`
 

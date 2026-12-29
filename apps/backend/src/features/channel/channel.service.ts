@@ -7,6 +7,7 @@ import { env } from '../../config/env.js';
 import { findOneScoped, findOneAndUpdateScoped } from '../../repositories/base.repository.js';
 import { metaPhoneNumberClient } from '../../integrations/meta/meta-phone-number.client.js';
 import { metaOnboardingClient } from '../../integrations/meta/meta-onboarding.client.js';
+import { refreshTokenExpiry } from './channel-connection.service.js';
 import { MetaIntegration } from './channel.model.js';
 import type {
   IChannelConnectDto,
@@ -33,6 +34,14 @@ function toStatusResponse(integration: IMetaIntegrationDocument | IMetaIntegrati
     healthStatus: integration.healthStatus ?? 'UNKNOWN',
     tierSyncedAt: integration.tierSyncedAt ? integration.tierSyncedAt.toISOString() : null,
     tierManual: integration.tierManual ?? false,
+    connectionIssue: integration.connectionIssue
+      ? {
+          reason: integration.connectionIssue.reason,
+          detectedAt: integration.connectionIssue.detectedAt.toISOString(),
+        }
+      : null,
+    tokenExpiresAt: integration.tokenExpiresAt?.toISOString() ?? null,
+    tokenCheckedAt: integration.tokenCheckedAt?.toISOString() ?? null,
   };
 }
 
@@ -76,6 +85,11 @@ async function persistIntegration(
     phoneNumberId: data.phoneNumberId,
     accessTokenEnc: encrypt(data.accessToken),
     activo: data.activo,
+    // A new credential starts clean: nothing known about the previous one applies to it.
+    connectionIssue: null,
+    tokenExpiresAt: null,
+    tokenCheckedAt: null,
+    expiryNoticeDays: null,
   };
   const $unset: Record<string, 1> = {};
 
@@ -110,13 +124,23 @@ async function persistIntegration(
   }
 }
 
+/** Knowing the expiry is a plus, never a condition to connect. */
+async function readTokenExpiry(tenantId: TenantId): Promise<void> {
+  try {
+    await refreshTokenExpiry(tenantId);
+  } catch (err) {
+    logger.warn('Could not read the token expiry after connecting', { error: String(err) });
+  }
+}
+
 /** Conexión manual (sandbox/soporte): IDs y token pegados a mano. */
 export async function connectChannel(
   tenantId: TenantId,
   dto: IChannelConnectDto,
 ): Promise<IChannelStatusResponse> {
-  const integration = await persistIntegration(tenantId, { ...dto, activo: true });
-  return toStatusResponse(integration);
+  await persistIntegration(tenantId, { ...dto, activo: true });
+  await readTokenExpiry(tenantId);
+  return getChannelStatus(tenantId);
 }
 
 /**
@@ -136,6 +160,7 @@ export async function connectViaEmbeddedSignup(
     accessToken,
     activo: false,
   });
+  await readTokenExpiry(tenantId);
 
   return activateChannel(tenantId);
 }

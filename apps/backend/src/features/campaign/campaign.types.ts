@@ -22,6 +22,9 @@ import type { RangoAudiencia, RangoPreset } from './campaign.rango.js';
 export const CAMPAIGN_NOT_SENT_INACTIVE_PLAN = 'No enviada: plan inactivo.';
 /** `motivo` of an in-flight campaign paused because the tenant was blocked (ADR 0025 §5). */
 export const CAMPAIGN_PAUSED_INACTIVE_PLAN = 'Pausada: plan inactivo.';
+/** `motivo` of an in-flight campaign paused because Meta rejected the company's credential. */
+export const CAMPAIGN_PAUSED_INVALID_CREDENTIAL =
+  'Pausada: la conexión con WhatsApp venció. Vuelve a conectar la cuenta y reanúdala.';
 
 export const ESTADOS_CAMPANA = [
   'borrador',

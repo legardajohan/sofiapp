@@ -47,6 +47,8 @@ const HandoffSettingsSchema = new Schema<IHandoffSettingsDocument>(
         nivelMinimo: { type: String, enum: ['tibio', 'caliente'], default: 'caliente' },
       },
     },
+    // META-05. Off by default: it adds a line to what Sofi says, so each company turns it on.
+    announceHumanOption: { type: Boolean, default: false },
     // Condiciones propias del admin (HU-IA-07). Van en ESTE documento y no en una colección: mismo
     // PUT, sin endpoints nuevos y sin criterio de orden que inventar — el orden es el del array,
     // que es el que ve quien lo configura.

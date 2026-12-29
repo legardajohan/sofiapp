@@ -1,12 +1,20 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { env } from '../../config/env.js';
-import { TEMPLATE_STATUS_JOB, inboundQueue, templateQueue } from '../../config/queues.js';
+import {
+  ACCOUNT_UPDATE_JOB,
+  TEMPLATE_STATUS_JOB,
+  channelConnectionQueue,
+  inboundQueue,
+  templateQueue,
+} from '../../config/queues.js';
 import { logger } from '../../utils/logger.js';
 import { AppError } from '../../utils/AppError.js';
 import { MetaIntegration } from '../channel/channel.model.js';
 import type { IMetaIntegrationDocument } from '../channel/channel.types.js';
+import type { IAccountUpdateJobData } from '../channel/channel-connection.types.js';
 import type { TemplateStatusJobData } from '../whatsapp-template/whatsapp-template.types.js';
 import type {
+  IAccountUpdateValue,
   ITemplateStatusValue,
   IWebhookChange,
   IWhatsAppWebhookPayload,
@@ -93,6 +101,48 @@ export async function enqueueTemplateStatusJob(
   await templateQueue.add(TEMPLATE_STATUS_JOB, data, TEMPLATE_STATUS_JOB_OPTS);
 }
 
+const ACCOUNT_UPDATE_JOB_OPTS = {
+  attempts: 5,
+  backoff: { type: 'exponential' as const, delay: 1000 },
+  removeOnComplete: 1000,
+  removeOnFail: 1000,
+};
+
+/**
+ * Queues an `account_update` for every company that uses that WABA. Same documented exception as
+ * `resolveWebhookTenantByWaba`, but it reads all of them: two companies can have numbers in one WABA
+ * and the event concerns both. Partner events name the WABA in `waba_info`; the rest, in `entry.id`.
+ */
+export async function enqueueAccountUpdate(
+  entryId: string,
+  value: IAccountUpdateValue,
+  time: number | undefined,
+): Promise<void> {
+  const partnerAppId = value.waba_info?.partner_app_id;
+  if (partnerAppId && env.META_APP_ID && partnerAppId !== env.META_APP_ID) return;
+
+  const wabaId = value.waba_info?.waba_id ?? entryId;
+  const integrations = await MetaIntegration.find({ wabaId })
+    .select('tenantId')
+    .lean<Array<Pick<IMetaIntegrationDocument, 'tenantId'>>>();
+  if (integrations.length === 0) {
+    logger.info('account_update for a WABA without a company', { wabaId, event: value.event });
+    return;
+  }
+
+  for (const integration of integrations) {
+    const data: IAccountUpdateJobData = {
+      tenantId: integration.tenantId.toString(),
+      event: value.event,
+    };
+    await channelConnectionQueue.add(ACCOUNT_UPDATE_JOB, data, {
+      ...ACCOUNT_UPDATE_JOB_OPTS,
+      // Meta repeats a webhook that did not get its 200 in time: same event, same job.
+      ...(time ? { jobId: `account-update-${data.tenantId}-${value.event}-${time}` } : {}),
+    });
+  }
+}
+
 /**
  * Encola un cambio del webhook en la cola que le toca según su `field` (HT-WA-04). El controller
  * ya respondió 200: aquí solo se resuelve el tenant y se delega el trabajo a BullMQ.
@@ -101,6 +151,7 @@ export async function encolarCambio(
   entryId: string,
   change: IWebhookChange,
   payload: IWhatsAppWebhookPayload,
+  entryTime?: number,
 ): Promise<void> {
   if (change.field === 'messages') {
     const phoneNumberId = change.value.metadata.phone_number_id;
@@ -120,6 +171,11 @@ export async function encolarCambio(
       return;
     }
     await enqueueTemplateStatusJob(integration.tenantId.toString(), change.value);
+    return;
+  }
+
+  if (change.field === 'account_update') {
+    await enqueueAccountUpdate(entryId, change.value, entryTime);
     return;
   }
 

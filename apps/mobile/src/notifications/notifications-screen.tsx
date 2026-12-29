@@ -4,7 +4,7 @@ import { formatRelativeTime } from '@sofiapp/core';
 import type { NotificationDTO, NotificationType } from '@sofiapp/shared/notifications';
 import type { OrganizerItemDTO } from '@sofiapp/shared/organizer';
 import { Stack, useRouter } from 'expo-router';
-import { Sparkles, UserCheck, UserX, type LucideIcon } from 'lucide-react-native';
+import { Bell, PlugZap, Sparkles, UserCheck, UserX, type LucideIcon } from 'lucide-react-native';
 import { useCallback, type ReactElement } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, View } from 'react-native';
 import { SkeletonRows, StateMessage } from '@/components/list-states';
@@ -22,12 +22,13 @@ const TYPE_ICON: Record<NotificationType, LucideIcon> = {
   handoff: Sparkles,
   assignment: UserCheck,
   account_deletion_request: UserX,
+  channel_connection: PlugZap,
 };
 
 function NotificationRow({ notification, onPress }: { notification: NotificationDTO; onPress(n: NotificationDTO): void }): ReactElement {
   const colors = useThemeColors();
   const unread = notification.leidaAt === null;
-  const Icon = TYPE_ICON[notification.tipo];
+  const Icon = TYPE_ICON[notification.tipo] ?? Bell; // a type newer than this build must not break the list
   return (
     <Pressable
       accessibilityRole="button"

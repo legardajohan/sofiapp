@@ -1,9 +1,17 @@
 // `@sofiapp/shared/notifications` (MOB-10): the bell of web and mobile (HU-NOTIF-01, MOB-05).
 // Field names are legacy API data (rule 8): they stay as the API sends them.
 
-export const NOTIFICATION_TYPES = ['handoff', 'assignment', 'account_deletion_request'] as const;
+export const NOTIFICATION_TYPES = [
+  'handoff',
+  'assignment',
+  'account_deletion_request',
+  'channel_connection',
+] as const;
 
-/** `account_deletion_request` (MOB-05): someone asked from the mobile app to delete their account. */
+/**
+ * `account_deletion_request` (MOB-05): someone asked from the mobile app to delete their account.
+ * `channel_connection` (META-05): the company's WhatsApp needs attention.
+ */
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 /** Types tied to a conversation: they always carry `conversacionId`. */

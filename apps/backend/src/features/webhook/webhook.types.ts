@@ -5,6 +5,8 @@ export interface IWhatsAppWebhookPayload {
 
 export interface IWebhookEntry {
   id: string;
+  /** Unix time of the notification. */
+  time?: number;
   changes: IWebhookChange[];
 }
 
@@ -16,7 +18,23 @@ export interface IWebhookEntry {
  * Meta puede añadir campos sin avisar; el código los ignora con el `else` final, aunque el tipo no
  * los modele (un `field: string` aquí impediría estrechar la unión).
  */
-export type IWebhookChange = IWebhookMessagesChange | ITemplateStatusChange;
+export type IWebhookChange =
+  | IWebhookMessagesChange
+  | ITemplateStatusChange
+  | IAccountUpdateChange;
+
+/** `account_update` (META-05): something changed in the company's WhatsApp account. */
+export interface IAccountUpdateChange {
+  field: 'account_update';
+  value: IAccountUpdateValue;
+}
+
+export interface IAccountUpdateValue {
+  /** `PARTNER_REMOVED`, `ACCOUNT_DELETED`, `DISABLED_UPDATE`… */
+  event: string;
+  /** Only in partner events, where `entry.id` is not the company's WABA. */
+  waba_info?: { waba_id?: string; owner_business_id?: string; partner_app_id?: string };
+}
 
 export interface IWebhookMessagesChange {
   field: 'messages';
@@ -99,6 +117,8 @@ export interface IWhatsAppMessage {
   timestamp: string;
   type: TipoMensajeWhatsApp;
   text?: { body: string };
+  /** Quick-reply button of a template: `text` is the label the person tapped. */
+  button?: { text?: string; payload?: string };
   image?: IWhatsAppMedia;
   video?: IWhatsAppMedia;
   audio?: IWhatsAppMedia;
