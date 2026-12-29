@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { metaWhatsAppClient } from './meta-whatsapp.client.js';
+import { logger } from '../../utils/logger.js';
 
 const fetchMock = vi.fn();
 
@@ -55,5 +56,55 @@ describe('metaWhatsAppClient.sendMedia — audio (HU-OMNI-07)', () => {
     await metaWhatsAppClient.sendMedia('573001', 'imagen', 'media-2', { caption: 'mira' }, 'ph', 'tok');
 
     expect(cuerpoEnviado()['image']).toEqual({ id: 'media-2', caption: 'mira' });
+  });
+});
+
+describe('metaWhatsAppClient — Meta rejections', () => {
+  const send = (): Promise<{ messageId: string }> =>
+    metaWhatsAppClient.sendText('573001112233', 'hola', 'ph', 'tok');
+  const reject = (status: number, body: string): void => {
+    fetchMock.mockResolvedValue(new Response(body, { status }));
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('reports a 4xx as 422 with the Meta code and subcode, and logs both', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    reject(
+      403,
+      JSON.stringify({
+        error: { message: '(#200) to 573001112233', code: 200, error_subcode: 33, fbtrace_id: 'T' },
+      }),
+    );
+
+    await expect(send()).rejects.toMatchObject({
+      statusCode: 422,
+      message: expect.stringContaining('no tiene permiso'),
+      details: { metaCode: 200, metaSubcode: 33 },
+    });
+    expect(warn).toHaveBeenCalledWith(
+      'Meta rejected an outbound message',
+      { status: 403, code: 200, subcode: 33, traceId: 'T', phoneNumberId: 'ph' },
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('573001112233');
+  });
+
+  it('shows the code when the cause is not a known one', async () => {
+    vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    reject(400, JSON.stringify({ error: { code: 999 } }));
+
+    await expect(send()).rejects.toMatchObject({
+      statusCode: 422,
+      message: 'Meta rechazó el mensaje (código 999).',
+    });
+  });
+
+  it('keeps 502 for Meta outages, even when the body is not JSON', async () => {
+    vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    reject(503, '<html>');
+
+    await expect(send()).rejects.toMatchObject({ statusCode: 502 });
   });
 });
